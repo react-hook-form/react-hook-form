@@ -2408,6 +2408,66 @@ describe('register', () => {
     expect(screen.queryByText('required')).not.toBeInTheDocument();
   });
 
+  it('stop converting values with valueAs options removed at runtime', async () => {
+    let getValues: UseFormReturn<{
+      number: string;
+      date: string;
+      custom: string;
+    }>['getValues'];
+
+    const App = ({ withValueAs }: { withValueAs: boolean }) => {
+      const methods = useForm<{
+        number: string;
+        date: string;
+        custom: string;
+      }>();
+      getValues = methods.getValues;
+
+      return (
+        <div>
+          <input
+            {...methods.register(
+              'number',
+              withValueAs ? { valueAsNumber: true } : {},
+            )}
+          />
+          <input
+            {...methods.register(
+              'date',
+              withValueAs ? { valueAsDate: true } : {},
+            )}
+          />
+          <input
+            {...methods.register(
+              'custom',
+              withValueAs
+                ? { setValueAs: (value: string) => value.toUpperCase() }
+                : {},
+            )}
+          />
+        </div>
+      );
+    };
+
+    const { rerender } = render(<App withValueAs={true} />);
+
+    rerender(<App withValueAs={false} />);
+
+    const [number, date, custom] = screen.getAllByRole('textbox');
+
+    fireEvent.input(number, { target: { value: 'abc' } });
+    fireEvent.input(date, { target: { value: '2026-12-01' } });
+    fireEvent.input(custom, { target: { value: 'abc' } });
+
+    await act(async () => {});
+
+    expect(getValues!()).toEqual({
+      number: 'abc',
+      date: '2026-12-01',
+      custom: 'abc',
+    });
+  });
+
   describe('when a server-rendered input is edited before hydration', () => {
     it('keep the typed text as the field value', async () => {
       let methods: UseFormReturn<{ test: string }>;
