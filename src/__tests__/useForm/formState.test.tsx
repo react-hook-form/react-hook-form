@@ -1645,6 +1645,47 @@ describe('formState', () => {
     expect(screen.getByText(JSON.stringify({ fruits: true }))).toBeVisible();
   });
 
+  it('keep an object-valued registered field dirty as a boolean when other fields change', () => {
+    type FormValues = {
+      name: string;
+      country: { value: string; label: string };
+    };
+
+    const { result } = renderHook(() =>
+      useForm<FormValues>({
+        defaultValues: { name: '', country: { value: 'us', label: 'US' } },
+      }),
+    );
+
+    result.current.formState.dirtyFields;
+
+    render(
+      <>
+        <input {...result.current.register('name')} />
+        <input {...result.current.register('country')} />
+      </>,
+    );
+
+    act(() => {
+      result.current.setValue(
+        'country',
+        { value: 'fr', label: 'France' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
+
+    act(() => {
+      result.current.setValue('name', 'x', { shouldDirty: true });
+    });
+    act(() => {
+      result.current.setValue('name', '', { shouldDirty: true });
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
+  });
+
   it('mark the form dirty when a field named `ref` changes', async () => {
     const App = () => {
       const {

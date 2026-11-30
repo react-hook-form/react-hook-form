@@ -444,6 +444,32 @@ describe('getDirtyFields', () => {
     ).toEqual({});
   });
 
+  it('mark an object-valued registered field as dirty with a boolean rather than diffing its keys', () => {
+    const fieldRefs = {
+      country: { _f: { name: 'country', ref: { name: 'country' } } },
+    };
+
+    expect(
+      getDirtyFields(
+        { country: { value: 'us', label: 'US' } },
+        { country: { value: 'fr', label: 'France' } },
+        undefined,
+        fieldRefs,
+      ),
+    ).toEqual({
+      country: true,
+    });
+
+    expect(
+      getDirtyFields(
+        { country: { value: 'us', label: 'US' } },
+        { country: { value: 'us', label: 'US' } },
+        undefined,
+        fieldRefs,
+      ),
+    ).toEqual({});
+  });
+
   it('still diff a field array element-by-element when the array path itself is not a registered leaf', () => {
     const fieldRefs = {
       test: [{ value: { _f: { name: 'test.0.value', ref: {} } } }],
