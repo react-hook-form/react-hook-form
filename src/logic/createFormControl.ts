@@ -2332,6 +2332,16 @@ export function createFormControl<
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
+      // Drop the results of validations that started before this reset.
+      const callId = ++_registerCallId;
+      const prefix = `${name}.`;
+
+      for (const fieldName of [name, ..._names.mount]) {
+        if (fieldName === name || fieldName.startsWith(prefix)) {
+          _registerCallIds[fieldName] = callId;
+        }
+      }
+
       _updateValidatingFields([name]);
 
       if (isUndefined(options.defaultValue)) {

@@ -653,6 +653,93 @@ describe('resetField', () => {
     expect(screen.getByText('validatingFields:')).toBeInTheDocument();
   });
 
+  it('discard the result of a validation that was pending when the field was reset', async () => {
+    let resolveValidate: () => void = () => {};
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({ defaultValues: { username: '' } }),
+    );
+
+    result.current.formState.errors;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await new Promise<void>((resolve) => {
+              resolveValidate = resolve;
+            });
+            return value === 'bob' ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger('username');
+      result.current.resetField('username');
+    });
+
+    await act(async () => {
+      resolveValidate();
+      await pending;
+    });
+
+    expect(result.current.getValues('username')).toBe('');
+    expect(result.current.formState.errors).toEqual({});
+  });
+
+  it('discard a pending resolver result for the reset field', async () => {
+    let resolveSchema: () => void = () => {};
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async (values) => {
+          const { username } = values;
+
+          await new Promise<void>((resolve) => {
+            resolveSchema = resolve;
+          });
+
+          return username === 'bob'
+            ? {
+                values: {},
+                errors: {
+                  username: { type: 'taken', message: 'username taken' },
+                },
+              }
+            : { values, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+
+    render(<input {...result.current.register('username')} />);
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger('username');
+      result.current.resetField('username');
+    });
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      resolveSchema();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+  });
+
   it('cancel pending delayError timers for nested fields when their parent is reset', async () => {
     jest.useFakeTimers();
 
