@@ -90,6 +90,7 @@ export function useFieldArray<
   );
 
   const _actioned = React.useRef(false);
+  const _shouldUnregister = React.useRef(shouldUnregister);
 
   const { resyncIfNeeded, snapshot } =
     useResyncOnReconnect(getCurrentFieldArray);
@@ -500,6 +501,10 @@ export function useFieldArray<
   }, [fields, name, control, disabled]);
 
   React.useEffect(() => {
+    _shouldUnregister.current = shouldUnregister;
+  }, [shouldUnregister]);
+
+  React.useEffect(() => {
     if (!disabled) {
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);
@@ -514,7 +519,7 @@ export function useFieldArray<
       }
 
       const shouldKeepFieldArrayValues = !(
-        control._options.shouldUnregister || shouldUnregister
+        control._options.shouldUnregister || _shouldUnregister.current
       );
       const updateMounted = (name: InternalFieldName, value: boolean) => {
         const field: Field = get(control._fields, name);
@@ -544,7 +549,7 @@ export function useFieldArray<
         ? updateMounted(name, false)
         : control.unregister(name as FieldPath<TFieldValues>);
     };
-  }, [name, control, keyName, shouldUnregister, disabled]);
+  }, [name, control, keyName, disabled]);
 
   return {
     swap: React.useCallback(swap, [updateValues, name, control, disabled]),

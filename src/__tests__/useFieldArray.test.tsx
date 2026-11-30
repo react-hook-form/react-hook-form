@@ -4084,6 +4084,117 @@ describe('useFieldArray', () => {
     ]);
   });
 
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'keep the field array state when shouldUnregister changes from %s to %s while mounted',
+    async (initial, next) => {
+      type FormValues = { test: { value: string }[] };
+      let methods!: UseFormReturn<FormValues>;
+
+      const Child = ({ shouldUnregister }: { shouldUnregister: boolean }) => {
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'test',
+          shouldUnregister,
+        });
+
+        return (
+          <>
+            {fields.map((field, i) => (
+              <input
+                key={field.id}
+                {...methods.register(`test.${i}.value`, {
+                  required: 'required',
+                })}
+              />
+            ))}
+          </>
+        );
+      };
+
+      const App = ({
+        show,
+        shouldUnregister,
+      }: {
+        show: boolean;
+        shouldUnregister: boolean;
+      }) => {
+        methods = useForm<FormValues>({
+          defaultValues: { test: [{ value: 'test' }] },
+        });
+        methods.formState.errors;
+        methods.formState.touchedFields;
+        methods.formState.dirtyFields;
+
+        return show ? <Child shouldUnregister={shouldUnregister} /> : null;
+      };
+
+      const { rerender } = render(<App show shouldUnregister={initial} />);
+
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+      fireEvent.blur(screen.getByRole('textbox'));
+      await act(async () => {
+        await methods.trigger();
+      });
+
+      rerender(<App show shouldUnregister={next} />);
+      await act(async () => {});
+
+      expect(methods.getValues()).toEqual({ test: [{ value: '' }] });
+      expect(methods.formState.errors.test?.[0]?.value?.message).toBe(
+        'required',
+      );
+      expect(methods.formState.touchedFields.test?.[0]?.value).toBe(true);
+      expect(methods.formState.dirtyFields.test?.[0]?.value).toBe(true);
+      expect(methods.control._defaultValues).toEqual({
+        test: [{ value: 'test' }],
+      });
+
+      rerender(<App show={false} shouldUnregister={next} />);
+
+      expect(methods.getValues()).toEqual(
+        next ? {} : { test: [{ value: '' }] },
+      );
+    },
+  );
+
+  it('keep validating the field array rules after shouldUnregister is enabled', async () => {
+    type FormValues = { test: { value: string }[] };
+    let methods!: UseFormReturn<FormValues>;
+
+    const App = ({ shouldUnregister }: { shouldUnregister: boolean }) => {
+      methods = useForm<FormValues>({
+        defaultValues: { test: [{ value: 'test' }] },
+      });
+      methods.formState.errors;
+      const { fields } = useFieldArray({
+        control: methods.control,
+        name: 'test',
+        shouldUnregister,
+        rules: { minLength: { value: 2, message: 'min 2 rows' } },
+      });
+
+      return (
+        <>
+          {fields.map((field, i) => (
+            <input key={field.id} {...methods.register(`test.${i}.value`)} />
+          ))}
+        </>
+      );
+    };
+
+    const { rerender } = render(<App shouldUnregister={false} />);
+    rerender(<App shouldUnregister />);
+
+    await act(async () => {
+      await methods.handleSubmit(noop)();
+    });
+
+    expect(methods.formState.errors.test?.root?.message).toBe('min 2 rows');
+  });
+
   it('keep field values when field array gets unmounted and mounted', async () => {
     type FormValues = {
       test: { firstName: string }[];
