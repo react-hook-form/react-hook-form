@@ -3042,6 +3042,49 @@ describe('useForm', () => {
     });
   });
 
+  it('disable inputs that do not re-render when the form is disabled', async () => {
+    type FormValues = { text: string; radio: string };
+
+    const Inputs = React.memo(function Inputs({
+      register,
+    }: {
+      register: UseFormRegister<FormValues>;
+    }) {
+      return (
+        <>
+          <input {...register('text')} />
+          <input type="radio" value="a" {...register('radio')} />
+          <input type="radio" value="b" {...register('radio')} />
+        </>
+      );
+    });
+
+    const App = () => {
+      const [disabled, setDisabled] = useState(false);
+      const { register } = useForm<FormValues>({ disabled });
+
+      return (
+        <form>
+          <Inputs register={register} />
+          <button type="button" onClick={() => setDisabled(true)}>
+            disable
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox')).toBeDisabled();
+      screen
+        .getAllByRole('radio')
+        .forEach((radio) => expect(radio).toBeDisabled());
+    });
+  });
+
   it('allow submitting a form with disabled form fields', async () => {
     function App() {
       const { register, getFieldState, formState, handleSubmit } = useForm();
