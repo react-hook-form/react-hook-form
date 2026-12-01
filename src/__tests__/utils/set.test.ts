@@ -68,4 +68,19 @@ describe('set', () => {
     set({}, '__proto__[test2]', '456');
     expect(Object.prototype).toEqual({});
   });
+
+  it('create an object for a non-index key that coerces to a number', () => {
+    const object: Record<string, any> = {};
+
+    set(object, 'a.1e3', 'x');
+    set(object, 'b.0x1', 'y');
+    set(object, 'c.Infinity', 'z');
+
+    expect(object).toEqual({
+      a: { '1e3': 'x' },
+      b: { '0x1': 'y' },
+      c: { Infinity: 'z' },
+    });
+    expect(Array.isArray(object.a)).toBeFalsy();
+  });
 });

@@ -24,7 +24,7 @@ export default (
       newValue =
         isObject(objValue) || Array.isArray(objValue)
           ? objValue
-          : !isNaN(+tempPath[index + 1])
+          : /^\d+$/.test(tempPath[index + 1])
             ? []
             : {};
     }
