@@ -1130,11 +1130,13 @@ export function createFormControl<
             : value;
 
         if (isMultipleSelect(fieldReference.ref)) {
+          const selectedValues: unknown[] = isNullOrUndefined(value)
+            ? []
+            : convertToArrayPayload(value);
+
           [...fieldReference.ref.options].forEach(
             (optionRef) =>
-              (optionRef.selected = (
-                fieldValue as InternalFieldName[]
-              ).includes(optionRef.value)),
+              (optionRef.selected = selectedValues.includes(optionRef.value)),
           );
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
