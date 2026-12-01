@@ -1313,6 +1313,42 @@ describe('useController', () => {
     expect(screen.getByText('pristine')).toBeVisible();
   });
 
+  it('reset isDirty when a shouldUnregister field remounts with a new key', async () => {
+    function App() {
+      const [key, setKey] = useState(0);
+      const {
+        control,
+        formState: { isDirty },
+      } = useForm({ defaultValues: { period: '1' }, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => setKey((current) => current + 1)}>
+            remount
+          </button>
+          <Controller
+            key={key}
+            control={control}
+            name="period"
+            render={({ field }) => <input aria-label="period" {...field} />}
+          />
+        </>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'remount' }));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
+  });
+
   it('validate a controlled value independently of the attached input value', async () => {
     type FormValues = {
       tags: string[];
