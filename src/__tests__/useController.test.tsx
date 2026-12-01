@@ -1240,6 +1240,79 @@ describe('useController', () => {
     expect(typeof capturedError.ref.setCustomValidity).toBe('function');
   });
 
+  it('reset isDirty when shouldUnregister fields remount after the form commits in StrictMode', async () => {
+    const defaultValues = { period: '1', notes: '' };
+
+    function MountAfterParentCommit({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      const [ready, setReady] = useState(false);
+
+      useEffect(() => setReady(true), []);
+
+      return ready ? <>{children}</> : null;
+    }
+
+    function App() {
+      const [open, setOpen] = useState(false);
+      const {
+        control,
+        reset,
+        formState: { isDirty },
+      } = useForm({ defaultValues, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button
+            onClick={() => {
+              setOpen(true);
+              reset(defaultValues);
+            }}
+          >
+            open
+          </button>
+          <button onClick={() => setOpen(false)}>close</button>
+          {open && (
+            <MountAfterParentCommit>
+              {(['period', 'notes'] as const).map((name) => (
+                <Controller
+                  key={name}
+                  control={control}
+                  name={name}
+                  shouldUnregister
+                  render={({ field }) => <input aria-label={name} {...field} />}
+                />
+              ))}
+            </MountAfterParentCommit>
+          )}
+        </>
+      );
+    }
+
+    render(<App />, { reactStrictMode: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(await screen.findByText('pristine')).toBeVisible();
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+
+    expect(await screen.findByRole('textbox', { name: 'period' })).toHaveValue(
+      '1',
+    );
+    expect(screen.getByText('pristine')).toBeVisible();
+  });
+
   it('validate a controlled value independently of the attached input value', async () => {
     type FormValues = {
       tags: string[];
