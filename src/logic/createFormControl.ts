@@ -1138,7 +1138,7 @@ export function createFormControl<
           );
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
-            fieldReference.refs.forEach((checkboxRef) => {
+            fieldReference.refs.forEach((checkboxRef, _index, checkboxRefs) => {
               if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
                 if (Array.isArray(fieldValue)) {
                   checkboxRef.checked =
@@ -1146,7 +1146,9 @@ export function createFormControl<
                     fieldValue.includes(checkboxRef.value);
                 } else {
                   checkboxRef.checked =
-                    fieldValue === checkboxRef.value || !!fieldValue;
+                    fieldValue === checkboxRef.value ||
+                    (!!fieldValue &&
+                      !(isString(fieldValue) && checkboxRefs.length > 1));
                 }
               }
             });

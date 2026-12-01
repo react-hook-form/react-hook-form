@@ -149,6 +149,106 @@ describe('createFormControl', () => {
     }
   });
 
+  describe('checkbox values that are not an array', () => {
+    const setup = (options: string[], defaultValue?: unknown) => {
+      const control = createFormControl<{ colors: unknown }>({
+        defaultValues: { colors: defaultValue },
+      });
+      const inputs = options.map((value) => {
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'colors';
+        input.value = value;
+        document.body.append(input);
+        control.register('colors').ref(input);
+        return input;
+      });
+
+      return {
+        ...control,
+        checked: () => inputs.map((input) => input.checked),
+        cleanup: () => inputs.forEach((input) => input.remove()),
+      };
+    };
+
+    it('check only the matching option of a group for a string default value', () => {
+      const { checked, cleanup } = setup(['green', 'red', 'blue'], 'red');
+
+      try {
+        expect(checked()).toEqual([false, true, false]);
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('check only the matching option of a group when a string value is set', () => {
+      const { setValue, checked, cleanup } = setup(['green', 'red', 'blue']);
+
+      try {
+        setValue('colors', 'blue');
+
+        expect(checked()).toEqual([false, false, true]);
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('keep only the matching option checked when a single checkbox becomes a group', () => {
+      const control = createFormControl<{ colors: unknown }>({
+        defaultValues: { colors: 'red' },
+      });
+      const inputs: HTMLInputElement[] = [];
+      const addOption = (value: string) => {
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'colors';
+        input.value = value;
+        document.body.append(input);
+        control.register('colors').ref(input);
+        inputs.push(input);
+      };
+
+      try {
+        addOption('red');
+        expect(inputs.map((input) => input.checked)).toEqual([true]);
+
+        addOption('green');
+        addOption('blue');
+        expect(inputs.map((input) => input.checked)).toEqual([
+          true,
+          false,
+          false,
+        ]);
+      } finally {
+        inputs.forEach((input) => input.remove());
+      }
+    });
+
+    it('check every option of a group when the value is set to true', () => {
+      const { setValue, checked, cleanup } = setup(['green', 'red', 'blue']);
+
+      try {
+        setValue('colors', true);
+
+        expect(checked()).toEqual([true, true, true]);
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('keep a single checkbox checked for any string value', () => {
+      const { setValue, checked, cleanup } = setup(['red']);
+
+      try {
+        setValue('colors', 'blue');
+
+        expect(checked()).toEqual([true]);
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
   describe.each([false, true])(
     'checkbox groups with shouldUnregister=%s',
     (shouldUnregister) => {
