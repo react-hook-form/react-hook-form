@@ -1752,18 +1752,20 @@ export function createFormControl<
       | ReadonlyArray<FieldPath<TFieldValues>>,
     config?: GetValuesConfig,
   ) => {
+    const fieldsState = config?.dirtyFields
+      ? _formState.dirtyFields
+      : config?.touchedFields
+        ? _formState.touchedFields
+        : undefined;
     let values =
-      isUndefined(fieldNames) && !config
+      isUndefined(fieldNames) && !fieldsState
         ? { ...(_state.mount ? _formValues : _defaultValues) }
         : _state.mount
           ? _formValues
           : _defaultValues;
 
-    if (config) {
-      values = extractFormValues(
-        config.dirtyFields ? _formState.dirtyFields : _formState.touchedFields,
-        values,
-      );
+    if (fieldsState) {
+      values = extractFormValues(fieldsState, values);
     }
 
     return isUndefined(fieldNames)
