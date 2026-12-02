@@ -530,4 +530,54 @@ describe('clearErrors', () => {
 
     jest.useRealTimers();
   });
+
+  it('clear the native validation message of the cleared fields', async () => {
+    const App = () => {
+      const { register, handleSubmit, clearErrors } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { first: 'bill', last: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          <input {...register('first', { required: 'first required' })} />
+          <input {...register('last', { required: 'last required' })} />
+          <button>submit</button>
+          <button type="button" onClick={() => clearErrors('first')}>
+            clear first
+          </button>
+          <button type="button" onClick={() => clearErrors('last')}>
+            clear last
+          </button>
+          <button type="button" onClick={() => clearErrors()}>
+            clear all
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const last = screen.getAllByRole<HTMLInputElement>('textbox')[1];
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(last.validationMessage).toBe('last required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear first' }));
+
+    expect(last.validationMessage).toBe('last required');
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear last' }));
+
+    expect(last.validationMessage).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(last.validationMessage).toBe('last required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear all' }));
+
+    expect(last.validationMessage).toBe('');
+  });
 });

@@ -483,4 +483,35 @@ describe('getValues with an own hasOwnProperty field', () => {
       hasOwnProperty: 'after',
     });
   });
+
+  it('return all values when the config flags are false', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({ defaultValues: { dirty: '', touched: '' } });
+      methods.formState.dirtyFields;
+      methods.formState.touchedFields;
+      return methods;
+    });
+    result.current.register('dirty');
+    result.current.register('touched');
+    act(() => {
+      result.current.setValue('dirty', 'one', { shouldDirty: true });
+      result.current.setValue('touched', 'two', { shouldTouch: true });
+    });
+
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      dirty: 'one',
+    });
+    expect(
+      result.current.getValues(undefined, { touchedFields: true }),
+    ).toEqual({ touched: 'two' });
+    expect(result.current.getValues(undefined, { dirtyFields: false })).toEqual(
+      { dirty: 'one', touched: 'two' },
+    );
+    expect(
+      result.current.getValues(undefined, { touchedFields: false }),
+    ).toEqual({ dirty: 'one', touched: 'two' });
+    expect(result.current.getValues('dirty', { touchedFields: false })).toBe(
+      'one',
+    );
+  });
 });
