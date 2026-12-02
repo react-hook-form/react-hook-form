@@ -76,6 +76,7 @@ import isCheckBoxInput from '../utils/isCheckBoxInput';
 import isDateObject from '../utils/isDateObject';
 import isEdited from '../utils/isEdited';
 import isEmptyObject from '../utils/isEmptyObject';
+import isFieldRefDisabled from '../utils/isFieldRefDisabled';
 import isFileInput from '../utils/isFileInput';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
@@ -1630,7 +1631,7 @@ export function createFormControl<
   };
 
   const _focusInput = (ref: Ref, key: string) => {
-    if (get(_formState.errors, key) && ref.focus) {
+    if (get(_formState.errors, key) && ref.focus && !isFieldRefDisabled(ref)) {
       ref.focus();
       return 1;
     }

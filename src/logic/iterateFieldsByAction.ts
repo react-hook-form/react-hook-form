@@ -1,5 +1,6 @@
 import type { Field, FieldRefs, InternalFieldName, Ref } from '../types';
 import { get } from '../utils';
+import isFieldRefDisabled from '../utils/isFieldRefDisabled';
 import isObject from '../utils/isObject';
 
 const iterateFieldsByAction = (
@@ -20,7 +21,7 @@ const iterateFieldsByAction = (
       const { _f } = field;
 
       if (_f) {
-        const groupRef = _f.refs?.find((ref) => !ref.disabled);
+        const groupRef = _f.refs?.find((ref) => !isFieldRefDisabled(ref));
         if (groupRef && action(groupRef, _f.name, _f)) {
           return true;
         } else if (_f.ref && action(_f.ref, _f.name, _f)) {
