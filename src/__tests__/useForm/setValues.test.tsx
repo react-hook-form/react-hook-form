@@ -1071,4 +1071,43 @@ describe('setValues', () => {
     });
     unsubscribe();
   });
+
+  it('update touched state for unregistered values with shouldTouch', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { registered: '', draft: 'before' },
+      });
+      methods.formState.touchedFields;
+      return methods;
+    });
+
+    result.current.register('registered');
+
+    act(() => {
+      result.current.setValues(
+        { registered: 'value', draft: 'after' },
+        { shouldTouch: true },
+      );
+    });
+
+    expect(result.current.getValues('draft')).toBe('after');
+    expect(result.current.formState.touchedFields).toEqual({
+      registered: true,
+      draft: true,
+    });
+  });
+
+  it('do not update touched state for unregistered values without shouldTouch', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({ defaultValues: { draft: 'before' } });
+      methods.formState.touchedFields;
+      return methods;
+    });
+
+    act(() => {
+      result.current.setValues({ draft: 'after' });
+    });
+
+    expect(result.current.formState.touchedFields).toEqual({});
+  });
 });
