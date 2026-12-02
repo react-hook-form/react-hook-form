@@ -1805,12 +1805,28 @@ export function createFormControl<
     };
   };
 
+  const clearCustomValidity = (
+    fields: FieldRefs,
+    names?: InternalFieldName[],
+  ) =>
+    _options.shouldUseNativeValidation &&
+    iterateFieldsByAction(
+      fields,
+      (ref, _, _f) =>
+        (_f.refs || [ref as HTMLInputElement]).forEach(
+          (ref) =>
+            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
+        ),
+      names,
+    );
+
   const clearErrors: UseFormClearErrors<TFieldValues> = (name) => {
     const names = name ? convertToArrayPayload(name) : undefined;
 
     if (names) {
       names.forEach((inputName) => {
         cancelDelayedErrorTree(inputName);
+        clearCustomValidity(_fields, [inputName]);
         unset(_formState.errors, inputName);
         _formState.errors = { ..._formState.errors };
         _subjects.state.next({
@@ -1820,6 +1836,7 @@ export function createFormControl<
       });
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+      clearCustomValidity(_fields);
       _formState.errors = {};
       _subjects.state.next({
         errors: _formState.errors,
@@ -2312,21 +2329,6 @@ export function createFormControl<
       }
       return result;
     };
-
-  const clearCustomValidity = (
-    fields: FieldRefs,
-    names?: InternalFieldName[],
-  ) =>
-    _options.shouldUseNativeValidation &&
-    iterateFieldsByAction(
-      fields,
-      (ref, _, _f) =>
-        (_f.refs || [ref as HTMLInputElement]).forEach(
-          (ref) =>
-            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
-        ),
-      names,
-    );
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
