@@ -113,6 +113,7 @@ import shouldSubscribeByName from './shouldSubscribeByName';
 import skipValidation from './skipValidation';
 import unsetEmptyArray from './unsetEmptyArray';
 import updateFieldArrayRootError from './updateFieldArrayRootError';
+import updateUnmountedFieldNames from './updateUnmountedFieldNames';
 import validateField from './validateField';
 
 export const defaultOptions = {
@@ -391,6 +392,7 @@ export function createFormControl<
         rootField
           ? set(_fields, name, { ...fieldValues, _f: rootField })
           : shouldSetValues && set(_fields, name, fieldValues);
+        updateUnmountedFieldNames(fieldValues, name);
       }
 
       const fieldArrayErrors:
