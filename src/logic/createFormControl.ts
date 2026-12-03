@@ -82,7 +82,7 @@ import isHTMLElement from '../utils/isHTMLElement';
 import isKey from '../utils/isKey';
 import isMultipleSelect from '../utils/isMultipleSelect';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
-import isObject from '../utils/isObject';
+import isObject, { isObjectType } from '../utils/isObject';
 import isRadioOrCheckbox from '../utils/isRadioOrCheckbox';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
@@ -1434,9 +1434,45 @@ export function createFormControl<
       }
 
       if (options.shouldTouch) {
+        // Registered fields were touched by `_setValue` above. Touch the
+        // remaining values the same way `setValue` would.
+        const touchUnregistered = (
+          name: InternalFieldName,
+          value: unknown,
+          isRoot: boolean,
+        ) => {
+          const field: FieldRefs | undefined = get(_fields, name);
+
+          if ((field && field._f) || (isRoot && _names.array.has(name))) {
+            return;
+          }
+
+          const shouldTouchChildren = isRoot
+            ? !!field &&
+              !isNullOrUndefined(value) &&
+              !(Array.isArray(value) && !value.length) &&
+              !isEmptyObject(value)
+            : (!!field || isObject(value)) && !isDateObject(value);
+
+          if (
+            shouldTouchChildren &&
+            !isNullOrUndefined(value) &&
+            isObjectType(value)
+          ) {
+            for (const key of Object.keys(value)) {
+              touchUnregistered(
+                name + '.' + key,
+                (value as Record<string, unknown>)[key],
+                false,
+              );
+            }
+          } else {
+            updateTouchAndDirty(name, value, true);
+          }
+        };
+
         for (const name of Object.keys(updatedFormValues)) {
-          !get(_fields, name) &&
-            updateTouchAndDirty(name, _formValues[name], true);
+          touchUnregistered(name, _formValues[name], true);
         }
       }
 

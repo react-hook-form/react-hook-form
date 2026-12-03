@@ -1110,4 +1110,124 @@ describe('setValues', () => {
 
     expect(result.current.formState.touchedFields).toEqual({});
   });
+
+  it.each([
+    {
+      registered: [],
+      expected: { user: true },
+    },
+    {
+      registered: ['user.name'],
+      expected: { user: { name: true, address: { city: true } } },
+    },
+  ] as const)(
+    'touch nested values like setValue when $registered is registered',
+    ({ registered, expected }) => {
+      const value = { name: 'next', address: { city: 'next' } };
+      const renderForm = () =>
+        renderHook(() => {
+          const methods = useForm({
+            defaultValues: { user: { name: '', address: { city: '' } } },
+          });
+          methods.formState.touchedFields;
+          return methods;
+        });
+
+      const { result: viaSetValue } = renderForm();
+      const { result: viaSetValues } = renderForm();
+      registered.forEach((name) => {
+        viaSetValue.current.register(name);
+        viaSetValues.current.register(name);
+      });
+
+      act(() => {
+        viaSetValue.current.setValue('user', value, { shouldTouch: true });
+        viaSetValues.current.setValues({ user: value }, { shouldTouch: true });
+      });
+
+      expect(viaSetValue.current.formState.touchedFields).toEqual(expected);
+      expect(viaSetValues.current.formState.touchedFields).toEqual(expected);
+    },
+  );
+
+  it('keep existing nested touched state when touching unregistered values', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { user: { name: '', note: '' }, draft: '' },
+      });
+      methods.formState.touchedFields;
+      return methods;
+    });
+
+    act(() => {
+      result.current.setValue('user.name', 'first', { shouldTouch: true });
+    });
+
+    act(() => {
+      result.current.setValues(
+        { user: { name: 'second', note: 'second' }, draft: 'second' },
+        { shouldTouch: true },
+      );
+    });
+
+    expect(result.current.formState.touchedFields).toEqual({
+      user: { name: true },
+      draft: true,
+    });
+  });
+
+  it('not change field array touched state when touching unregistered values', () => {
+    let methods: ReturnType<
+      typeof useForm<{
+        items: { value: string; note: string }[];
+        draft: string;
+      }>
+    >;
+
+    const App = () => {
+      methods = useForm({
+        defaultValues: { items: [{ value: 'a', note: 'a' }], draft: '' },
+      });
+      const { fields } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+      });
+      methods.formState.touchedFields;
+
+      return (
+        <>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              {...methods.register(`items.${index}.value`)}
+            />
+          ))}
+        </>
+      );
+    };
+
+    render(<App />);
+
+    act(() => {
+      methods.setValues(
+        {
+          items: [
+            { value: 'b', note: 'b' },
+            { value: 'c', note: 'c' },
+          ],
+          draft: 'next',
+        },
+        { shouldTouch: true },
+      );
+    });
+
+    expect(methods.getValues('items')).toEqual([
+      { value: 'b', note: 'b' },
+      { value: 'c', note: 'c' },
+    ]);
+    expect(methods.formState.touchedFields).toEqual({
+      items: [{ value: true }],
+      draft: true,
+    });
+  });
 });
