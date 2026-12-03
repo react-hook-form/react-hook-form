@@ -244,7 +244,6 @@ export function createFormControl<
   let _resetCallId = 0;
   let _registerCallId = 0;
   const _registerCallIds: Record<InternalFieldName, number> = {};
-  const _resetFieldCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -337,11 +336,8 @@ export function createFormControl<
     }
   };
 
-  // resetField() clears the validating state of the fields it resets, and a
-  // validation started after it owns that state from then on, so a validation
-  // started before it leaves the state of those fields alone.
   const _namesNotResetSince = (names: string[], callId: number) =>
-    names.filter((name) => !(_resetFieldCallIds[name] > callId));
+    names.filter((name) => !(_registerCallIds[name] > callId));
 
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (!_options.disabled && _isTracked('isValidating', 'validatingFields')) {
@@ -2347,7 +2343,6 @@ export function createFormControl<
       for (const fieldName of [name, ..._names.mount]) {
         if (fieldName === name || fieldName.startsWith(prefix)) {
           _registerCallIds[fieldName] = callId;
-          _resetFieldCallIds[fieldName] = callId;
         }
       }
 
