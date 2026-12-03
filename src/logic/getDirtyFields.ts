@@ -47,10 +47,7 @@ function markFieldsDirty<T>(
     const value = data[key];
     const fieldRef = fieldRefs && (fieldRefs[key] as FieldRefs | undefined);
 
-    if (
-      isTraversable(value) &&
-      (!Array.isArray(value) || !isRegisteredLeaf(fieldRef, fieldArrayNames))
-    ) {
+    if (isTraversable(value) && !isRegisteredLeaf(fieldRef, fieldArrayNames)) {
       fields[key] = Array.isArray(value) ? [] : {};
       markFieldsDirty(
         value,
@@ -92,10 +89,7 @@ export default function getDirtyFields<T>(
     const value = data[key];
     const fieldRef = fieldRefs && (fieldRefs[key] as FieldRefs | undefined);
 
-    if (
-      isTraversable(value) &&
-      (!Array.isArray(value) || !isRegisteredLeaf(fieldRef, fieldArrayNames))
-    ) {
+    if (isTraversable(value) && !isRegisteredLeaf(fieldRef, fieldArrayNames)) {
       if (isUndefined(formValues) || isPrimitive(dirtyFieldsFromValues[key])) {
         dirtyFieldsFromValues[key] = markFieldsDirty(
           value,
