@@ -149,6 +149,87 @@ describe('createFormControl', () => {
     }
   });
 
+  describe('multiple select values', () => {
+    const setup = (defaultValue?: unknown) => {
+      const control = createFormControl<{ tags: unknown }>({
+        defaultValues: { tags: defaultValue },
+      });
+      const select = document.createElement('select');
+      select.multiple = true;
+      select.name = 'tags';
+      ['', 'a', 'ab', 'b'].forEach((value) => {
+        const option = document.createElement('option');
+        option.value = value;
+        select.append(option);
+      });
+      document.body.append(select);
+      control.register('tags').ref(select);
+
+      return {
+        ...control,
+        select,
+        selected: () =>
+          [...select.options]
+            .filter((option) => option.selected)
+            .map((option) => option.value),
+      };
+    };
+
+    it.each([null, undefined])(
+      'select no option when the value is set to %s',
+      (value) => {
+        const { setValue, select, selected } = setup(['a']);
+
+        try {
+          expect(selected()).toEqual(['a']);
+
+          setValue('tags', value);
+
+          expect(selected()).toEqual([]);
+        } finally {
+          select.remove();
+        }
+      },
+    );
+
+    it('select no option when the default value is null', () => {
+      const { select, selected } = setup(null);
+
+      try {
+        expect(selected()).toEqual([]);
+      } finally {
+        select.remove();
+      }
+    });
+
+    it('select only the option that matches a string value', () => {
+      const { setValue, select, selected } = setup([]);
+
+      try {
+        setValue('tags', 'ab');
+
+        expect(selected()).toEqual(['ab']);
+      } finally {
+        select.remove();
+      }
+    });
+
+    it.each([{ values: [] }, { values: [''] }, { values: ['', 'b'] }])(
+      'select the options in $values',
+      ({ values }) => {
+        const { setValue, select, selected } = setup(['a']);
+
+        try {
+          setValue('tags', values);
+
+          expect(selected()).toEqual(values);
+        } finally {
+          select.remove();
+        }
+      },
+    );
+  });
+
   describe.each([false, true])(
     'checkbox groups with shouldUnregister=%s',
     (shouldUnregister) => {
