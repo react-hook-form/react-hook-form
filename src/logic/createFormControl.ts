@@ -244,6 +244,7 @@ export function createFormControl<
   let _resetCallId = 0;
   let _registerCallId = 0;
   const _registerCallIds: Record<InternalFieldName, number> = {};
+  const _resetFieldCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -335,6 +336,12 @@ export function createFormControl<
       _formState.validatingFields = validatingFields;
     }
   };
+
+  // resetField() clears the validating state of the fields it resets, and a
+  // validation started after it owns that state from then on, so a validation
+  // started before it leaves the state of those fields alone.
+  const _namesNotResetSince = (names: string[], callId: number) =>
+    names.filter((name) => !(_resetFieldCallIds[name] > callId));
 
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (!_options.disabled && _isTracked('isValidating', 'validatingFields')) {
@@ -815,7 +822,9 @@ export function createFormControl<
       return errors;
     }
 
-    _updateIsValidating(names);
+    _updateIsValidating(
+      _namesNotResetSince(names || [..._names.mount], registerCallId),
+    );
 
     if (names) {
       for (const name of names) {
@@ -1001,7 +1010,7 @@ export function createFormControl<
           }
 
           if (isPromiseFunction && shouldTrackIsValidatingState) {
-            _updateIsValidating([_f.name]);
+            _updateIsValidating(_namesNotResetSince([_f.name], registerCallId));
           }
 
           if (
@@ -1543,7 +1552,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotResetSince([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1585,7 +1594,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotResetSince([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -2332,13 +2341,13 @@ export function createFormControl<
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
-      // Drop the results of validations that started before this reset.
       const callId = ++_registerCallId;
       const prefix = `${name}.`;
 
       for (const fieldName of [name, ..._names.mount]) {
         if (fieldName === name || fieldName.startsWith(prefix)) {
           _registerCallIds[fieldName] = callId;
+          _resetFieldCallIds[fieldName] = callId;
         }
       }
 
