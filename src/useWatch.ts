@@ -144,7 +144,9 @@ export function useWatch<TFieldValues extends FieldValues>(
       _defaultValue.current as DeepPartialSkipArrayKey<TFieldValues>,
     );
 
-    return _compute.current ? _compute.current(defaultValue) : defaultValue;
+    return _compute.current
+      ? cloneObject(_compute.current(defaultValue))
+      : defaultValue;
   };
 
   const [value, updateValue] = React.useState(getInitialOutput);
@@ -184,8 +186,9 @@ export function useWatch<TFieldValues extends FieldValues>(
           );
 
           if (!deepEqual(computedFormValues, _computeFormValues.current)) {
-            updateValue(computedFormValues);
-            _computeFormValues.current = computedFormValues;
+            const nextValue = cloneObject(computedFormValues);
+            updateValue(nextValue);
+            _computeFormValues.current = nextValue;
           }
         } else {
           updateValue(formValues);

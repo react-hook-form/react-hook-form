@@ -2669,5 +2669,74 @@ describe('useWatch', () => {
 
       expect(renderCount).toEqual(4);
     });
+
+    describe('when the computed value references form values', () => {
+      type FormValues = { items: { name: string }[] };
+
+      const Names = ({ control }: { control: Control<FormValues> }) => {
+        const items = useWatch({
+          control,
+          name: 'items',
+          compute: (items) => items.filter(Boolean),
+        });
+
+        return <p>names:{items.map((item) => item.name).join(',')}</p>;
+      };
+
+      it('should update after a nested value changes in a watcher mounted later', () => {
+        let setValue: UseFormReturn<FormValues>['setValue'];
+
+        const App = () => {
+          const methods = useForm<FormValues>({
+            defaultValues: { items: [{ name: 'a' }] },
+          });
+          const [show, setShow] = React.useState(false);
+          setValue = methods.setValue;
+
+          return (
+            <>
+              <input {...methods.register('items.0.name')} />
+              <button onClick={() => setShow(true)}>show</button>
+              {show && <Names control={methods.control} />}
+            </>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.click(screen.getByRole('button'));
+        screen.getByText('names:a');
+
+        act(() => setValue('items.0.name', 'b'));
+
+        screen.getByText('names:b');
+      });
+
+      it('should update after a nested value changes following setValues', () => {
+        let methods: UseFormReturn<FormValues>;
+
+        const App = () => {
+          methods = useForm<FormValues>({
+            defaultValues: { items: [{ name: 'a' }] },
+          });
+
+          return (
+            <>
+              <input {...methods.register('items.0.name')} />
+              <Names control={methods.control} />
+            </>
+          );
+        };
+
+        render(<App />);
+
+        act(() => methods.setValues({ items: [{ name: 'x' }] }));
+        screen.getByText('names:x');
+
+        act(() => methods.setValue('items.0.name', 'b'));
+
+        screen.getByText('names:b');
+      });
+    });
   });
 });
