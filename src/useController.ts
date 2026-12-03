@@ -215,11 +215,13 @@ export function useController<
     [name, disabled, formState.disabled, onChange, onBlur, ref, value],
   );
 
-  const retainDefaultValue = React.useCallback(() => {
-    if (control._options.shouldUnregister || _shouldUnregister.current) {
+  React.useEffect(() => {
+    _shouldUnregister.current = shouldUnregister;
+
+    if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
-          _shouldUnregister.current
+          shouldUnregister
             ? control._defaultValues
             : control._options.values || control._defaultValues,
           name,
@@ -233,6 +235,7 @@ export function useController<
       set(control._defaultValues, name, value);
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
+        control._subjects.state.next({ isDirty: control._getDirty() });
       }
     } else if (
       !isArrayField &&
@@ -249,16 +252,7 @@ export function useController<
           control._defaultValues as FormState<TFieldValues>['defaultValues'],
       });
     }
-  }, [control, name, isArrayField]);
-
-  React.useEffect(() => {
-    if (_shouldUnregister.current === shouldUnregister) {
-      return;
-    }
-
-    _shouldUnregister.current = shouldUnregister;
-    retainDefaultValue();
-  }, [retainDefaultValue, shouldUnregister]);
+  }, [control, name, isArrayField, shouldUnregister]);
 
   React.useEffect(() => {
     _registerProps.current = control.register(name, {
@@ -278,7 +272,6 @@ export function useController<
     };
 
     updateMounted(name, true);
-    retainDefaultValue();
 
     !isArrayField &&
       control.register(name, {
@@ -307,7 +300,7 @@ export function useController<
         ? control.unregister(name)
         : updateMounted(name, false);
     };
-  }, [name, control, isArrayField, retainDefaultValue]);
+  }, [name, control, isArrayField]);
 
   React.useEffect(() => {
     control._setDisabledField({
