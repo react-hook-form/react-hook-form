@@ -692,6 +692,127 @@ describe('resetField', () => {
     expect(result.current.formState.errors).toEqual({});
   });
 
+  it('keep the validating state of a validation that starts right after the field was reset', async () => {
+    const resolvers: Array<() => void> = [];
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({ defaultValues: { username: '' } }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await new Promise<void>((resolve) => {
+              resolvers.push(resolve);
+            });
+            return value ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    let stale!: Promise<boolean>;
+    let current!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      stale = result.current.trigger('username');
+      result.current.resetField('username');
+      result.current.setValue('username', 'alice');
+      current = result.current.trigger('username');
+    });
+
+    await act(async () => {
+      resolvers[0]();
+      await stale;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      resolvers[1]();
+      await current;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
+  });
+
+  it('keep the validating state of a resolver run that starts right after the field was reset', async () => {
+    const resolvers: Array<() => void> = [];
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async (values) => {
+          await new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          });
+
+          return values.username
+            ? {
+                values: {},
+                errors: {
+                  username: { type: 'taken', message: 'username taken' },
+                },
+              }
+            : { values, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(<input {...result.current.register('username')} />);
+
+    let stale!: Promise<boolean>;
+    let current!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      stale = result.current.trigger('username');
+      result.current.resetField('username');
+      result.current.setValue('username', 'alice');
+      current = result.current.trigger('username');
+    });
+
+    await act(async () => {
+      resolvers[0]();
+      await stale;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      resolvers[1]();
+      await current;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
+  });
+
   it('discard a pending resolver result for the reset field', async () => {
     let resolveSchema: () => void = () => {};
 
