@@ -859,7 +859,8 @@ export function createFormControl<
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
       for (const name of _names.mount) {
         if (_registerCallIds[name] > registerCallId) {
-          unset(errors, name);
+          const error = get(_formState.errors, name);
+          error ? set(errors, name, error) : unset(errors, name);
         }
       }
       _formState.errors = errors;

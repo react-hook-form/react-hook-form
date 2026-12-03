@@ -929,6 +929,44 @@ describe('resetField', () => {
     expect(result.current.formState.isValidating).toBe(false);
   });
 
+  it('keep the error of a field reset with keepError during a form-wide resolver run', async () => {
+    let resolveSchema: () => void = () => {};
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async () => {
+          await new Promise<void>((resolve) => {
+            resolveSchema = resolve;
+          });
+
+          return { values: {}, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+
+    render(<input {...result.current.register('username')} />);
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setError('username', { type: 'req', message: 'req' });
+      pending = result.current.trigger();
+      result.current.resetField('username', { keepError: true });
+    });
+
+    expect(result.current.formState.errors.username?.message).toBe('req');
+
+    await act(async () => {
+      resolveSchema();
+      await pending;
+    });
+
+    expect(result.current.formState.errors.username?.message).toBe('req');
+  });
+
   it('cancel pending delayError timers for nested fields when their parent is reset', async () => {
     jest.useFakeTimers();
 
