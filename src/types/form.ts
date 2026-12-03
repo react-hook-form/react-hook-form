@@ -728,7 +728,7 @@ export type UseFormSetError<TFieldValues extends FieldValues> = (
  *
  * <button onClick={() => unregister("name")} />
  * // there are various keep options to retain formState
- * <button onClick={() => unregister("name", { keepErrors: true })} />
+ * <button onClick={() => unregister("name", { keepError: true })} />
  * ```
  */
 export type UseFormUnregister<TFieldValues extends FieldValues> = (
