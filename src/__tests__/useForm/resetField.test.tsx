@@ -861,6 +861,74 @@ describe('resetField', () => {
     expect(result.current.formState.errors).toEqual({});
   });
 
+  it('keep the results and validating state of the other fields when one field is reset during a form-wide resolver run', async () => {
+    let resolveSchema: () => void = () => {};
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string; email: string }>({
+        defaultValues: { username: '', email: '' },
+        resolver: async (values) => {
+          const { username, email } = values;
+
+          await new Promise<void>((resolve) => {
+            resolveSchema = resolve;
+          });
+
+          return {
+            values: {},
+            errors: {
+              ...(username === 'bob' && {
+                username: { type: 'taken', message: 'username taken' },
+              }),
+              ...(!email && {
+                email: { type: 'required', message: 'email required' },
+              }),
+            },
+          };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <>
+        <input {...result.current.register('username')} />
+        <input {...result.current.register('email')} />
+      </>,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger();
+      result.current.resetField('username');
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      email: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      resolveSchema();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(false);
+    expect(result.current.formState.errors.username).toBeUndefined();
+    expect(result.current.formState.errors.email?.message).toBe(
+      'email required',
+    );
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+  });
+
   it('cancel pending delayError timers for nested fields when their parent is reset', async () => {
     jest.useFakeTimers();
 
