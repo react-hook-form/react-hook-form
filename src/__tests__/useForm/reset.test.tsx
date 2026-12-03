@@ -4432,4 +4432,29 @@ describe('reset', () => {
       expect(methods!.formState.isDirty).toBe(true);
     },
   );
+
+  it('apply reset values with keepDefaultValues when shouldUnregister is true', () => {
+    let methods: UseFormReturn<{ firstName: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { firstName: 'default' },
+      });
+      methods.formState.isDirty;
+
+      return <input {...methods.register('firstName')} />;
+    }
+
+    render(<App />);
+
+    act(() => {
+      methods!.reset({ firstName: 'reset' }, { keepDefaultValues: true });
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('reset');
+    expect(methods!.getValues()).toEqual({ firstName: 'reset' });
+    expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
+    expect(methods!.formState.isDirty).toBe(true);
+  });
 });
