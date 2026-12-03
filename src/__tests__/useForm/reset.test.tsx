@@ -4391,4 +4391,70 @@ describe('reset', () => {
       '',
     ]);
   });
+
+  it.each([
+    { label: 'without defaultValues', options: {} },
+    {
+      label: 'with shouldUnregister',
+      options: { shouldUnregister: true, defaultValues: { test: 'default' } },
+    },
+  ])(
+    'keep current values readable after reset with keepValues when isValid is subscribed ($label)',
+    ({ options }) => {
+      let methods: UseFormReturn<{ test: string }>;
+      let watched: unknown;
+
+      function App() {
+        methods = useForm<{ test: string }>(options);
+        methods.formState.isValid;
+        methods.formState.isDirty;
+        watched = methods.watch('test');
+
+        return <input {...methods.register('test')} />;
+      }
+
+      render(<App />);
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'edited' },
+      });
+
+      let valuesAfterReset: unknown;
+
+      act(() => {
+        methods!.reset(undefined, { keepValues: true });
+        valuesAfterReset = methods!.getValues();
+      });
+
+      expect(valuesAfterReset).toEqual({ test: 'edited' });
+      expect(watched).toBe('edited');
+      expect(screen.getByRole('textbox')).toHaveValue('edited');
+      expect(methods!.formState.isDirty).toBe(true);
+    },
+  );
+
+  it('apply reset values with keepDefaultValues when shouldUnregister is true', () => {
+    let methods: UseFormReturn<{ firstName: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { firstName: 'default' },
+      });
+      methods.formState.isDirty;
+
+      return <input {...methods.register('firstName')} />;
+    }
+
+    render(<App />);
+
+    act(() => {
+      methods!.reset({ firstName: 'reset' }, { keepDefaultValues: true });
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('reset');
+    expect(methods!.getValues()).toEqual({ firstName: 'reset' });
+    expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
+    expect(methods!.formState.isDirty).toBe(true);
+  });
 });

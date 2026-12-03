@@ -2455,7 +2455,7 @@ export function createFormControl<
 
       if (_options.shouldUnregister) {
         _formValues = keepStateOptions.keepDefaultValues
-          ? (cloneObject(_defaultValues) as TFieldValues)
+          ? (cloneObject(values) as TFieldValues)
           : ({} as TFieldValues);
 
         if (keepStateOptions.keepFieldsRef) {
@@ -2500,6 +2500,7 @@ export function createFormControl<
     _state.mount =
       !_proxyFormState.isValid ||
       !!keepStateOptions.keepIsValid ||
+      !!keepStateOptions.keepValues ||
       !!keepStateOptions.keepDirtyValues ||
       (!_options.shouldUnregister && !isEmptyObject(values));
 
