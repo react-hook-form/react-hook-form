@@ -11,6 +11,15 @@ import {
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
+const createGate = () => {
+  const resolvers: Array<() => void> = [];
+
+  return {
+    wait: () => new Promise<void>((resolve) => resolvers.push(resolve)),
+    release: (index = resolvers.length - 1) => resolvers[index](),
+  };
+};
+
 describe('resetField', () => {
   it('reset input value', () => {
     const App = () => {
@@ -654,7 +663,7 @@ describe('resetField', () => {
   });
 
   it('discard the result of a validation that was pending when the field was reset', async () => {
-    let resolveValidate: () => void = () => {};
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string }>({ defaultValues: { username: '' } }),
@@ -666,9 +675,7 @@ describe('resetField', () => {
       <input
         {...result.current.register('username', {
           validate: async (value) => {
-            await new Promise<void>((resolve) => {
-              resolveValidate = resolve;
-            });
+            await gate.wait();
             return value === 'bob' ? 'username taken' : true;
           },
         })}
@@ -684,7 +691,7 @@ describe('resetField', () => {
     });
 
     await act(async () => {
-      resolveValidate();
+      gate.release();
       await pending;
     });
 
@@ -693,7 +700,7 @@ describe('resetField', () => {
   });
 
   it('keep the validating state of a validation that starts right after the field was reset', async () => {
-    const resolvers: Array<() => void> = [];
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string }>({ defaultValues: { username: '' } }),
@@ -707,9 +714,7 @@ describe('resetField', () => {
       <input
         {...result.current.register('username', {
           validate: async (value) => {
-            await new Promise<void>((resolve) => {
-              resolvers.push(resolve);
-            });
+            await gate.wait();
             return value ? 'username taken' : true;
           },
         })}
@@ -728,7 +733,7 @@ describe('resetField', () => {
     });
 
     await act(async () => {
-      resolvers[0]();
+      gate.release(0);
       await stale;
     });
 
@@ -739,7 +744,7 @@ describe('resetField', () => {
     expect(result.current.formState.errors).toEqual({});
 
     await act(async () => {
-      resolvers[1]();
+      gate.release(1);
       await current;
     });
 
@@ -751,15 +756,13 @@ describe('resetField', () => {
   });
 
   it('keep the validating state of a resolver run that starts right after the field was reset', async () => {
-    const resolvers: Array<() => void> = [];
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string }>({
         defaultValues: { username: '' },
         resolver: async (values) => {
-          await new Promise<void>((resolve) => {
-            resolvers.push(resolve);
-          });
+          await gate.wait();
 
           return values.username
             ? {
@@ -791,7 +794,7 @@ describe('resetField', () => {
     });
 
     await act(async () => {
-      resolvers[0]();
+      gate.release(0);
       await stale;
     });
 
@@ -802,7 +805,7 @@ describe('resetField', () => {
     expect(result.current.formState.errors).toEqual({});
 
     await act(async () => {
-      resolvers[1]();
+      gate.release(1);
       await current;
     });
 
@@ -814,7 +817,7 @@ describe('resetField', () => {
   });
 
   it('discard a pending resolver result for the reset field', async () => {
-    let resolveSchema: () => void = () => {};
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string }>({
@@ -822,9 +825,7 @@ describe('resetField', () => {
         resolver: async (values) => {
           const { username } = values;
 
-          await new Promise<void>((resolve) => {
-            resolveSchema = resolve;
-          });
+          await gate.wait();
 
           return username === 'bob'
             ? {
@@ -853,7 +854,7 @@ describe('resetField', () => {
     let isValid!: boolean;
 
     await act(async () => {
-      resolveSchema();
+      gate.release();
       isValid = await pending;
     });
 
@@ -862,7 +863,7 @@ describe('resetField', () => {
   });
 
   it('keep the results and validating state of the other fields when one field is reset during a form-wide resolver run', async () => {
-    let resolveSchema: () => void = () => {};
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string; email: string }>({
@@ -870,9 +871,7 @@ describe('resetField', () => {
         resolver: async (values) => {
           const { username, email } = values;
 
-          await new Promise<void>((resolve) => {
-            resolveSchema = resolve;
-          });
+          await gate.wait();
 
           return {
             values: {},
@@ -916,7 +915,7 @@ describe('resetField', () => {
     let isValid!: boolean;
 
     await act(async () => {
-      resolveSchema();
+      gate.release();
       isValid = await pending;
     });
 
@@ -930,15 +929,13 @@ describe('resetField', () => {
   });
 
   it('keep the error of a field reset with keepError during a form-wide resolver run', async () => {
-    let resolveSchema: () => void = () => {};
+    const gate = createGate();
 
     const { result } = renderHook(() =>
       useForm<{ username: string }>({
         defaultValues: { username: '' },
         resolver: async () => {
-          await new Promise<void>((resolve) => {
-            resolveSchema = resolve;
-          });
+          await gate.wait();
 
           return { values: {}, errors: {} };
         },
@@ -960,7 +957,7 @@ describe('resetField', () => {
     expect(result.current.formState.errors.username?.message).toBe('req');
 
     await act(async () => {
-      resolveSchema();
+      gate.release();
       await pending;
     });
 
