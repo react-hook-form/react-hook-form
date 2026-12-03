@@ -4391,4 +4391,45 @@ describe('reset', () => {
       '',
     ]);
   });
+
+  it.each([
+    { label: 'without defaultValues', options: {} },
+    {
+      label: 'with shouldUnregister',
+      options: { shouldUnregister: true, defaultValues: { test: 'default' } },
+    },
+  ])(
+    'keep current values readable after reset with keepValues when isValid is subscribed ($label)',
+    ({ options }) => {
+      let methods: UseFormReturn<{ test: string }>;
+      let watched: unknown;
+
+      function App() {
+        methods = useForm<{ test: string }>(options);
+        methods.formState.isValid;
+        methods.formState.isDirty;
+        watched = methods.watch('test');
+
+        return <input {...methods.register('test')} />;
+      }
+
+      render(<App />);
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'edited' },
+      });
+
+      let valuesAfterReset: unknown;
+
+      act(() => {
+        methods!.reset(undefined, { keepValues: true });
+        valuesAfterReset = methods!.getValues();
+      });
+
+      expect(valuesAfterReset).toEqual({ test: 'edited' });
+      expect(watched).toBe('edited');
+      expect(screen.getByRole('textbox')).toHaveValue('edited');
+      expect(methods!.formState.isDirty).toBe(true);
+    },
+  );
 });
