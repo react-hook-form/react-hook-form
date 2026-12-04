@@ -1088,6 +1088,68 @@ describe('resetField', () => {
     expect(result.current.formState.isValidating).toBe(false);
   });
 
+  it('keep the validating state and error of an onChange validation that starts right after the field was reset', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        mode: 'onChange',
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await gate.wait();
+            return value ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'bob' },
+      });
+    });
+
+    act(() => {
+      result.current.resetField('username');
+    });
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'alice' },
+      });
+    });
+
+    await act(async () => {
+      gate.release(0);
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      gate.release(1);
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
+  });
+
   it('cancel pending delayError timers for nested fields when their parent is reset', async () => {
     jest.useFakeTimers();
 
