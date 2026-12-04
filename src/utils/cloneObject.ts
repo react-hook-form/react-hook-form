@@ -1,3 +1,4 @@
+import isFileList from './isFileList';
 import isWeb from './isWeb';
 
 export default function cloneObject<T>(data: T): T {
@@ -9,11 +10,10 @@ export default function cloneObject<T>(data: T): T {
     return new Date(data) as T;
   }
 
-  const isBlobInstance = typeof Blob !== 'undefined' && data instanceof Blob;
-  const isFileListInstance =
-    typeof FileList !== 'undefined' && data instanceof FileList;
-
-  if (isWeb && (isBlobInstance || isFileListInstance)) {
+  if (
+    isWeb &&
+    ((typeof Blob !== 'undefined' && data instanceof Blob) || isFileList(data))
+  ) {
     return data;
   }
 
@@ -26,10 +26,8 @@ export default function cloneObject<T>(data: T): T {
 
   const copy = isArray ? new Array(data.length) : Object.create(prototype);
 
-  for (const key in data) {
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
-      copy[key] = cloneObject(data[key]);
-    }
+  for (const key of Object.keys(data)) {
+    copy[key] = cloneObject((data as Record<string, unknown>)[key]);
   }
 
   return copy;

@@ -788,6 +788,217 @@ describe('useController', () => {
     expect(data).toBeUndefined();
   });
 
+  it.each([
+    [false, true, undefined],
+    [true, false, undefined],
+    [false, false, undefined],
+    [true, true, undefined],
+    [false, true, false],
+    [true, false, false],
+    [false, true, true],
+    [true, false, true],
+  ])(
+    'use the current shouldUnregister option on unmount (%s -> %s, field: %s)',
+    (initial, next, shouldUnregister) => {
+      const form = renderHook(
+        ({ shouldUnregister }) =>
+          useForm({
+            defaultValues: { test: 'default' },
+            shouldUnregister,
+          }),
+        { initialProps: { shouldUnregister: initial } },
+      );
+      const field = renderHook(() =>
+        useController({
+          name: 'test',
+          control: form.result.current.control,
+          shouldUnregister,
+        }),
+      );
+
+      act(() => {
+        field.result.current.field.onChange('updated');
+      });
+
+      form.rerender({ shouldUnregister: next });
+      field.rerender();
+
+      expect(form.result.current.getValues()).toEqual({ test: 'updated' });
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        next || shouldUnregister ? {} : { test: 'updated' },
+      );
+    },
+  );
+
+  it.each([
+    [true, false, undefined],
+    [true, undefined, undefined],
+    [false, true, undefined],
+    [undefined, true, undefined],
+    [undefined, false, undefined],
+    [true, false, true],
+    [false, true, true],
+  ])(
+    'preserve a mounted field when shouldUnregister changes (%s -> %s, form: %s)',
+    (initial, next, shouldUnregister) => {
+      const form = renderHook(() =>
+        useForm({
+          defaultValues: { test: 'default' },
+          shouldUnregister,
+        }),
+      );
+      const field = renderHook(
+        ({ shouldUnregister }) =>
+          useController({
+            name: 'test',
+            control: form.result.current.control,
+            shouldUnregister,
+          }),
+        { initialProps: { shouldUnregister: initial } },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('updated');
+      });
+
+      field.rerender({ shouldUnregister: next });
+
+      expect(form.result.current.getValues()).toEqual({ test: 'updated' });
+      expect(field.result.current.field.value).toBe('updated');
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        shouldUnregister || next ? {} : { test: 'updated' },
+      );
+    },
+  );
+
+  it('preserve field defaults when shouldUnregister is enabled', () => {
+    const form = renderHook(() => useForm<{ test: string }>());
+    const field = renderHook(
+      ({ shouldUnregister }) =>
+        useController({
+          control: form.result.current.control,
+          name: 'test',
+          defaultValue: 'default',
+          shouldUnregister,
+        }),
+      { initialProps: { shouldUnregister: false } },
+    );
+
+    act(() => {
+      field.result.current.field.onChange('updated');
+    });
+
+    field.rerender({ shouldUnregister: true });
+
+    expect(form.result.current.getValues('test')).toBe('updated');
+    expect(field.result.current.field.value).toBe('updated');
+
+    act(() => {
+      form.result.current.reset();
+    });
+
+    expect(form.result.current.getValues('test')).toBe('default');
+    expect(field.result.current.field.value).toBe('default');
+  });
+
+  it.each([true, false])(
+    'preserve the previous unregistration option when name changes from %s',
+    (initial) => {
+      const form = renderHook(() =>
+        useForm({
+          defaultValues: {
+            first: 'first default',
+            second: 'second default',
+          },
+        }),
+      );
+      const field = renderHook(
+        ({ name, shouldUnregister }) =>
+          useController({
+            name,
+            control: form.result.current.control,
+            shouldUnregister,
+          }),
+        {
+          initialProps: {
+            name: 'first' as 'first' | 'second',
+            shouldUnregister: initial,
+          },
+        },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('first updated');
+      });
+
+      field.rerender({ name: 'second', shouldUnregister: !initial });
+
+      expect(form.result.current.getValues()).toEqual(
+        initial
+          ? { second: 'second default' }
+          : { first: 'first updated', second: 'second default' },
+      );
+      expect(field.result.current.field.value).toBe('second default');
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        initial ? { second: 'second default' } : { first: 'first updated' },
+      );
+    },
+  );
+
+  it.each([true, false])(
+    'preserve the previous unregistration option when control changes from %s',
+    (initial) => {
+      const firstForm = renderHook(() =>
+        useForm({ defaultValues: { test: 'first default' } }),
+      );
+      const secondForm = renderHook(() =>
+        useForm({ defaultValues: { test: 'second default' } }),
+      );
+      const field = renderHook(
+        ({ control, shouldUnregister }) =>
+          useController({ name: 'test', control, shouldUnregister }),
+        {
+          initialProps: {
+            control: firstForm.result.current.control,
+            shouldUnregister: initial,
+          },
+        },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('first updated');
+      });
+
+      field.rerender({
+        control: secondForm.result.current.control,
+        shouldUnregister: !initial,
+      });
+
+      expect(firstForm.result.current.getValues()).toEqual(
+        initial ? {} : { test: 'first updated' },
+      );
+      expect(secondForm.result.current.getValues()).toEqual({
+        test: 'second default',
+      });
+      expect(field.result.current.field.value).toBe('second default');
+
+      field.unmount();
+
+      expect(secondForm.result.current.getValues()).toEqual(
+        initial ? { test: 'second default' } : {},
+      );
+    },
+  );
+
   it('always get the latest value for onBlur event', async () => {
     const watchResults: unknown[] = [];
 
@@ -1027,6 +1238,115 @@ describe('useController', () => {
     expect(typeof capturedError.ref.select).toBe('function');
     expect(typeof capturedError.ref.reportValidity).toBe('function');
     expect(typeof capturedError.ref.setCustomValidity).toBe('function');
+  });
+
+  it('reset isDirty when shouldUnregister fields remount after the form commits in StrictMode', async () => {
+    const defaultValues = { period: '1', notes: '' };
+
+    function MountAfterParentCommit({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      const [ready, setReady] = useState(false);
+
+      useEffect(() => setReady(true), []);
+
+      return ready ? <>{children}</> : null;
+    }
+
+    function App() {
+      const [open, setOpen] = useState(false);
+      const {
+        control,
+        reset,
+        formState: { isDirty },
+      } = useForm({ defaultValues, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button
+            onClick={() => {
+              setOpen(true);
+              reset(defaultValues);
+            }}
+          >
+            open
+          </button>
+          <button onClick={() => setOpen(false)}>close</button>
+          {open && (
+            <MountAfterParentCommit>
+              {(['period', 'notes'] as const).map((name) => (
+                <Controller
+                  key={name}
+                  control={control}
+                  name={name}
+                  shouldUnregister
+                  render={({ field }) => <input aria-label={name} {...field} />}
+                />
+              ))}
+            </MountAfterParentCommit>
+          )}
+        </>
+      );
+    }
+
+    render(<App />, { reactStrictMode: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(await screen.findByText('pristine')).toBeVisible();
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+
+    expect(await screen.findByRole('textbox', { name: 'period' })).toHaveValue(
+      '1',
+    );
+    expect(screen.getByText('pristine')).toBeVisible();
+  });
+
+  it('reset isDirty when a shouldUnregister field remounts with a new key', async () => {
+    function App() {
+      const [key, setKey] = useState(0);
+      const {
+        control,
+        formState: { isDirty },
+      } = useForm({ defaultValues: { period: '1' }, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => setKey((current) => current + 1)}>
+            remount
+          </button>
+          <Controller
+            key={key}
+            control={control}
+            name="period"
+            render={({ field }) => <input aria-label="period" {...field} />}
+          />
+        </>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'remount' }));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
   });
 
   it('validate a controlled value independently of the attached input value', async () => {

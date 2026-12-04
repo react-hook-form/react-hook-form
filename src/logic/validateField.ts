@@ -16,6 +16,7 @@ import isCheckBoxInput from '../utils/isCheckBoxInput';
 import isDateObject from '../utils/isDateObject';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
+import isFileList from '../utils/isFileList';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
@@ -60,7 +61,10 @@ export default async <T extends FieldValues>(
   }
   const inputRef: HTMLInputElement = refs ? refs[0] : (ref as HTMLInputElement);
   const setCustomValidity = (message?: string | boolean) => {
-    if (shouldUseNativeValidation && inputRef.reportValidity) {
+    if (shouldUseNativeValidation && isFunction(inputRef.reportValidity)) {
+      const validationRef =
+        refs?.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
+        inputRef;
       const validityMessage = isBoolean(message) ? '' : message || '';
       if (refs) {
         refs.forEach(
@@ -71,7 +75,7 @@ export default async <T extends FieldValues>(
       } else {
         inputRef.setCustomValidity(validityMessage);
       }
-      inputRef.reportValidity();
+      validationRef.reportValidity();
     }
   };
   const error: InternalFieldErrors = {};
@@ -84,7 +88,8 @@ export default async <T extends FieldValues>(
       isUndefined(inputValue)) ||
     (isHTMLElement(ref) && ref.value === '' && !_c) ||
     inputValue === '' ||
-    (Array.isArray(inputValue) && !inputValue.length);
+    ((Array.isArray(inputValue) || isFileList(inputValue)) &&
+      !inputValue.length);
   const appendErrorsCurry = appendErrors.bind(
     null,
     name,

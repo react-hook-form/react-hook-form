@@ -109,6 +109,88 @@ describe('reset', () => {
     });
   });
 
+  it('records disabled on a field first registration after reset', async () => {
+    const { register, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'hidden', enabled: 'yes' },
+    });
+    register('title');
+    register('title', { disabled: true });
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({ enabled: 'yes' });
+
+    reset({ title: 'hidden2', enabled: 'no' });
+
+    register('title', { disabled: true });
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({ enabled: 'no' });
+  });
+
+  it('records form level disabled on first registrations after reset', async () => {
+    const { register, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'hidden', enabled: 'yes' },
+      disabled: true,
+    });
+    register('title');
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({});
+
+    reset({ title: 'hidden2', enabled: 'no' });
+
+    register('title');
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({});
+  });
+
+  it('omits a disabled useController field from submit data after reset (#14027)', async () => {
+    type FormValues = { a: string; b: string };
+    const onSubmit = jest.fn();
+
+    function Input({
+      control,
+      name,
+      disabled,
+    }: {
+      control: Control<FormValues>;
+      name: 'a' | 'b';
+      disabled?: boolean;
+    }) {
+      const { field } = useController({ control, name, disabled });
+      return <input {...field} />;
+    }
+
+    function App() {
+      const { control, reset, handleSubmit } = useForm<FormValues>({
+        defaultValues: { a: 'x', b: 'y' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <Input control={control} name="a" disabled />
+          <Input control={control} name="b" />
+          <button type="button" onClick={() => reset({ a: 'x2', b: 'y2' })}>
+            reset
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ b: 'y' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1][0]).toEqual({ b: 'y2' });
+  });
+
   it('reset the form and re-render the form', async () => {
     const { result } = renderHook(() => useForm<{ test: string }>());
 
@@ -231,6 +313,71 @@ describe('reset', () => {
     act(() => methods.reset());
 
     expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'resets when a form control shadows the native reset method (iframe: %s)',
+    (insideFrame) => {
+      const App = () => {
+        const { register, reset, watch } = useForm({
+          defaultValues: { reset: 'initial' },
+        });
+
+        return (
+          <form>
+            <input {...register('reset')} />
+            <button type="button" onClick={() => reset()}>
+              Reset
+            </button>
+            <output>{watch('reset')}</output>
+          </form>
+        );
+      };
+      const iframe = document.createElement('iframe');
+      if (insideFrame) {
+        document.body.append(iframe);
+      }
+      const { container, getByRole, unmount } = render(<App />, {
+        container: insideFrame ? iframe.contentDocument!.body : undefined,
+      });
+      const input = getByRole('textbox');
+
+      // jsdom does not implement named properties on forms.
+      Object.defineProperty(container.querySelector('form'), 'reset', {
+        value: input,
+      });
+
+      for (const value of ['edited', 'edited again']) {
+        fireEvent.change(input, { target: { value } });
+        expect(getByRole('status')).toHaveTextContent(value);
+
+        fireEvent.click(getByRole('button', { name: 'Reset' }));
+
+        expect(input).toHaveValue('initial');
+        expect(getByRole('status')).toHaveTextContent('initial');
+      }
+
+      unmount();
+      iframe.remove();
+    },
+  );
+
+  it('preserves a callable reset method on the form', () => {
+    const { register, reset } = createFormControl();
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    register('test').ref(input);
+    const nativeReset = form.reset;
+    const resetMethod = jest.fn(function (this: HTMLFormElement) {
+      nativeReset.call(this);
+    });
+    form.reset = resetMethod;
+
+    reset();
+
+    expect(resetMethod).toHaveBeenCalledTimes(1);
+    expect(resetMethod.mock.contexts[0]).toBe(form);
   });
 
   it('set default value if values is specified to first argument', async () => {
@@ -3976,5 +4123,338 @@ describe('reset', () => {
     expect(screen.getByText(/^error:/).textContent).toEqual(
       'error:stale error',
     );
+  });
+
+  it.each(['a resolver', 'a required rule', 'a form level validate'])(
+    'update isValid after reset() in a mount effect when the field is memoised, with %s',
+    async (validation) => {
+      const record = { title: 'Loaded record' };
+      const rules = { required: validation === 'a required rule' };
+
+      const TitleField = React.memo(function TitleField({
+        control,
+      }: {
+        control: Control<{ title: string }>;
+      }) {
+        const { field } = useController({ control, name: 'title', rules });
+        return <input {...field} />;
+      });
+
+      const App = () => {
+        const {
+          control,
+          reset,
+          formState: { isValid },
+        } = useForm<{ title: string }>({
+          defaultValues: record,
+          resolver:
+            validation === 'a resolver'
+              ? async (values) => ({ values, errors: {} })
+              : undefined,
+          validate:
+            validation === 'a form level validate'
+              ? async () => true
+              : undefined,
+        });
+
+        React.useEffect(() => {
+          reset(record);
+        }, [reset]);
+
+        return (
+          <div>
+            <TitleField control={control} />
+            <p>{`valid:${isValid}`}</p>
+          </div>
+        );
+      };
+
+      render(<App />);
+
+      expect(await screen.findByText('valid:true')).toBeVisible();
+    },
+  );
+
+  it('keep isValid false after reset() in a mount effect sets an invalid value the memoised fields do not show', async () => {
+    const settles: Array<() => void> = [];
+
+    const TitleField = React.memo(function TitleField({
+      control,
+    }: {
+      control: Control<{ title: string; id: string }>;
+    }) {
+      const { field } = useController({ control, name: 'title' });
+      return <input {...field} />;
+    });
+
+    const App = () => {
+      const {
+        control,
+        reset,
+        formState: { isValid },
+      } = useForm<{ title: string; id: string }>({
+        defaultValues: { title: 'Loaded record', id: '1' },
+        resolver: (values) => {
+          const result = values.id
+            ? { values, errors: {} }
+            : {
+                values: {},
+                errors: { id: { type: 'required', message: 'required' } },
+              };
+          return new Promise((resolve) => {
+            settles.push(() => resolve(result));
+          });
+        },
+      });
+
+      React.useEffect(() => {
+        reset({ title: 'Loaded record', id: '' });
+      }, [reset]);
+
+      return (
+        <div>
+          <TitleField control={control} />
+          <p>{`valid:${isValid}`}</p>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      settles.splice(0).forEach((settle) => settle());
+    });
+    // The pass run again for the reset values settles here.
+    await act(async () => {
+      settles.splice(0).forEach((settle) => settle());
+    });
+
+    expect(screen.getByText('valid:false')).toBeVisible();
+  });
+
+  describe('with keepFieldsRef and an input that does not re-render', () => {
+    // A cached element, as useMemo or the React Compiler leaves it, never re-runs
+    // register()'s ref callback, so it never re-adds its name to the mounted fields.
+    const App = () => {
+      const { register, reset, handleSubmit } = useForm<{ name: string }>({
+        defaultValues: { name: 'Saved' },
+        resetOptions: { keepFieldsRef: true },
+      });
+      const input = React.useMemo(
+        () => (
+          <input aria-label="name" {...register('name', { required: true })} />
+        ),
+        [register],
+      );
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          {input}
+          <button type="button" onClick={() => reset()}>
+            cancel
+          </button>
+          <button>save</button>
+        </form>
+      );
+    };
+
+    it('restore the input on every reset(), not only the first', () => {
+      render(<App />);
+      const input = screen.getByRole('textbox', { name: 'name' });
+      const cancel = screen.getByRole('button', { name: 'cancel' });
+
+      fireEvent.change(input, { target: { value: 'Edited' } });
+      fireEvent.click(cancel);
+      expect(input).toHaveValue('Saved');
+
+      fireEvent.change(input, { target: { value: 'Edited again' } });
+      fireEvent.click(cancel);
+      expect(input).toHaveValue('Saved');
+    });
+
+    it('focus the invalid input on a failed submit after reset()', async () => {
+      render(<App />);
+      const input = screen.getByRole('textbox', { name: 'name' });
+
+      fireEvent.change(input, { target: { value: 'Edited' } });
+      fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+      fireEvent.change(input, { target: { value: '' } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
+      });
+
+      expect(input).toHaveFocus();
+    });
+  });
+
+  it('clear the native validation message of every input', async () => {
+    const onValid = jest.fn();
+
+    const App = () => {
+      const { register, handleSubmit, reset } = useForm({
+        shouldUseNativeValidation: true,
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <input
+            type="radio"
+            value="a"
+            {...register('test', { required: 'required' })}
+          />
+          <input
+            type="radio"
+            value="b"
+            {...register('test', { required: 'required' })}
+          />
+          <button>submit</button>
+          <button type="button" onClick={() => reset()}>
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const radios = screen.getAllByRole<HTMLInputElement>('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(radios[1].validationMessage).toBe('required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    radios.forEach((radio) => expect(radio.validationMessage).toBe(''));
+
+    fireEvent.click(radios[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onValid).toHaveBeenCalledTimes(1));
+  });
+
+  it('clear the native validation message when reset follows a field array remove', async () => {
+    const App = () => {
+      const { register, control, handleSubmit, reset } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: {
+          test: [{ value: 'a' }, { value: '' }],
+        },
+      });
+      const { fields, remove } = useFieldArray({ control, name: 'test' });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          {fields.map((field, index) => (
+            <div key={field.id}>
+              <input
+                type="radio"
+                value="a"
+                {...register(`test.${index}.value`, { required: 'required' })}
+              />
+              <input
+                type="radio"
+                value="b"
+                {...register(`test.${index}.value`, { required: 'required' })}
+              />
+            </div>
+          ))}
+          <button>submit</button>
+          <button
+            type="button"
+            onClick={() => {
+              remove(0);
+              reset(undefined, { keepValues: true });
+            }}
+          >
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const getRadios = () => screen.getAllByRole<HTMLInputElement>('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(getRadios()[3].validationMessage).toBe('required'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    expect(getRadios().map((radio) => radio.validationMessage)).toEqual([
+      '',
+      '',
+    ]);
+  });
+
+  it.each([
+    { label: 'without defaultValues', options: {} },
+    {
+      label: 'with shouldUnregister',
+      options: { shouldUnregister: true, defaultValues: { test: 'default' } },
+    },
+  ])(
+    'keep current values readable after reset with keepValues when isValid is subscribed ($label)',
+    ({ options }) => {
+      let methods: UseFormReturn<{ test: string }>;
+      let watched: unknown;
+
+      function App() {
+        methods = useForm<{ test: string }>(options);
+        methods.formState.isValid;
+        methods.formState.isDirty;
+        watched = methods.watch('test');
+
+        return <input {...methods.register('test')} />;
+      }
+
+      render(<App />);
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'edited' },
+      });
+
+      let valuesAfterReset: unknown;
+
+      act(() => {
+        methods!.reset(undefined, { keepValues: true });
+        valuesAfterReset = methods!.getValues();
+      });
+
+      expect(valuesAfterReset).toEqual({ test: 'edited' });
+      expect(watched).toBe('edited');
+      expect(screen.getByRole('textbox')).toHaveValue('edited');
+      expect(methods!.formState.isDirty).toBe(true);
+    },
+  );
+
+  it('apply reset values with keepDefaultValues when shouldUnregister is true', () => {
+    let methods: UseFormReturn<{ firstName: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { firstName: 'default' },
+      });
+      methods.formState.isDirty;
+
+      return <input {...methods.register('firstName')} />;
+    }
+
+    render(<App />);
+
+    act(() => {
+      methods!.reset({ firstName: 'reset' }, { keepDefaultValues: true });
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('reset');
+    expect(methods!.getValues()).toEqual({ firstName: 'reset' });
+    expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
+    expect(methods!.formState.isDirty).toBe(true);
   });
 });
