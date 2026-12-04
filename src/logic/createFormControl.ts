@@ -336,6 +336,12 @@ export function createFormControl<
     }
   };
 
+  const _isStale = (name: string, callId: number) =>
+    _registerCallIds[name] > callId;
+
+  const _namesNotStale = (names: string[], callId: number) =>
+    names.filter((name) => !_isStale(name, callId));
+
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (!_options.disabled && _isTracked('isValidating', 'validatingFields')) {
       _updateValidatingFields(names || _names.mount, isValidating);
@@ -815,13 +821,15 @@ export function createFormControl<
       return errors;
     }
 
-    _updateIsValidating(names);
+    _updateIsValidating(
+      _namesNotStale(names || [..._names.mount], registerCallId),
+    );
 
     if (names) {
       for (const name of names) {
         if (
           registeredNames.includes(name) &&
-          (!get(_fields, name) || _registerCallIds[name] > registerCallId)
+          (!get(_fields, name) || _isStale(name, registerCallId))
         ) {
           unset(errors, name);
           continue;
@@ -852,6 +860,12 @@ export function createFormControl<
       _formState.errors = { ..._formState.errors };
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+      for (const name of _names.mount) {
+        if (_isStale(name, registerCallId)) {
+          const error = get(_formState.errors, name);
+          error ? set(errors, name, error) : unset(errors, name);
+        }
+      }
       _formState.errors = errors;
     }
 
@@ -1001,13 +1015,10 @@ export function createFormControl<
           }
 
           if (isPromiseFunction && shouldTrackIsValidatingState) {
-            _updateIsValidating([_f.name]);
+            _updateIsValidating(_namesNotStale([_f.name], registerCallId));
           }
 
-          if (
-            !get(_fields, _f.name) ||
-            _registerCallIds[_f.name] > registerCallId
-          ) {
+          if (!get(_fields, _f.name) || _isStale(_f.name, registerCallId)) {
             continue;
           }
 
@@ -1446,7 +1457,7 @@ export function createFormControl<
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
         !!get(_fields, name) &&
-        !(_registerCallIds[name] > registerCallId) &&
+        !_isStale(name, registerCallId) &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
 
@@ -1545,7 +1556,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotStale([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1587,7 +1598,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotStale([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -2334,6 +2345,15 @@ export function createFormControl<
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
+      const callId = ++_registerCallId;
+      _registerCallIds[name] = callId;
+
+      for (const fieldName of _names.mount) {
+        if (fieldName.startsWith(`${name}.`)) {
+          _registerCallIds[fieldName] = callId;
+        }
+      }
+
       _updateValidatingFields([name]);
 
       if (isUndefined(options.defaultValue)) {

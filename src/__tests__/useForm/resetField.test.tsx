@@ -11,6 +11,15 @@ import {
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
+const createGate = () => {
+  const resolvers: Array<() => void> = [];
+
+  return {
+    wait: () => new Promise<void>((resolve) => resolvers.push(resolve)),
+    release: (index = resolvers.length - 1) => resolvers[index](),
+  };
+};
+
 describe('resetField', () => {
   it('reset input value', () => {
     const App = () => {
@@ -651,6 +660,494 @@ describe('resetField', () => {
 
     expect(screen.getByText('status:idle')).toBeInTheDocument();
     expect(screen.getByText('validatingFields:')).toBeInTheDocument();
+  });
+
+  it('discard the result of a validation that was pending when the field was reset', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({ defaultValues: { username: '' } }),
+    );
+
+    result.current.formState.errors;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await gate.wait();
+            return value === 'bob' ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger('username');
+      result.current.resetField('username');
+    });
+
+    await act(async () => {
+      gate.release();
+      await pending;
+    });
+
+    expect(result.current.getValues('username')).toBe('');
+    expect(result.current.formState.errors).toEqual({});
+  });
+
+  it('keep the validating state of a validation that starts right after the field was reset', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({ defaultValues: { username: '' } }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await gate.wait();
+            return value ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    let stale!: Promise<boolean>;
+    let current!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      stale = result.current.trigger('username');
+      result.current.resetField('username');
+      result.current.setValue('username', 'alice');
+      current = result.current.trigger('username');
+    });
+
+    await act(async () => {
+      gate.release(0);
+      await stale;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      gate.release(1);
+      await current;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
+  });
+
+  it('keep the validating state of a resolver run that starts right after the field was reset', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async (values) => {
+          await gate.wait();
+
+          return values.username
+            ? {
+                values: {},
+                errors: {
+                  username: { type: 'taken', message: 'username taken' },
+                },
+              }
+            : { values, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(<input {...result.current.register('username')} />);
+
+    let stale!: Promise<boolean>;
+    let current!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      stale = result.current.trigger('username');
+      result.current.resetField('username');
+      result.current.setValue('username', 'alice');
+      current = result.current.trigger('username');
+    });
+
+    await act(async () => {
+      gate.release(0);
+      await stale;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      gate.release(1);
+      await current;
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
+  });
+
+  it('discard a pending resolver result for the reset field', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async (values) => {
+          const { username } = values;
+
+          await gate.wait();
+
+          return username === 'bob'
+            ? {
+                values: {},
+                errors: {
+                  username: { type: 'taken', message: 'username taken' },
+                },
+              }
+            : { values, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+
+    render(<input {...result.current.register('username')} />);
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger('username');
+      result.current.resetField('username');
+    });
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      gate.release();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+  });
+
+  it('keep the results and validating state of the other fields when one field is reset during a form-wide resolver run', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string; email: string }>({
+        defaultValues: { username: '', email: '' },
+        resolver: async (values) => {
+          const { username, email } = values;
+
+          await gate.wait();
+
+          return {
+            values: {},
+            errors: {
+              ...(username === 'bob' && {
+                username: { type: 'taken', message: 'username taken' },
+              }),
+              ...(!email && {
+                email: { type: 'required', message: 'email required' },
+              }),
+            },
+          };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <>
+        <input {...result.current.register('username')} />
+        <input {...result.current.register('email')} />
+      </>,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger();
+      result.current.resetField('username');
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      email: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      gate.release();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(false);
+    expect(result.current.formState.errors.username).toBeUndefined();
+    expect(result.current.formState.errors.email?.message).toBe(
+      'email required',
+    );
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+  });
+
+  it('keep the error of a field reset with keepError during a form-wide resolver run', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async () => {
+          await gate.wait();
+
+          return { values: {}, errors: {} };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+
+    render(<input {...result.current.register('username')} />);
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setError('username', { type: 'req', message: 'req' });
+      pending = result.current.trigger();
+      result.current.resetField('username', { keepError: true });
+    });
+
+    expect(result.current.formState.errors.username?.message).toBe('req');
+
+    await act(async () => {
+      gate.release();
+      await pending;
+    });
+
+    expect(result.current.formState.errors.username?.message).toBe('req');
+  });
+
+  it('return the validity of the other triggered fields when one of them is reset during a resolver run', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string; email: string }>({
+        defaultValues: { username: '', email: '' },
+        resolver: async (values) => {
+          const { username, email } = values;
+
+          await gate.wait();
+
+          return {
+            values: {},
+            errors: {
+              ...(username === 'bob' && {
+                username: { type: 'taken', message: 'username taken' },
+              }),
+              ...(!email && {
+                email: { type: 'required', message: 'email required' },
+              }),
+            },
+          };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+
+    render(
+      <>
+        <input {...result.current.register('username')} />
+        <input {...result.current.register('email')} />
+      </>,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('username', 'bob');
+      pending = result.current.trigger(['username', 'email']);
+      result.current.resetField('username');
+    });
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      gate.release();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(false);
+    expect(result.current.formState.errors.username).toBeUndefined();
+    expect(result.current.formState.errors.email?.message).toBe(
+      'email required',
+    );
+  });
+
+  it('keep the results and validating state of the other fields when a parent field is reset during a form-wide resolver run', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ user: { name: string }; email: string }>({
+        defaultValues: { user: { name: '' }, email: '' },
+        resolver: async (values) => {
+          const { user, email } = values;
+
+          await gate.wait();
+
+          return {
+            values: {},
+            errors: {
+              ...(user.name === 'bob' && {
+                user: { name: { type: 'taken', message: 'name taken' } },
+              }),
+              ...(!email && {
+                email: { type: 'required', message: 'email required' },
+              }),
+            },
+          };
+        },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <>
+        <input {...result.current.register('user.name')} />
+        <input {...result.current.register('email')} />
+      </>,
+    );
+
+    let pending!: Promise<boolean>;
+
+    act(() => {
+      result.current.setValue('user.name', 'bob');
+      pending = result.current.trigger();
+      result.current.resetField('user');
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      email: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+
+    let isValid!: boolean;
+
+    await act(async () => {
+      gate.release();
+      isValid = await pending;
+    });
+
+    expect(isValid).toBe(false);
+    expect(result.current.getValues('user.name')).toBe('');
+    expect(result.current.formState.errors.user).toBeUndefined();
+    expect(result.current.formState.errors.email?.message).toBe(
+      'email required',
+    );
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+  });
+
+  it('keep the validating state and error of an onChange validation that starts right after the field was reset', async () => {
+    const gate = createGate();
+
+    const { result } = renderHook(() =>
+      useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        mode: 'onChange',
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.isValidating;
+    result.current.formState.validatingFields;
+
+    render(
+      <input
+        {...result.current.register('username', {
+          validate: async (value) => {
+            await gate.wait();
+            return value ? 'username taken' : true;
+          },
+        })}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'bob' },
+      });
+    });
+
+    act(() => {
+      result.current.resetField('username');
+    });
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'alice' },
+      });
+    });
+
+    await act(async () => {
+      gate.release(0);
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({
+      username: true,
+    });
+    expect(result.current.formState.isValidating).toBe(true);
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      gate.release(1);
+    });
+
+    expect(result.current.formState.validatingFields).toEqual({});
+    expect(result.current.formState.isValidating).toBe(false);
+    expect(result.current.formState.errors.username?.message).toBe(
+      'username taken',
+    );
   });
 
   it('cancel pending delayError timers for nested fields when their parent is reset', async () => {
