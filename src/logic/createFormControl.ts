@@ -1141,11 +1141,13 @@ export function createFormControl<
             : value;
 
         if (isMultipleSelect(fieldReference.ref)) {
+          const selectedValues: unknown[] = isNullOrUndefined(value)
+            ? []
+            : convertToArrayPayload(value);
+
           [...fieldReference.ref.options].forEach(
             (optionRef) =>
-              (optionRef.selected = (
-                fieldValue as InternalFieldName[]
-              ).includes(optionRef.value)),
+              (optionRef.selected = selectedValues.includes(optionRef.value)),
           );
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
@@ -2473,7 +2475,7 @@ export function createFormControl<
 
       if (_options.shouldUnregister) {
         _formValues = keepStateOptions.keepDefaultValues
-          ? (cloneObject(_defaultValues) as TFieldValues)
+          ? (cloneObject(values) as TFieldValues)
           : ({} as TFieldValues);
 
         if (keepStateOptions.keepFieldsRef) {
@@ -2518,6 +2520,7 @@ export function createFormControl<
     _state.mount =
       !_proxyFormState.isValid ||
       !!keepStateOptions.keepIsValid ||
+      !!keepStateOptions.keepValues ||
       !!keepStateOptions.keepDirtyValues ||
       (!_options.shouldUnregister && !isEmptyObject(values));
 

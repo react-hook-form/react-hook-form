@@ -235,6 +235,7 @@ export function useController<
       set(control._defaultValues, name, value);
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
+        control._subjects.state.next({ isDirty: control._getDirty() });
       }
     } else if (
       !isArrayField &&
