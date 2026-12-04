@@ -2208,16 +2208,13 @@ export function createFormControl<
       _subjects.state.next({ disabled });
       iterateFieldsByAction(
         _fields,
-        (ref, name) => {
-          const currentField: Field = get(_fields, name);
-          if (currentField) {
-            ref.disabled = currentField._f.disabled || disabled;
+        (ref, _, _f) => {
+          ref.disabled = _f.disabled || disabled;
 
-            if (Array.isArray(currentField._f.refs)) {
-              currentField._f.refs.forEach((inputRef) => {
-                inputRef.disabled = currentField._f.disabled || disabled;
-              });
-            }
+          if (Array.isArray(_f.refs)) {
+            _f.refs.forEach((inputRef) => {
+              inputRef.disabled = _f.disabled || disabled;
+            });
           }
         },
         0,
