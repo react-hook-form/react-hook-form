@@ -2712,6 +2712,39 @@ describe('useWatch', () => {
         screen.getByText('names:b');
       });
 
+      it('should return the value returned by compute without copying it', () => {
+        const computed: unknown[] = [];
+        let watched: unknown;
+        let setValue: UseFormReturn<FormValues>['setValue'];
+
+        const App = () => {
+          const methods = useForm<FormValues>({
+            defaultValues: { items: [{ name: 'a' }] },
+          });
+          setValue = methods.setValue;
+          watched = useWatch({
+            control: methods.control,
+            name: 'items',
+            compute: (items) => {
+              const result = items.filter(Boolean);
+              computed.push(result);
+              return result;
+            },
+          });
+
+          return <input {...methods.register('items.0.name')} />;
+        };
+
+        render(<App />);
+
+        expect(computed).toContain(watched);
+
+        act(() => setValue('items.0.name', 'b'));
+
+        expect(watched).toEqual([{ name: 'b' }]);
+        expect(computed).toContain(watched);
+      });
+
       it('should update after a nested value changes following setValues', () => {
         let methods: UseFormReturn<FormValues>;
 
