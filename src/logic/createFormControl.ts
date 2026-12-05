@@ -679,7 +679,7 @@ export function createFormControl<
           const defaultFieldValue = get(_defaultValues, name);
           const field: FieldRefs | undefined = get(_fields, name);
           const dirtyValue =
-            !(field && field._f) &&
+            (!(field && field._f) || _names.array.has(name)) &&
             (isObject(defaultFieldValue) || Array.isArray(defaultFieldValue))
               ? getDirtyFields(
                   defaultFieldValue,
