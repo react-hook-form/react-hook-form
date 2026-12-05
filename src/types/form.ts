@@ -445,7 +445,7 @@ export type UseFormGetErrors<TFieldValues extends FieldValues> = {
  * @example
  * ```tsx
  * // those formState has to be subscribed
- * const { formState: { dirtyFields, errors, touchedFields } } = formState();
+ * const { getFieldState, formState: { dirtyFields, errors, touchedFields } } = useForm();
  * getFieldState('name')
  * // Get field state when form state is not subscribed yet
  * getFieldState('name', formState)
@@ -479,14 +479,16 @@ export type UseFormGetFieldState<TFieldValues extends FieldValues> = <
  *
  * @example
  * ```tsx
-const { subscribe } = useForm()
-
-useEffect(() => {
- subscribe({
-   formState: { isDirty: true },
-   callback: () => {}
- })
-})
+ * const { subscribe } = useForm()
+ *
+ * useEffect(() => {
+ *   const unsubscribe = subscribe({
+ *     formState: { isDirty: true },
+ *     callback: () => {}
+ *   })
+ *
+ *   return () => unsubscribe()
+ * }, [subscribe])
  * ```
  */
 export type UseFormSubscribe<TFieldValues extends FieldValues> = <

@@ -86,7 +86,7 @@ export type UseFieldArraySwap = (indexA: number, indexB: number) => void;
  *
  * @example
  * ```tsx
- * <button type="button" onClick={() => move(0, 1)}>swap</button>
+ * <button type="button" onClick={() => move(0, 1)}>move</button>
  * ```
  */
 export type UseFieldArrayMove = (indexA: number, indexB: number) => void;
@@ -211,23 +211,17 @@ export type UseFieldArrayInsert<
 ) => void;
 
 /**
- * Update field/fields at particular position.
+ * Update the field at a particular position.
  *
  * @remarks
  * [API](https://react-hook-form.com/docs/usefieldarray) • [Demo](https://codesandbox.io/s/calc-i231d)
  *
- * @param index - insert position
- * @param value - insert field or fields
+ * @param index - position of the field to update
+ * @param value - the new field value
  *
  * @example
  * ```tsx
  * <button type="button" onClick={() => update(1, { name: "data" })}>Update</button>
- * <button
- *   type="button"
- *   onClick={() => update(1, [{ name: "data" }, { name: "data" }])}
- * >
- *   Update
- * </button>
  * ```
  */
 export type UseFieldArrayUpdate<
@@ -284,15 +278,13 @@ export type UseFieldArrayReturn<
 };
 
 /**
-
+ * Props of the `FieldArray` component: `useFieldArray` props plus a `render` function.
  *
  * @example
  * ```tsx
- * const { fields } = useFieldArray({
- *   name: 'test',
- * });
- *
  * <FieldArray
+ *   control={control}
+ *   name="test"
  *   render={({ fields }) =>
  *     fields.map((field, index) => (
  *       <input key={field.id} {...register(`test.${index}.value`)} />
