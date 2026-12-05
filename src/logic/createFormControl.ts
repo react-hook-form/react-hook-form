@@ -243,6 +243,9 @@ export function createFormControl<
   let _validateFormCallId = 0;
   let _resetCallId = 0;
   let _registerCallId = 0;
+  // A `validate` rule can read other fields, so a change to a field without
+  // rules can still change `isValid`.
+  let _hasValidateRule = false;
   const _registerCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
@@ -1518,7 +1521,7 @@ export function createFormControl<
 
       if (shouldSkipValidation) {
         if (
-          (!hasNoValidationEffect || !_formState.isValid) &&
+          (!hasNoValidationEffect || _hasValidateRule || !_formState.isValid) &&
           _isTracked('isValid')
         ) {
           if (_options.mode === 'onBlur') {
@@ -2099,6 +2102,10 @@ export function createFormControl<
       },
     });
     _names.mount.add(name);
+
+    if (options.validate) {
+      _hasValidateRule = true;
+    }
 
     if (field && field._f) {
       const nextField = get(_fields, name) as Field;

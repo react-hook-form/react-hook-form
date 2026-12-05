@@ -81,6 +81,82 @@ describe('formState', () => {
       await waitFor(() => expect(isValidValue).toBeTruthy());
     });
 
+    it('should update isValid when a field without rules changes the result of another field validate', async () => {
+      let isValidValue = true;
+
+      const Component = () => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm<{ start: number; end: number }>({
+          defaultValues: { start: 1, end: 5 },
+        });
+
+        isValidValue = isValid;
+        return (
+          <>
+            <input {...register('start')} />
+            <input
+              {...register('end', {
+                validate: (value, formValues) =>
+                  Number(value) >= Number(formValues.start),
+              })}
+            />
+          </>
+        );
+      };
+
+      render(<Component />);
+
+      await waitFor(() => expect(isValidValue).toBeTruthy());
+
+      fireEvent.input(screen.getAllByRole('textbox')[0], {
+        target: { value: '10' },
+      });
+
+      await waitFor(() => expect(isValidValue).toBeFalsy());
+    });
+
+    it('should update isValid when a field array item without rules changes the result of the field array rules', async () => {
+      let isValidValue = true;
+
+      const Component = () => {
+        const {
+          register,
+          control,
+          formState: { isValid },
+        } = useForm<{ items: { value: string }[] }>({
+          defaultValues: { items: [{ value: 'a' }] },
+        });
+        const { fields } = useFieldArray({
+          control,
+          name: 'items',
+          rules: {
+            validate: (items) => items.every((item) => item.value !== 'bad'),
+          },
+        });
+
+        isValidValue = isValid;
+        return (
+          <>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.value`)} />
+            ))}
+          </>
+        );
+      };
+
+      render(<Component />);
+
+      await waitFor(() => expect(isValidValue).toBeTruthy());
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'bad' },
+      });
+
+      await waitFor(() => expect(isValidValue).toBeFalsy());
+    });
+
     it('return true for onBlur mode by default', async () => {
       const App = () => {
         const {
