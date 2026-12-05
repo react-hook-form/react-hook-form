@@ -101,6 +101,7 @@ import getFieldValue from './getFieldValue';
 import getFieldValueAs from './getFieldValueAs';
 import getResolverOptions from './getResolverOptions';
 import getRuleValue from './getRuleValue';
+import getValidateFields from './getValidateFields';
 import getValidationModes from './getValidationModes';
 import hasPromiseValidation from './hasPromiseValidation';
 import hasValidation from './hasValidation';
@@ -243,9 +244,6 @@ export function createFormControl<
   let _validateFormCallId = 0;
   let _resetCallId = 0;
   let _registerCallId = 0;
-  // A `validate` rule can read other fields, so a change to a field without
-  // rules can still change `isValid`.
-  let _hasValidateRule = false;
   const _registerCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
@@ -274,7 +272,10 @@ export function createFormControl<
     }
   };
 
-  const _setValid = async (shouldUpdateValid?: boolean) => {
+  const _setValid = async (
+    shouldUpdateValid?: boolean,
+    fields: FieldRefs = _fields,
+  ) => {
     if (_state.keepIsValid) {
       return;
     }
@@ -287,7 +288,7 @@ export function createFormControl<
         callId === _setValidCallId && _updateIsValidating();
       } else {
         isValid = await executeBuiltInValidation({
-          fields: _fields,
+          fields,
           onlyCheckValid: true,
           eventType: EVENTS.VALID,
         });
@@ -1521,15 +1522,17 @@ export function createFormControl<
 
       if (shouldSkipValidation) {
         if (
-          (!hasNoValidationEffect || _hasValidateRule || !_formState.isValid) &&
-          _isTracked('isValid')
+          _isTracked('isValid') &&
+          (_options.mode === 'onBlur' ? isBlurEvent : !isBlurEvent)
         ) {
-          if (_options.mode === 'onBlur') {
-            if (isBlurEvent) {
-              _setValid();
-            }
-          } else if (!isBlurEvent) {
+          if (!hasNoValidationEffect || !_formState.isValid) {
             _setValid();
+          } else {
+            // A `validate` rule receives every form value, so this change can
+            // still make another field invalid. Only those rules can change
+            // the result while the form is valid.
+            const validateFields = getValidateFields(_fields);
+            !isEmptyObject(validateFields) && _setValid(false, validateFields);
           }
         }
 
@@ -2102,10 +2105,6 @@ export function createFormControl<
       },
     });
     _names.mount.add(name);
-
-    if (options.validate) {
-      _hasValidateRule = true;
-    }
 
     if (field && field._f) {
       const nextField = get(_fields, name) as Field;
