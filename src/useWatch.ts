@@ -148,7 +148,11 @@ export function useWatch<TFieldValues extends FieldValues>(
   };
 
   const [value, updateValue] = React.useState(getInitialOutput);
-  const _computeFormValues = React.useRef<unknown>(value);
+  // The computed value can reference form values that are later updated in
+  // place, so compare against a copy of it.
+  const [_computeFormValues] = React.useState<{ current: unknown }>(() => ({
+    current: _compute.current ? cloneObject(value) : value,
+  }));
 
   const getCurrentOutput = React.useCallback(
     (values?: TFieldValues) => {
@@ -185,7 +189,7 @@ export function useWatch<TFieldValues extends FieldValues>(
 
           if (!deepEqual(computedFormValues, _computeFormValues.current)) {
             updateValue(computedFormValues);
-            _computeFormValues.current = computedFormValues;
+            _computeFormValues.current = cloneObject(computedFormValues);
           }
         } else {
           updateValue(formValues);
@@ -193,7 +197,7 @@ export function useWatch<TFieldValues extends FieldValues>(
         }
       }
     },
-    [control._formValues, control._names, disabled, name],
+    [_computeFormValues, control._formValues, control._names, disabled, name],
   );
 
   const { resyncIfNeeded, snapshot } =
