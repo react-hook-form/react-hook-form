@@ -1150,6 +1150,37 @@ describe('setValues', () => {
     },
   );
 
+  it('apply setValueAs once when touching values with registered fields', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { code: '', user: { name: '', note: '' } },
+      });
+      methods.formState.touchedFields;
+      return methods;
+    });
+
+    result.current.register('code', { setValueAs: (value) => `${value}!` });
+    result.current.register('user.name', {
+      setValueAs: (value) => `${value}!`,
+    });
+
+    act(() => {
+      result.current.setValues(
+        { code: 'a', user: { name: 'b', note: 'c' } },
+        { shouldTouch: true },
+      );
+    });
+
+    expect(result.current.getValues()).toEqual({
+      code: 'a!',
+      user: { name: 'b!', note: 'c' },
+    });
+    expect(result.current.formState.touchedFields).toEqual({
+      code: true,
+      user: { name: true, note: true },
+    });
+  });
+
   it('keep existing nested touched state when touching unregistered values', () => {
     const { result } = renderHook(() => {
       const methods = useForm({
