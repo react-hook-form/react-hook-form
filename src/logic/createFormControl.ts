@@ -77,6 +77,7 @@ import isDateObject from '../utils/isDateObject';
 import isEdited from '../utils/isEdited';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
+import isFocusable from '../utils/isFocusable';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
 import isKey from '../utils/isKey';
@@ -335,6 +336,12 @@ export function createFormControl<
       _formState.validatingFields = validatingFields;
     }
   };
+
+  const _isStale = (name: string, callId: number) =>
+    _registerCallIds[name] > callId;
+
+  const _namesNotStale = (names: string[], callId: number) =>
+    names.filter((name) => !_isStale(name, callId));
 
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (!_options.disabled && _isTracked('isValidating', 'validatingFields')) {
@@ -673,7 +680,7 @@ export function createFormControl<
           const defaultFieldValue = get(_defaultValues, name);
           const field: FieldRefs | undefined = get(_fields, name);
           const dirtyValue =
-            !(field && field._f) &&
+            (!(field && field._f) || _names.array.has(name)) &&
             (isObject(defaultFieldValue) || Array.isArray(defaultFieldValue))
               ? getDirtyFields(
                   defaultFieldValue,
@@ -815,13 +822,15 @@ export function createFormControl<
       return errors;
     }
 
-    _updateIsValidating(names);
+    _updateIsValidating(
+      _namesNotStale(names || [..._names.mount], registerCallId),
+    );
 
     if (names) {
       for (const name of names) {
         if (
           registeredNames.includes(name) &&
-          (!get(_fields, name) || _registerCallIds[name] > registerCallId)
+          (!get(_fields, name) || _isStale(name, registerCallId))
         ) {
           unset(errors, name);
           continue;
@@ -852,6 +861,12 @@ export function createFormControl<
       _formState.errors = { ..._formState.errors };
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+      for (const name of _names.mount) {
+        if (_isStale(name, registerCallId)) {
+          const error = get(_formState.errors, name);
+          error ? set(errors, name, error) : unset(errors, name);
+        }
+      }
       _formState.errors = errors;
     }
 
@@ -1001,13 +1016,10 @@ export function createFormControl<
           }
 
           if (isPromiseFunction && shouldTrackIsValidatingState) {
-            _updateIsValidating([_f.name]);
+            _updateIsValidating(_namesNotStale([_f.name], registerCallId));
           }
 
-          if (
-            !get(_fields, _f.name) ||
-            _registerCallIds[_f.name] > registerCallId
-          ) {
+          if (!get(_fields, _f.name) || _isStale(_f.name, registerCallId)) {
             continue;
           }
 
@@ -1130,11 +1142,13 @@ export function createFormControl<
             : value;
 
         if (isMultipleSelect(fieldReference.ref)) {
+          const selectedValues: unknown[] = isNullOrUndefined(value)
+            ? []
+            : convertToArrayPayload(value);
+
           [...fieldReference.ref.options].forEach(
             (optionRef) =>
-              (optionRef.selected = (
-                fieldValue as InternalFieldName[]
-              ).includes(optionRef.value)),
+              (optionRef.selected = selectedValues.includes(optionRef.value)),
           );
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
@@ -1444,7 +1458,7 @@ export function createFormControl<
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
         !!get(_fields, name) &&
-        !(_registerCallIds[name] > registerCallId) &&
+        !_isStale(name, registerCallId) &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
 
@@ -1543,7 +1557,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotStale([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1585,7 +1599,7 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating([name]);
+        _updateIsValidating(_namesNotStale([name], registerCallId));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1630,7 +1644,7 @@ export function createFormControl<
   };
 
   const _focusInput = (ref: Ref, key: string) => {
-    if (get(_formState.errors, key) && ref.focus) {
+    if (get(_formState.errors, key) && isFocusable(ref)) {
       ref.focus();
       return 1;
     }
@@ -1752,18 +1766,20 @@ export function createFormControl<
       | ReadonlyArray<FieldPath<TFieldValues>>,
     config?: GetValuesConfig,
   ) => {
+    const fieldsState = config?.dirtyFields
+      ? _formState.dirtyFields
+      : config?.touchedFields
+        ? _formState.touchedFields
+        : undefined;
     let values =
-      isUndefined(fieldNames) && !config
+      isUndefined(fieldNames) && !fieldsState
         ? { ...(_state.mount ? _formValues : _defaultValues) }
         : _state.mount
           ? _formValues
           : _defaultValues;
 
-    if (config) {
-      values = extractFormValues(
-        config.dirtyFields ? _formState.dirtyFields : _formState.touchedFields,
-        values,
-      );
+    if (fieldsState) {
+      values = extractFormValues(fieldsState, values);
     }
 
     return isUndefined(fieldNames)
@@ -1803,12 +1819,28 @@ export function createFormControl<
     };
   };
 
+  const clearCustomValidity = (
+    fields: FieldRefs,
+    names?: InternalFieldName[],
+  ) =>
+    _options.shouldUseNativeValidation &&
+    iterateFieldsByAction(
+      fields,
+      (ref, _, _f) =>
+        (_f.refs || [ref as HTMLInputElement]).forEach(
+          (ref) =>
+            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
+        ),
+      names,
+    );
+
   const clearErrors: UseFormClearErrors<TFieldValues> = (name) => {
     const names = name ? convertToArrayPayload(name) : undefined;
 
     if (names) {
       names.forEach((inputName) => {
         cancelDelayedErrorTree(inputName);
+        clearCustomValidity(_fields, [inputName]);
         unset(_formState.errors, inputName);
         _formState.errors = { ..._formState.errors };
         _subjects.state.next({
@@ -1818,6 +1850,7 @@ export function createFormControl<
       });
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+      clearCustomValidity(_fields);
       _formState.errors = {};
       _subjects.state.next({
         errors: _formState.errors,
@@ -2308,23 +2341,17 @@ export function createFormControl<
       return result;
     };
 
-  const clearCustomValidity = (
-    fields: FieldRefs,
-    names?: InternalFieldName[],
-  ) =>
-    _options.shouldUseNativeValidation &&
-    iterateFieldsByAction(
-      fields,
-      (ref, _, _f) =>
-        (_f.refs || [ref as HTMLInputElement]).forEach(
-          (ref) =>
-            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
-        ),
-      names,
-    );
-
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
+      const callId = ++_registerCallId;
+      _registerCallIds[name] = callId;
+
+      for (const fieldName of _names.mount) {
+        if (fieldName.startsWith(`${name}.`)) {
+          _registerCallIds[fieldName] = callId;
+        }
+      }
+
       _updateValidatingFields([name]);
 
       if (isUndefined(options.defaultValue)) {
@@ -2446,7 +2473,7 @@ export function createFormControl<
 
       if (_options.shouldUnregister) {
         _formValues = keepStateOptions.keepDefaultValues
-          ? (cloneObject(_defaultValues) as TFieldValues)
+          ? (cloneObject(values) as TFieldValues)
           : ({} as TFieldValues);
 
         if (keepStateOptions.keepFieldsRef) {
@@ -2491,6 +2518,7 @@ export function createFormControl<
     _state.mount =
       !_proxyFormState.isValid ||
       !!keepStateOptions.keepIsValid ||
+      !!keepStateOptions.keepValues ||
       !!keepStateOptions.keepDirtyValues ||
       (!_options.shouldUnregister && !isEmptyObject(values));
 

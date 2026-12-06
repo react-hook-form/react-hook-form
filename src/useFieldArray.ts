@@ -16,6 +16,7 @@ import get from './utils/get';
 import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
+import isFocusable from './utils/isFocusable';
 import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
@@ -241,8 +242,6 @@ export function useFieldArray<
     ids.current = removeArrayAt(ids.current, index);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
-    !Array.isArray(get(control._fields, name)) &&
-      set(control._fields, name, undefined);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
       argA: index,
     });
@@ -485,7 +484,7 @@ export function useFieldArray<
         if (
           control._names.focus &&
           key.startsWith(control._names.focus) &&
-          ref.focus
+          isFocusable(ref)
         ) {
           ref.focus();
           return 1;

@@ -1240,6 +1240,115 @@ describe('useController', () => {
     expect(typeof capturedError.ref.setCustomValidity).toBe('function');
   });
 
+  it('reset isDirty when shouldUnregister fields remount after the form commits in StrictMode', async () => {
+    const defaultValues = { period: '1', notes: '' };
+
+    function MountAfterParentCommit({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      const [ready, setReady] = useState(false);
+
+      useEffect(() => setReady(true), []);
+
+      return ready ? <>{children}</> : null;
+    }
+
+    function App() {
+      const [open, setOpen] = useState(false);
+      const {
+        control,
+        reset,
+        formState: { isDirty },
+      } = useForm({ defaultValues, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button
+            onClick={() => {
+              setOpen(true);
+              reset(defaultValues);
+            }}
+          >
+            open
+          </button>
+          <button onClick={() => setOpen(false)}>close</button>
+          {open && (
+            <MountAfterParentCommit>
+              {(['period', 'notes'] as const).map((name) => (
+                <Controller
+                  key={name}
+                  control={control}
+                  name={name}
+                  shouldUnregister
+                  render={({ field }) => <input aria-label={name} {...field} />}
+                />
+              ))}
+            </MountAfterParentCommit>
+          )}
+        </>
+      );
+    }
+
+    render(<App />, { reactStrictMode: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(await screen.findByText('pristine')).toBeVisible();
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+
+    expect(await screen.findByRole('textbox', { name: 'period' })).toHaveValue(
+      '1',
+    );
+    expect(screen.getByText('pristine')).toBeVisible();
+  });
+
+  it('reset isDirty when a shouldUnregister field remounts with a new key', async () => {
+    function App() {
+      const [key, setKey] = useState(0);
+      const {
+        control,
+        formState: { isDirty },
+      } = useForm({ defaultValues: { period: '1' }, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => setKey((current) => current + 1)}>
+            remount
+          </button>
+          <Controller
+            key={key}
+            control={control}
+            name="period"
+            render={({ field }) => <input aria-label="period" {...field} />}
+          />
+        </>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'remount' }));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
+  });
+
   it('validate a controlled value independently of the attached input value', async () => {
     type FormValues = {
       tags: string[];
