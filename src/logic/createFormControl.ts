@@ -77,6 +77,7 @@ import isDateObject from '../utils/isDateObject';
 import isEdited from '../utils/isEdited';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
+import isFocusable from '../utils/isFocusable';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
 import isKey from '../utils/isKey';
@@ -1643,7 +1644,7 @@ export function createFormControl<
   };
 
   const _focusInput = (ref: Ref, key: string) => {
-    if (get(_formState.errors, key) && ref.focus) {
+    if (get(_formState.errors, key) && isFocusable(ref)) {
       ref.focus();
       return 1;
     }
@@ -2208,16 +2209,13 @@ export function createFormControl<
       _subjects.state.next({ disabled });
       iterateFieldsByAction(
         _fields,
-        (ref, name) => {
-          const currentField: Field = get(_fields, name);
-          if (currentField) {
-            ref.disabled = currentField._f.disabled || disabled;
+        (ref, _, _f) => {
+          ref.disabled = _f.disabled || disabled;
 
-            if (Array.isArray(currentField._f.refs)) {
-              currentField._f.refs.forEach((inputRef) => {
-                inputRef.disabled = currentField._f.disabled || disabled;
-              });
-            }
+          if (Array.isArray(_f.refs)) {
+            _f.refs.forEach((inputRef) => {
+              inputRef.disabled = _f.disabled || disabled;
+            });
           }
         },
         0,

@@ -372,6 +372,41 @@ describe('handleSubmit', () => {
     );
   });
 
+  it('focus the first focusable invalid field when a hidden input is also invalid', async () => {
+    const App = () => {
+      const { register, handleSubmit } = useForm<{
+        location: string;
+        name: string;
+      }>();
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input
+            type="hidden"
+            {...register('location', {
+              validate: (value) => !!value || 'pick a location',
+            })}
+          />
+          <input aria-label="name" {...register('name', { required: true })} />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+
+    // handleSubmit focuses the error again after a timeout
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+  });
+
   it('not focus if shouldFocusError is false', async () => {
     const mockFocus = jest.spyOn(HTMLInputElement.prototype, 'focus');
 
