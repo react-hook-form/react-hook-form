@@ -147,6 +147,31 @@ describe('React Compiler compatibility', () => {
     expect(screen.getByText('field dirty: true')).toBeVisible();
   });
 
+  it('should refresh formState read from a spread copy of the useForm return value', async () => {
+    const Form = () => {
+      const methods = useForm<FormValues>({ defaultValues: { test: '' } });
+      const api = { ...methods };
+
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => api.setError('test', { message: 'x' })}
+          >
+            set error
+          </button>
+          <p>has error: {String(!!api.formState.errors.test)}</p>
+        </>
+      );
+    };
+
+    render(<Form />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('has error: true')).toBeVisible();
+  });
+
   it('should not loop when the methods object is an effect dependency', async () => {
     const onReset = jest.fn();
 

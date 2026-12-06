@@ -13,6 +13,7 @@ const knownFailures = [
   'FormStateSubscribe not re-render when a non-subscribed field changes',
   'FormStateSubscribe not re-render when subscribed field name is not included',
   'React Compiler compatibility should refresh read methods called on the useForm return value',
+  'React Compiler compatibility should refresh formState read from a spread copy of the useForm return value',
   'useController listen to similar fields with exact - false',
   'useController only subscribe to formState at each useController level',
   'useController subscribe to exact form state update',
