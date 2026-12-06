@@ -1,5 +1,42 @@
 # Changelog
 
+## [7.93.0] - 2026-12-06
+
+### Added
+
+- `DevTool` component available from `react-hook-form/devtools`
+
+### Changed
+
+- Improve performance of `cloneObject` by iterating own keys
+
+### Fixed
+
+- `resetField` restoring errors from validation that was pending when the field was reset
+- `reset` with `keepValues` unmounting the form
+- `reset` not applying values with `keepDefaultValues` when `shouldUnregister` is true
+- `reset` failing on forms with a control named `reset`
+- `reset` and `clearErrors` leaving the native validation message behind
+- `reset` state lost after a pending form-level validation finishes on change
+- `useController` `isDirty` out of sync when a `shouldUnregister` field remounts
+- `useFieldArray` unregistering remaining rows on remove when the array has rules
+- `useFieldArray` losing per-row `dirtyFields` when the array has rules
+- `useFieldArray` applying stale validation after nested value changes
+- `useFieldArray` showing resolver errors of untouched rows early with `mode: 'onTouched'`
+- `dirtyFields` not marking an object-valued registered field as a boolean
+- `getValues` not returning all values when the `dirtyFields` or `touchedFields` option is `false`
+- `setValue` not clearing a multiple select for a nullish value
+- `setValue` splitting a registered object field when its parent is set
+- `trigger` validating named fields before form-level validation finished
+- `isValid` running native validation when a resolver only checks validity
+- `isValid` and `handleSubmit` not stopping at the first invalid nested field
+- `register` keeping `deps` removed from options at runtime
+- `register` not recording the disabled state on a field's first registration
+- `Controller` passing `required` for a file input with no files
+- Native validation not reported on enabled group inputs
+- `useWatch` recomputing values during cleanup
+- `useForm` not keeping the options a `formControl` was created with
+
 ## [7.92.0] - 2026-11-11
 
 ### Changed

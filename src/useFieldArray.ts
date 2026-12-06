@@ -242,8 +242,6 @@ export function useFieldArray<
     ids.current = removeArrayAt(ids.current, index);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
-    !Array.isArray(get(control._fields, name)) &&
-      set(control._fields, name, undefined);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
       argA: index,
     });
