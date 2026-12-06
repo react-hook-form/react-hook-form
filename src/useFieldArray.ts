@@ -90,19 +90,25 @@ export function useFieldArray<
     useResyncOnReconnect(getCurrentFieldArray);
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
+  const _rules = React.useRef({ control, name, rules });
 
   if (!disabled) {
     control._names.array.add(name);
   }
 
-  React.useMemo(
-    () =>
-      !disabled &&
-      rules &&
-      fields &&
-      control.register(name as FieldPath<TFieldValues>, rules),
-    [control, name, fields, rules, disabled],
-  );
+  React.useMemo(() => {
+    if (!disabled && fields) {
+      if (
+        rules ||
+        (_rules.current.rules &&
+          _rules.current.control === control &&
+          _rules.current.name === name)
+      ) {
+        control.register(name as FieldPath<TFieldValues>, rules);
+      }
+      _rules.current = { control, name, rules };
+    }
+  }, [control, name, fields, rules, disabled]);
 
   useIsomorphicLayoutEffect(() => {
     if (disabled) {
@@ -226,8 +232,6 @@ export function useFieldArray<
     ids.current = removeArrayAt(ids.current, index);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
-    !Array.isArray(get(control._fields, name)) &&
-      set(control._fields, name, undefined);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
       argA: index,
     });
@@ -373,37 +377,30 @@ export function useFieldArray<
     if (
       _actioned.current &&
       (!validationModes.isOnSubmit || control._formState.isSubmitted) &&
-      !reValidateModes.isOnSubmit &&
+      !(control._formState.isSubmitted && reValidateModes.isOnSubmit) &&
       (!validationModes.isOnBlur ||
         (control._formState.isSubmitted && reValidateModes.isOnChange))
     ) {
       const fieldArrayValues = get(control._formValues, name);
+      const fieldArrayVersion = control._state.fieldArrayVersion;
+      const isStale = () =>
+        fieldArrayValues !== get(control._formValues, name) ||
+        fieldArrayVersion !== control._state.fieldArrayVersion;
       if (control._options.resolver) {
         control._runSchema([name]).then((result) => {
           control._updateIsValidating([name]);
-          if (fieldArrayValues !== get(control._formValues, name)) {
+          if (isStale()) {
             return;
           }
           const error: FieldError | undefined = get(result.errors, name);
-          const existingError:
-            | (FieldError & { root?: FieldError })
-            | undefined = get(control._formState.errors, name);
-          const existingErrorType =
-            existingError &&
-            (existingError.type ||
-              (existingError.root && existingError.root.type));
-          const existingErrorMessage =
-            existingError &&
-            (existingError.message ||
-              (existingError.root && existingError.root.message));
-
+          const isUntouchedRowError =
+            validationModes.isOnTouch &&
+            !control._formState.isSubmitted &&
+            error &&
+            Object.keys(error).some((key) => !Number.isNaN(+key));
           if (
-            existingError
-              ? (!error && existingErrorType) ||
-                (error &&
-                  (existingErrorType !== error.type ||
-                    existingErrorMessage !== error.message))
-              : error && error.type
+            !isUntouchedRowError &&
+            !deepEqual(get(control._formState.errors, name), error, true)
           ) {
             if (error) {
               isObject(error) &&
@@ -434,7 +431,7 @@ export function useFieldArray<
             control._options.shouldUseNativeValidation,
             true,
           ).then((error) => {
-            if (fieldArrayValues !== get(control._formValues, name)) {
+            if (isStale()) {
               return;
             }
             if (!isEmptyObject(error)) {

@@ -698,7 +698,7 @@ export type UseFormSetError<TFieldValues extends FieldValues> = (
  *
  * <button onClick={() => unregister("name")} />
  * // there are various keep options to retain formState
- * <button onClick={() => unregister("name", { keepErrors: true })} />
+ * <button onClick={() => unregister("name", { keepError: true })} />
  * ```
  */
 export type UseFormUnregister<TFieldValues extends FieldValues> = (
@@ -919,6 +919,7 @@ export type Control<
     mount: boolean;
     action: boolean;
     actionArrayLengths: Map<InternalFieldName, number>;
+    fieldArrayVersion: number;
     watch: boolean;
   };
   _reset: UseFormReset<TFieldValues>;

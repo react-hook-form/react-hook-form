@@ -1,5 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
@@ -64,6 +71,51 @@ describe('useFieldArray dirtyFields isolation', () => {
       });
       expect(dirtyResult).not.toHaveProperty('name');
       expect(dirtyResult).not.toHaveProperty('age');
+    });
+  });
+
+  it('keep dirtyFields per row when the field array has rules', async () => {
+    let dirtyResult = {};
+    const Component = () => {
+      const {
+        register,
+        control,
+        formState: { dirtyFields },
+      } = useForm<{
+        items: { value: string }[];
+      }>({
+        defaultValues: {
+          items: [{ value: 'a' }],
+        },
+      });
+      const { fields, append } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { required: true },
+      });
+
+      dirtyResult = dirtyFields;
+
+      return (
+        <form>
+          {fields.map((field, i) => (
+            <input key={field.id} {...register(`items.${i}.value` as const)} />
+          ))}
+          <button type="button" onClick={() => append({ value: 'new' })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: /append/ }));
+
+    await waitFor(() => {
+      expect(dirtyResult).toEqual({
+        items: [undefined, { value: true }],
+      });
     });
   });
 
@@ -889,6 +941,65 @@ describe('useFieldArray dirtyFields isolation', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('firstName')).toBeInTheDocument();
+    });
+  });
+
+  describe('when values are set from above a field array that has rules', () => {
+    it('keep dirtyFields per row after setValues with shouldDirty', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ items: { value: string }[] }>({
+          defaultValues: { items: [{ value: 'a' }, { value: 'b' }] },
+        });
+        form.formState.dirtyFields;
+        useFieldArray({
+          control: form.control,
+          name: 'items',
+          rules: { minLength: 1 },
+        });
+        return form;
+      });
+
+      act(() => {
+        result.current.setValues(
+          { items: [{ value: 'a' }, { value: 'changed' }] },
+          { shouldDirty: true },
+        );
+      });
+
+      expect(result.current.formState.dirtyFields).toEqual({
+        items: [undefined, { value: true }],
+      });
+      expect(result.current.getFieldState('items.1.value').isDirty).toBe(true);
+    });
+
+    it('keep dirtyFields per row after setValue on the parent with shouldDirty', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ group: { items: { value: string }[] } }>({
+          defaultValues: { group: { items: [{ value: 'a' }, { value: 'b' }] } },
+        });
+        form.formState.dirtyFields;
+        useFieldArray({
+          control: form.control,
+          name: 'group.items',
+          rules: { minLength: 1 },
+        });
+        return form;
+      });
+
+      act(() => {
+        result.current.setValue(
+          'group',
+          { items: [{ value: 'a' }, { value: 'changed' }] },
+          { shouldDirty: true },
+        );
+      });
+
+      expect(result.current.formState.dirtyFields).toEqual({
+        group: { items: [undefined, { value: true }] },
+      });
+      expect(result.current.getFieldState('group.items.1.value').isDirty).toBe(
+        true,
+      );
     });
   });
 });

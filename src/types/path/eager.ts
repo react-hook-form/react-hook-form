@@ -183,9 +183,7 @@ type PathValueImpl<T, P extends string> = T extends unknown
           ?
               | PathValueImpl<V, R>
               | (TupleKeys<T> extends never
-                  ? null extends V
-                    ? undefined
-                    : never
+                  ? Extract<V, undefined> | (null extends V ? undefined : never)
                   : never)
           : never
         : never

@@ -164,6 +164,64 @@ describe('formState', () => {
       expect(result.current.formState.isValid).toBeFalsy();
     });
 
+    it('stop checking validity at the first invalid field', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() =>
+        useForm<{ first: string; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).not.toHaveBeenCalled();
+    });
+
+    it('stop checking validity at the first invalid nested field', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() =>
+        useForm<{ nested: { first: string }; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('nested.first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).not.toHaveBeenCalled();
+    });
+
+    it('keep checking validity after a valid nested field', async () => {
+      const validate = jest.fn(() => false);
+      const { result } = renderHook(() =>
+        useForm<{ nested: { first: string }; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+          defaultValues: { nested: { first: 'value' }, second: '' },
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('nested.first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).toHaveBeenCalled();
+    });
+
     it('update valid when toggle Controller', async () => {
       const App = () => {
         const {
@@ -1585,6 +1643,47 @@ describe('formState', () => {
 
     expect(await screen.findByText('dirty')).toBeVisible();
     expect(screen.getByText(JSON.stringify({ fruits: true }))).toBeVisible();
+  });
+
+  it('keep an object-valued registered field dirty as a boolean when other fields change', () => {
+    type FormValues = {
+      name: string;
+      country: { value: string; label: string };
+    };
+
+    const { result } = renderHook(() =>
+      useForm<FormValues>({
+        defaultValues: { name: '', country: { value: 'us', label: 'US' } },
+      }),
+    );
+
+    result.current.formState.dirtyFields;
+
+    render(
+      <>
+        <input {...result.current.register('name')} />
+        <input {...result.current.register('country')} />
+      </>,
+    );
+
+    act(() => {
+      result.current.setValue(
+        'country',
+        { value: 'fr', label: 'France' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
+
+    act(() => {
+      result.current.setValue('name', 'x', { shouldDirty: true });
+    });
+    act(() => {
+      result.current.setValue('name', '', { shouldDirty: true });
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
   });
 
   it('mark the form dirty when a field named `ref` changes', async () => {

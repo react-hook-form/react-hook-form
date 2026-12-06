@@ -4,7 +4,7 @@ import isObject from '../utils/isObject';
 
 const iterateFieldsByAction = (
   fields: FieldRefs,
-  action: (ref: Ref, name: string) => 1 | undefined | void,
+  action: (ref: Ref, name: string, _f: Field['_f']) => 1 | undefined | void,
   fieldsNames?: Set<InternalFieldName> | InternalFieldName[] | 0,
 ) => {
   for (const key of fieldsNames || Object.keys(fields)) {
@@ -20,9 +20,10 @@ const iterateFieldsByAction = (
       const { _f } = field;
 
       if (_f) {
-        if (_f.refs && _f.refs[0] && action(_f.refs[0], _f.name)) {
+        const groupRef = _f.refs?.find((ref) => !ref.disabled);
+        if (groupRef && action(groupRef, _f.name, _f)) {
           return true;
-        } else if (_f.ref && action(_f.ref, _f.name)) {
+        } else if (_f.ref && action(_f.ref, _f.name, _f)) {
           return true;
         } else {
           if (iterateFieldsByAction(field as FieldRefs, action)) {

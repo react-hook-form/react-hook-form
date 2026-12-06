@@ -10,7 +10,12 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
-import type { Control, DeepMap, FieldError } from '../../types';
+import type {
+  Control,
+  DeepMap,
+  FieldError,
+  UseFormRegister,
+} from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
@@ -1934,5 +1939,133 @@ describe('remove', () => {
     expect(result.current.form.getValues()).toEqual({
       test: [{ value: 'a' }, { value: 'c' }],
     });
+  });
+
+  describe('with rules on the field array', () => {
+    type FormValues = { items: { value: string }[] };
+
+    const Row = React.memo(function Row({
+      index,
+      register,
+    }: {
+      index: number;
+      register: UseFormRegister<FormValues>;
+    }) {
+      return (
+        <input {...register(`items.${index}.value`, { required: true })} />
+      );
+    });
+
+    it('keep validating the remaining rows when they do not re-render', async () => {
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const { register, control, handleSubmit } = useForm<FormValues>({
+          defaultValues: { items: [{ value: '' }, { value: 'b' }] },
+        });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'items',
+          rules: { minLength: 1 },
+        });
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            {fields.map((field, index) => (
+              <Row key={field.id} index={index} register={register} />
+            ))}
+            <button type="button" onClick={() => remove(1)}>
+              remove
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { label: 'without rules', outerRules: undefined },
+      { label: 'with rules', outerRules: { minLength: 1 } },
+    ])(
+      'not validate the nested field arrays of a removed row when the outer array is $label',
+      async ({ outerRules }) => {
+        type CartValues = {
+          cart: { name: string; variants: { size: string }[] }[];
+        };
+
+        const Variants = ({
+          control,
+          index,
+        }: {
+          control: Control<CartValues>;
+          index: number;
+        }) => {
+          useFieldArray({
+            control,
+            name: `cart.${index}.variants`,
+            rules: {
+              validate: (variants) => !!variants?.length || 'add a variant',
+            },
+          });
+
+          return null;
+        };
+
+        const onSubmit = jest.fn();
+        let isValid = false;
+
+        const App = () => {
+          const { control, handleSubmit, formState } = useForm<CartValues>({
+            mode: 'onChange',
+            defaultValues: {
+              cart: [
+                { name: 'a', variants: [{ size: 's' }] },
+                { name: 'b', variants: [{ size: 'm' }] },
+                { name: 'c', variants: [{ size: 'l' }] },
+              ],
+            },
+          });
+          const { fields, remove } = useFieldArray({
+            control,
+            name: 'cart',
+            rules: outerRules,
+          });
+          isValid = formState.isValid;
+
+          return (
+            <form onSubmit={handleSubmit(onSubmit)}>
+              {fields.map((field, index) => (
+                <Variants key={field.id} control={control} index={index} />
+              ))}
+              <button type="button" onClick={() => remove(2)}>
+                remove
+              </button>
+              <button>submit</button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+        });
+
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+        expect(isValid).toBe(true);
+      },
+    );
   });
 });

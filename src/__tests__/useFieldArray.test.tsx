@@ -19,6 +19,7 @@ import type {
   UseFormRegister,
   UseFormReturn,
 } from '../types';
+import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
@@ -1256,6 +1257,157 @@ describe('useFieldArray', () => {
           screen.queryByText('Item 1 error: Item 1 too short'),
         ).toBeInTheDocument(),
       );
+    });
+
+    it('should update formState.errors when resolver returns row errors after array operations', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const App = () => {
+        const {
+          register,
+          control,
+          formState: { errors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          resolver: async (data): Promise<ResolverResult<FormValues>> => {
+            const fieldErrors: { test?: any } = {};
+            for (const [index, item] of data.test.entries()) {
+              if (item.value === '') {
+                fieldErrors.test = fieldErrors.test || [];
+                fieldErrors.test[index] = {
+                  value: {
+                    type: 'required',
+                    message: `Item ${index} is required`,
+                  },
+                };
+              }
+            }
+
+            if (Object.keys(fieldErrors).length === 0) {
+              return { values: data, errors: {} };
+            }
+
+            return { values: {}, errors: fieldErrors };
+          },
+          defaultValues: {
+            test: [],
+          },
+        });
+        const { fields, append, remove } = useFieldArray({
+          name: 'test',
+          control,
+        });
+
+        return (
+          <form>
+            {fields.map((item, i) => (
+              <div key={item.id}>
+                <input {...register(`test.${i}.value` as const)} />
+                <button type="button" onClick={() => remove(i)}>
+                  remove {i}
+                </button>
+                {errors.test?.[i]?.value && (
+                  <span>{errors.test[i]?.value?.message}</span>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={() => append({ value: '' })}>
+              append
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+      await waitFor(() =>
+        expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'remove 0' }));
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Item 0 is required'),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it('should not publish resolver row errors after append until the field is touched when mode is onTouched', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const App = () => {
+        const {
+          register,
+          control,
+          formState: { errors },
+        } = useForm<FormValues>({
+          mode: 'onTouched',
+          resolver: async (data): Promise<ResolverResult<FormValues>> => {
+            const fieldErrors: { test?: any } = {};
+            for (const [index, item] of data.test.entries()) {
+              if (item.value === '') {
+                fieldErrors.test = fieldErrors.test || [];
+                fieldErrors.test[index] = {
+                  value: {
+                    type: 'required',
+                    message: `Item ${index} is required`,
+                  },
+                };
+              }
+            }
+
+            if (Object.keys(fieldErrors).length === 0) {
+              return { values: data, errors: {} };
+            }
+
+            return { values: {}, errors: fieldErrors };
+          },
+          defaultValues: {
+            test: [],
+          },
+        });
+        const { fields, append } = useFieldArray({
+          name: 'test',
+          control,
+        });
+
+        return (
+          <form>
+            {fields.map((item, i) => (
+              <div key={item.id}>
+                <input {...register(`test.${i}.value` as const)} />
+                {errors.test?.[i]?.value && (
+                  <span>{errors.test[i]?.value?.message}</span>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={() => append({ value: '' })}>
+              append
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      });
+
+      expect(screen.queryByText('Item 0 is required')).not.toBeInTheDocument();
+
+      fireEvent.blur(screen.getByRole('textbox'));
+
+      expect(await screen.findByText('Item 0 is required')).toBeVisible();
     });
 
     describe('with an async resolver', () => {
@@ -4669,6 +4821,105 @@ describe('useFieldArray', () => {
   });
 
   describe('with rules', () => {
+    it('preserve separately registered rules when switching to another array without rules', async () => {
+      type FormValues = {
+        first: { value: string }[];
+        second: { value: string }[];
+      };
+      const { result, rerender } = renderHook(
+        ({ name }: { name: 'first' | 'second' }) => {
+          const methods = useForm<FormValues>({
+            defaultValues: {
+              first: [{ value: 'first' }],
+              second: [{ value: 'second' }],
+            },
+          });
+          methods.register('second', { minLength: 2 });
+          useFieldArray({
+            control: methods.control,
+            name,
+            rules: name === 'first' ? { minLength: 2 } : undefined,
+          });
+          return methods;
+        },
+        { initialProps: { name: 'first' } },
+      );
+
+      rerender({ name: 'second' });
+      await act(async () => {
+        expect(await result.current.trigger('second')).toBe(false);
+      });
+      expect(result.current.getFieldState('second').error?.root?.type).toBe(
+        'minLength',
+      );
+    });
+
+    it.each(['omitted', 'undefined'] as const)(
+      'stop applying rules when the rules prop is %s',
+      async (removedRules) => {
+        type FormValues = { items: { value: string }[] };
+        const rules = { minLength: { value: 2, message: 'add two items' } };
+        const { result, rerender } = renderHook(
+          ({ enabled }) => {
+            const methods = useForm<FormValues>({
+              defaultValues: { items: [{ value: 'kept' }] },
+            });
+            methods.register('items.0.value', { required: true });
+            const fieldArray = useFieldArray({
+              control: methods.control,
+              name: 'items',
+              ...(enabled
+                ? { rules }
+                : removedRules === 'undefined'
+                  ? { rules: undefined }
+                  : {}),
+            });
+
+            return { ...methods, fieldArray };
+          },
+          { initialProps: { enabled: true } },
+        );
+        const initialFields = result.current.fieldArray.fields;
+
+        await act(async () => {
+          expect(await result.current.trigger('items')).toBe(false);
+        });
+        expect(result.current.getFieldState('items').error?.root?.message).toBe(
+          'add two items',
+        );
+
+        rerender({ enabled: false });
+        await act(async () => {
+          expect(await result.current.trigger('items')).toBe(true);
+        });
+        expect(result.current.getFieldState('items').error).toBeUndefined();
+        expect(result.current.fieldArray.fields).toEqual(initialFields);
+
+        const onValid = jest.fn();
+        await act(async () => {
+          await result.current.handleSubmit(onValid)();
+        });
+        expect(onValid).toHaveBeenCalledWith(
+          { items: [{ value: 'kept' }] },
+          undefined,
+        );
+
+        act(() => result.current.setValue('items.0.value', ''));
+        await act(async () => {
+          expect(await result.current.trigger('items')).toBe(false);
+        });
+        expect(result.current.getFieldState('items.0.value').error?.type).toBe(
+          'required',
+        );
+
+        act(() => result.current.setValue('items.0.value', 'kept'));
+        rerender({ enabled: true });
+        await act(async () => {
+          expect(await result.current.trigger('items')).toBe(false);
+        });
+      },
+    );
+
     it('validate the minLength of the entire field array after submit and correct accordingly', async () => {
       const App = () => {
         const {
@@ -6863,6 +7114,72 @@ describe('useFieldArray with checkbox', () => {
       expect(screen.queryByTestId('error')?.textContent).toBe(errorAfterAppend);
     },
   );
+
+  it.each(['onChange', 'onTouched', 'all'] as const)(
+    'validate field array operations before submit when mode is %s and reValidateMode is onSubmit',
+    async (mode) => {
+      const App = () => {
+        const {
+          control,
+          handleSubmit,
+          formState: { errors },
+        } = useForm({
+          mode,
+          reValidateMode: 'onSubmit',
+          defaultValues: {
+            test: [{ name: 'a' }],
+          },
+        });
+
+        const { fields, append, remove } = useFieldArray({
+          control,
+          name: 'test',
+          rules: { required: 'Add an item' },
+        });
+
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            {errors.test?.root?.message && (
+              <p data-testid="error">{errors.test.root.message}</p>
+            )}
+            <p>rows: {fields.length}</p>
+
+            <button type="button" onClick={() => append({ name: 'b' })}>
+              append
+            </button>
+            <button type="button" onClick={() => remove(0)}>
+              remove
+            </button>
+            <button type="submit">submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+      });
+
+      screen.getByText('rows: 0');
+      expect(await screen.findByTestId('error')).toHaveTextContent(
+        'Add an item',
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+      });
+
+      expect(screen.getByTestId('error')).toHaveTextContent('Add an item');
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      });
+
+      screen.getByText('rows: 1');
+      expect(screen.getByTestId('error')).toHaveTextContent('Add an item');
+    },
+  );
 });
 
 it('not lose defaultValues when useFieldArray and watch are used together', async () => {
@@ -7357,4 +7674,69 @@ describe('useFieldArray with Activity', () => {
       expect(screen.getAllByRole('textbox')).toHaveLength(1);
     },
   );
+});
+
+it('should not add an array row when a frozen controlled row re-renders after reset', () => {
+  type FormValues = { cart: { name: string }[] };
+
+  let isDirty = false;
+
+  const Frozen = React.memo(
+    ({ children }: { children: React.ReactNode; open: boolean }) => (
+      <>{children}</>
+    ),
+    (_, next) => !next.open,
+  );
+
+  const Input = ({ name }: { name: `cart.${number}.name` }) => {
+    const {
+      field,
+      fieldState: { error },
+    } = useController<FormValues>({ name });
+
+    return <input {...field} aria-invalid={!!error} />;
+  };
+
+  function App() {
+    const methods = useForm<FormValues>({
+      defaultValues: { cart: [] },
+      mode: 'onBlur',
+    });
+    const [open, setOpen] = React.useState(false);
+    const { fields, append } = useFieldArray({
+      name: 'cart',
+      control: methods.control,
+    });
+
+    isDirty = methods.formState.isDirty;
+
+    return (
+      <>
+        <button onClick={() => methods.reset({ cart: [] })}>reset</button>
+        <button onClick={() => setOpen(!open)}>toggle</button>
+        <Frozen open={open}>
+          <FormProvider {...methods}>
+            {fields.map((field, index) => (
+              <Input key={field.id} name={`cart.${index}.name`} />
+            ))}
+          </FormProvider>
+          <button onClick={() => append({ name: '' })}>append</button>
+        </Frozen>
+      </>
+    );
+  }
+
+  render(<App />);
+
+  fireEvent.click(screen.getByText('toggle'));
+  fireEvent.click(screen.getByText('append'));
+  fireEvent.click(screen.getByText('toggle'));
+  fireEvent.click(screen.getByText('reset'));
+  fireEvent.click(screen.getByText('toggle'));
+
+  expect(isDirty).toBe(false);
+
+  fireEvent.click(screen.getByText('append'));
+
+  expect(screen.getAllByRole('textbox')).toHaveLength(1);
 });

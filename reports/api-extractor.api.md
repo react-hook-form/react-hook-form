@@ -51,6 +51,7 @@ export type Control<TFieldValues extends FieldValues = FieldValues, TContext = u
         mount: boolean;
         action: boolean;
         actionArrayLengths: Map<InternalFieldName, number>;
+        fieldArrayVersion: number;
         watch: boolean;
     };
     _reset: UseFormReset<TFieldValues>;
@@ -263,7 +264,9 @@ export type FieldError = {
 // @public (undocumented)
 export type FieldErrors<T extends FieldValues = FieldValues> = Partial<FieldErrorsImpl<DeepRequired<T>>> & {
     root?: Record<string, GlobalError> & GlobalError;
-    form?: Record<string, GlobalError> & GlobalError;
+    form?: GlobalError & (string extends keyof T ? unknown : {
+        [K in keyof T]?: GlobalError;
+    });
 };
 
 // @public (undocumented)
@@ -1066,7 +1069,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 
 // Warnings were encountered during analysis:
 //
-// src/types/form.ts:928:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:929:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

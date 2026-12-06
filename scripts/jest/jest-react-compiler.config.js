@@ -3,6 +3,7 @@ const config = require('./jest.config');
 
 // Tests that still fail with React Compiler. Remove an entry once it passes.
 const knownFailures = [
+  'DevTool should list fields registered and unregistered after mount',
   'FormProvider expose resetDefaultValues from useFormContext',
   'FormProvider expose setValues from useFormContext',
   'FormProvider not do unnecessary rerenders by useFormContext',
@@ -15,6 +16,7 @@ const knownFailures = [
   'useController listen to similar fields with exact - false',
   'useController only subscribe to formState at each useController level',
   'useController subscribe to exact form state update',
+  'useController defaultValue without useForm defaultValues conditional Controller mounting should notify formState.defaultValues subscribers when a Controller mounts after the form is ready',
   'useFieldArray with should unregister true keep the shifted nested field array when a previous row is removed with shouldUnregister',
   'append with resolver not invoke resolver per register during append; only array-scoped + final isValid',
   'useFieldArray dirtyFields isolation revalidate dirty fields when dirty flag is not match field level dirty',

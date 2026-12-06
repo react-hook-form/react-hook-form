@@ -19,6 +19,293 @@ jest.mock('../../logic/getDirtyFields', () => {
 });
 
 describe('createFormControl', () => {
+  describe('trigger with form-level validate', () => {
+    it('pass the trigger name to form-level validation', async () => {
+      const validate = jest.fn(({ name }: { name?: string | string[] }) =>
+        name === 'email' ? 'Email is required' : true,
+      );
+      const form = createFormControl({
+        defaultValues: { email: '' },
+        validate,
+      });
+      form.register('email');
+
+      expect(await form.trigger('email')).toBe(false);
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(form.getErrors().form?.message).toBe('Email is required');
+    });
+
+    it('run form-level validation once for multiple fields', async () => {
+      const validate = jest.fn(async () => 'Invalid account');
+      const validateEmail = jest.fn(() => true);
+      const validatePassword = jest.fn(() => true);
+      const form = createFormControl({
+        defaultValues: { email: '', password: '' },
+        validate,
+      });
+      form.register('email', { validate: validateEmail });
+      form.register('password', { validate: validatePassword });
+
+      expect(await form.trigger(['email', 'password'])).toBe(false);
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(validate).toHaveBeenCalledWith(
+        expect.objectContaining({ name: ['email', 'password'] }),
+      );
+      expect(validateEmail).toHaveBeenCalledTimes(1);
+      expect(validatePassword).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([true, false])(
+      'wait for async form validation before validating fields: %s',
+      async (formValid) => {
+        let resolveForm!: (valid: boolean) => void;
+        const form = createFormControl({
+          defaultValues: { email: '' },
+          validate: () =>
+            new Promise<boolean>((resolve) => {
+              resolveForm = resolve;
+            }),
+        });
+        const validateEmail = jest.fn(async () => true);
+        form.register('email', { validate: validateEmail });
+
+        const result = form.trigger(['email']);
+        expect(validateEmail).not.toHaveBeenCalled();
+
+        resolveForm(formValid);
+        expect(await result).toBe(formValid);
+        expect(validateEmail).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each(['reset', 'unregister'] as const)(
+      'not validate a field registered again after %s during pending form validation',
+      async (action) => {
+        let resolveForm!: (valid: boolean) => void;
+        const form = createFormControl({
+          defaultValues: { email: '' },
+          validate: () =>
+            new Promise<boolean>((resolve) => {
+              resolveForm = resolve;
+            }),
+        });
+        form.register('email');
+        const result = form.trigger('email');
+        action === 'reset' ? form.reset() : form.unregister('email');
+        const validateEmail = jest.fn(() => 'New field error');
+        form.register('email', { validate: validateEmail });
+
+        resolveForm(true);
+        await result;
+        expect(validateEmail).not.toHaveBeenCalled();
+        expect(form.getErrors()).toEqual({});
+      },
+    );
+  });
+
+  it.each([
+    { values: [] },
+    { values: [''] },
+    { values: ['other'] },
+    { values: ['', 'other'] },
+  ])('set and reset checkbox group values to $values', ({ values }) => {
+    const { register, setValue, resetField, getValues, subscribe } =
+      createFormControl<{ choices: string[] }>({
+        defaultValues: { choices: [] },
+      });
+    const unsubscribe = subscribe({
+      formState: { values: true },
+      callback: jest.fn(),
+    });
+    const inputs = ['', 'other'].map((value) => {
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'choices';
+      input.value = value;
+      document.body.append(input);
+      register('choices').ref(input);
+      return input;
+    });
+
+    try {
+      setValue('choices', values);
+
+      expect(getValues('choices')).toEqual(values);
+      expect(inputs.map((input) => input.checked)).toEqual(
+        ['', 'other'].map((value) => values.includes(value)),
+      );
+
+      setValue('choices', []);
+      expect(inputs.map((input) => input.checked)).toEqual([false, false]);
+
+      resetField('choices', { defaultValue: values });
+      expect(getValues('choices')).toEqual(values);
+      expect(inputs.map((input) => input.checked)).toEqual(
+        ['', 'other'].map((value) => values.includes(value)),
+      );
+    } finally {
+      unsubscribe();
+      inputs.forEach((input) => input.remove());
+    }
+  });
+
+  describe('multiple select values', () => {
+    const setup = (defaultValue?: unknown) => {
+      const control = createFormControl<{ tags: unknown }>({
+        defaultValues: { tags: defaultValue },
+      });
+      const select = document.createElement('select');
+      select.multiple = true;
+      select.name = 'tags';
+      ['', 'a', 'ab', 'b'].forEach((value) => {
+        const option = document.createElement('option');
+        option.value = value;
+        select.append(option);
+      });
+      document.body.append(select);
+      control.register('tags').ref(select);
+
+      return {
+        ...control,
+        select,
+        selected: () =>
+          [...select.options]
+            .filter((option) => option.selected)
+            .map((option) => option.value),
+      };
+    };
+
+    it.each([null, undefined])(
+      'select no option when the value is set to %s',
+      (value) => {
+        const { setValue, select, selected } = setup(['a']);
+
+        try {
+          expect(selected()).toEqual(['a']);
+
+          setValue('tags', value);
+
+          expect(selected()).toEqual([]);
+        } finally {
+          select.remove();
+        }
+      },
+    );
+
+    it('select no option when the default value is null', () => {
+      const { select, selected } = setup(null);
+
+      try {
+        expect(selected()).toEqual([]);
+      } finally {
+        select.remove();
+      }
+    });
+
+    it('select only the option that matches a string value', () => {
+      const { setValue, select, selected } = setup([]);
+
+      try {
+        setValue('tags', 'ab');
+
+        expect(selected()).toEqual(['ab']);
+      } finally {
+        select.remove();
+      }
+    });
+
+    it.each([{ values: [] }, { values: [''] }, { values: ['', 'b'] }])(
+      'select the options in $values',
+      ({ values }) => {
+        const { setValue, select, selected } = setup(['a']);
+
+        try {
+          setValue('tags', values);
+
+          expect(selected()).toEqual(values);
+        } finally {
+          select.remove();
+        }
+      },
+    );
+  });
+
+  describe.each([false, true])(
+    'checkbox groups with shouldUnregister=%s',
+    (shouldUnregister) => {
+      it.each([
+        { values: [undefined], options: ['other'] },
+        { values: new Array<string>(1), options: ['other'] },
+        { values: [undefined], options: ['', 'other'] },
+        { values: new Array<string>(1), options: ['', 'other'] },
+      ])(
+        'rejects $values with options $options and clears unchecked values',
+        async ({ values, options }) => {
+          const {
+            register,
+            setValue,
+            getValues,
+            getFieldState,
+            trigger,
+            handleSubmit,
+            subscribe,
+          } = createFormControl<{ choices: (string | undefined)[] }>({
+            defaultValues: { choices: [] },
+            shouldUnregister,
+          });
+          const unsubscribe = subscribe({
+            formState: { values: true },
+            callback: jest.fn(),
+          });
+          const field = register('choices', { required: true });
+          const inputs = options.map((value) => {
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.name = 'choices';
+            input.value = value;
+            document.body.append(input);
+            field.ref(input);
+            return input;
+          });
+
+          try {
+            setValue('choices', values);
+
+            expect(inputs.map((input) => input.checked)).toEqual(
+              options.map(() => false),
+            );
+            expect(await trigger('choices')).toBe(false);
+            expect(getFieldState('choices').error?.type).toBe('required');
+
+            inputs[0].checked = true;
+            await field.onChange({ type: 'change', target: inputs[0] });
+
+            expect(getValues('choices')).toEqual([options[0]]);
+            expect(await trigger('choices')).toBe(true);
+
+            inputs[0].checked = false;
+            await field.onChange({ type: 'change', target: inputs[0] });
+
+            expect(getValues('choices')).toEqual([]);
+            expect(await trigger('choices')).toBe(false);
+            expect(getFieldState('choices').error?.type).toBe('required');
+
+            const onValid = jest.fn();
+            const onInvalid = jest.fn();
+            await handleSubmit(onValid, onInvalid)();
+
+            expect(onValid).not.toHaveBeenCalled();
+            expect(onInvalid).toHaveBeenCalledTimes(1);
+          } finally {
+            unsubscribe();
+            field.ref(null);
+            inputs.forEach((input) => input.remove());
+          }
+        },
+      );
+    },
+  );
+
   it('rejects text with maxLength zero and accepts an empty value', async () => {
     const { register, trigger, setValue, getFieldState } = createFormControl({
       defaultValues: { text: 'x' },
