@@ -884,7 +884,9 @@ export function createFormControl<
   }) => {
     if (_options.validate) {
       const resetCallId = _resetCallId;
-      const validateFormCallId = ++_validateFormCallId;
+      const validateFormCallId = onlyCheckValid
+        ? _validateFormCallId
+        : ++_validateFormCallId;
       const result = await _options.validate({
         formValues: _formValues,
         formState: _formState,

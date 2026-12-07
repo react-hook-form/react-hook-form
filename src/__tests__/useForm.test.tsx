@@ -3694,6 +3694,63 @@ describe('useForm', () => {
       );
     });
 
+    it('apply the blur form-level result when the change isValid check starts after it', async () => {
+      const calls: {
+        username: string;
+        resolve: (result: true | string) => void;
+      }[] = [];
+
+      const App = () => {
+        const {
+          register,
+          formState: { errors, isValid },
+        } = useForm<{ username: string }>({
+          mode: 'all',
+          defaultValues: { username: '' },
+          validate: ({ formValues }) =>
+            new Promise((resolve) => {
+              calls.push({ username: formValues.username, resolve });
+            }),
+        });
+
+        return (
+          <form>
+            <input {...register('username')} />
+            <p>{errors.form ? errors.form.message : 'no form error'}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      const answer = (username: string) =>
+        username === 'taken' ? '"taken" is taken' : true;
+
+      while (calls.length) {
+        const { username, resolve } = calls.shift()!;
+        await act(async () => {
+          resolve(answer(username));
+        });
+      }
+      expect(screen.getByText('valid')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'taken' },
+      });
+      fireEvent.blur(screen.getByRole('textbox'));
+
+      while (calls.length) {
+        const { username, resolve } = calls.shift()!;
+        await act(async () => {
+          resolve(answer(username));
+        });
+      }
+
+      expect(screen.getByText('invalid')).toBeVisible();
+      expect(screen.getByText('"taken" is taken')).toBeVisible();
+    });
+
     describe('when a newer validate starts while the submit validates', () => {
       const setup = async (mode?: Mode, taken = 'taken') => {
         const calls: {
