@@ -464,6 +464,49 @@ describe('getValues', () => {
       records: [undefined, { name: 'changed' }],
     });
   });
+
+  it('not return entries for field array rows that were removed', () => {
+    type FormValues = { records: { name: string }[] };
+    let methods: ReturnType<typeof useForm<FormValues>>;
+    let fieldArray: ReturnType<typeof useFieldArray<FormValues, 'records'>>;
+
+    const App = () => {
+      methods = useForm<FormValues>({
+        defaultValues: {
+          records: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        },
+      });
+      fieldArray = useFieldArray({ control: methods.control, name: 'records' });
+
+      return (
+        <form>
+          {fieldArray.fields.map((field, index) => (
+            <input
+              key={field.id}
+              {...methods.register(`records.${index}.name`)}
+            />
+          ))}
+          <p>{JSON.stringify(methods.formState.dirtyFields)}</p>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    act(() => fieldArray.remove(0));
+
+    const afterRemove = methods!.getValues(undefined, { dirtyFields: true });
+    expect(afterRemove.records).toHaveLength(2);
+    expect(afterRemove).toEqual({
+      records: [{ name: 'b' }, { name: 'c' }],
+    });
+
+    act(() => fieldArray.replace([]));
+
+    const afterReplace = methods!.getValues(undefined, { dirtyFields: true });
+    expect(afterReplace.records).toHaveLength(0);
+    expect(methods!.getValues('records', { dirtyFields: true })).toEqual([]);
+  });
 });
 
 describe('getValues with an own hasOwnProperty field', () => {

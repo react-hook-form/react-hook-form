@@ -52,6 +52,19 @@ describe('extractFormValues', () => {
       records: [undefined, { name: 'test1' }],
     });
   });
+
+  it('not extract entries past the end of a shorter field array', () => {
+    const result = extractFormValues(
+      { records: [{ name: true }, { name: true }, { name: true }] },
+      { records: [{ name: 'b' }, { name: 'c' }] },
+    );
+
+    expect(result.records).toHaveLength(2);
+    expect(result).toEqual({ records: [{ name: 'b' }, { name: 'c' }] });
+    expect(
+      extractFormValues({ records: [{ name: true }] }, { records: [] }),
+    ).toEqual({ records: [] });
+  });
 });
 
 describe('extractFormValues own-property safety', () => {

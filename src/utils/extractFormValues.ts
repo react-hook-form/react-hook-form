@@ -26,5 +26,15 @@ export default function extractFormValues<
     }
   }
 
+  // Rows removed from a field array stay marked in the form state, so drop
+  // entries past the end of the current array instead of returning them.
+  if (
+    Array.isArray(values) &&
+    Array.isArray(formValues) &&
+    values.length > formValues.length
+  ) {
+    values.length = formValues.length;
+  }
+
   return values;
 }
