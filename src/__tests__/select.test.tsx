@@ -2246,4 +2246,156 @@ describe('select', () => {
       expect(() => user.assert()).not.toThrow();
     });
   });
+
+  describe('scoped names and rules', () => {
+    it('should resolve a leaf picked from a string item template', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+      const leaf = result.current.select('items').select(['name']).select(0);
+
+      expect(leaf.getValues()).toBe('a');
+      expect(leaf.register().name).toBe('items.0.name');
+    });
+
+    it('should resolve an object template on an item template selection', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+
+      expect(
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .select({ first: '0.label' })
+          .getValues(),
+      ).toEqual({ first: 'a' });
+    });
+
+    it('should scope deps and validate values in register', async () => {
+      const validate = jest.fn(() => true);
+      const leafValidate = jest.fn(() => true);
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues, mode: 'onChange' }),
+      );
+      const user = result.current.select('user');
+
+      user.register('lastName', { validate });
+      const { onChange } = user.register('firstName', { deps: 'lastName' });
+      result.current.select('title').register({ validate: leafValidate });
+
+      await act(() =>
+        onChange({ target: { name: 'user.firstName', value: 'kotaro' } }),
+      );
+
+      expect(validate).toHaveBeenCalledWith('luo', {
+        ...defaultValues.user,
+        firstName: 'kotaro',
+      });
+
+      await act(() => result.current.trigger('title'));
+
+      expect(leafValidate).toHaveBeenCalledWith('title', { '': 'title' });
+    });
+
+    it('should scope validate values in Controller rules', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+
+        useController({
+          control: form.select('user').control,
+          name: 'firstName',
+          rules: { validate },
+        });
+
+        return form;
+      });
+
+      await act(() => result.current.trigger('user.firstName'));
+
+      expect(validate).toHaveBeenCalledWith('bill', defaultValues.user);
+    });
+
+    it('should pass options to unregister without a name', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+
+      result.current.register('user.firstName');
+
+      act(() => {
+        result.current.select('user').unregister(undefined, {
+          keepValue: true,
+        });
+      });
+
+      expect(result.current.getValues('user')).toEqual(defaultValues.user);
+    });
+
+    it('should unregister unmounted values without a name', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+
+      act(() => {
+        result.current.select('user').unregister();
+      });
+
+      expect(result.current.getValues('user')).toBeUndefined();
+      expect(result.current.getValues('title')).toBe('title');
+    });
+
+    it('should keep fields outside the item template on update', () => {
+      type Values = { rows: { name: string; price: number }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { rows: [{ name: 'a', price: 5 }] },
+        });
+
+        return {
+          form,
+          ...useFieldArray({
+            control: form.select('rows').select([{ label: 'name' }]).control,
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.update(0, { label: 'b' });
+      });
+
+      expect(result.current.form.getValues('rows')).toEqual([
+        { name: 'b', price: 5 },
+      ]);
+    });
+
+    it('should not notify watch callbacks for fields sharing a prefix', () => {
+      type Values = { user: { name: string }; username: string };
+      const { result } = renderHook(() =>
+        useForm<Values>({
+          defaultValues: { user: { name: 'bill' }, username: 'bill' },
+        }),
+      );
+      const callback = jest.fn();
+      const subscription = result.current.select('user').watch(callback);
+
+      act(() => {
+        result.current.setValue('username', 'kotaro');
+      });
+
+      expect(callback).not.toHaveBeenCalled();
+
+      act(() => {
+        result.current.setValue('user', { name: 'kotaro' });
+      });
+
+      expect(callback).toHaveBeenCalledWith(
+        { name: 'kotaro' },
+        expect.objectContaining({ values: { name: 'kotaro' } }),
+      );
+
+      subscription.unsubscribe();
+    });
+  });
 });

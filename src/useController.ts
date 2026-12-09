@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { scopeFormState } from './logic/createSelect';
+import { scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
@@ -90,6 +90,7 @@ export function useController<
   } = props;
   const [control, name, scope] = useScope(_control, _name);
   const isArrayField = isNameInFieldArray(control._names.array, name);
+  const rules = scopeRules(scope, props.rules, !_name);
 
   const defaultValueMemo = React.useMemo(() => {
     const resolved = get(
@@ -123,7 +124,7 @@ export function useController<
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...props.rules,
+      ...rules,
       value:
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
@@ -133,7 +134,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = props;
+  _props.current = { ...props, rules };
 
   const fieldState = React.useMemo(
     () =>

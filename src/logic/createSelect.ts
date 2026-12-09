@@ -3,6 +3,7 @@ import type {
   FieldValues,
   FormState,
   GetValuesConfig,
+  RegisterOptions,
   SetValueConfig,
   TriggerConfig,
   UseFormReturn,
@@ -96,10 +97,11 @@ const remap = (entries: Entries, name: string, isReverse?: boolean) => {
 
 const move = (value: any, entries: Entries, isReverse?: boolean) => {
   let result: any = {};
+  const source = Array.isArray(value) ? { ...value } : value;
 
   for (const [key, target] of entries) {
     const [from, to] = isReverse ? [key, target] : [target, key];
-    const item = from ? get(value, from) : value;
+    const item = from ? get(source, from) : value;
 
     isUndefined(item) || (to ? set(result, to, item) : (result = item));
   }
@@ -171,6 +173,31 @@ export const pick = (scope: Scope, value: unknown) => {
   return scope.entries && !scope.isItem
     ? move(scopedValue, scope.entries)
     : mapItems(scope, scopedValue);
+};
+
+export const scopeRules = <T>(
+  scope: Scope | undefined,
+  rules: T,
+  isLeaf?: boolean,
+): T => {
+  if (!scope || !rules) {
+    return rules;
+  }
+
+  const { deps, validate } = rules as RegisterOptions;
+  const wrap = (fn: Method) => (value: unknown, values: unknown) =>
+    fn(value, isLeaf ? { '': pick(scope, values) } : pick(scope, values));
+
+  return {
+    ...rules,
+    deps: deps && scopeNames(scope, deps),
+    validate: isFunction(validate)
+      ? wrap(validate)
+      : validate &&
+        Object.fromEntries(
+          Object.entries(validate).map(([key, fn]) => [key, wrap(fn)]),
+        ),
+  };
 };
 
 export const resolveScope = <TControl, TName extends Names>(
@@ -251,7 +278,11 @@ export const scopeFormState = <T extends Record<string, any>>(
   return result;
 };
 
-const rebaseTemplate = (template: Template, entries?: Entries): Template =>
+const rebaseTemplate = (
+  template: Template,
+  entries?: Entries,
+  isItem?: boolean,
+): Template =>
   !entries
     ? template
     : Array.isArray(template)
@@ -259,7 +290,7 @@ const rebaseTemplate = (template: Template, entries?: Entries): Template =>
       : Object.fromEntries(
           getEntries(template).map(([key, name]) => [
             key,
-            remap(entries, name) as string,
+            resolveName({ path: '', entries, isItem } as Scope, name),
           ]),
         );
 
@@ -277,6 +308,11 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
   const cache = new Map<string, unknown>();
 
   const getSelection = (path: string, template?: Template) => {
+    if (isString(template)) {
+      path = joinName(path, template);
+      template = undefined;
+    }
+
     const key = template ? path + JSON.stringify(template) : path;
 
     if (!cache.has(key)) {
@@ -289,7 +325,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           path,
           template,
           entries: template
-            ? getEntries(isItem ? template[0] : template)
+            ? getEntries(isItem ? (template as Template[])[0] : template)
             : undefined,
           isItem,
         }),
@@ -309,7 +345,13 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         isString(name)
           ? method(resolveName(scope, name), ...args)
           : method(path, name, ...args);
-    const register = withOptionalName(methods.register);
+    const register = (name?: unknown, options?: RegisterOptions) =>
+      isString(name)
+        ? methods.register(resolveName(scope, name), scopeRules(scope, options))
+        : methods.register(
+            path,
+            scopeRules(scope, name as RegisterOptions, true),
+          );
     const setError = withOptionalName(methods.setError);
     const getFieldState = (
       name?: unknown,
@@ -320,14 +362,10 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         (formState && scopedFormStates.get(formState)) || formState,
       );
     const unregister = (name?: unknown, options?: unknown) =>
-      isName(name)
-        ? methods.unregister(scopeNames(scope, name), options as never)
-        : methods.unregister(
-            [...control._names.mount].filter(
-              (fieldName) => !isUndefined(relativeName(scope, fieldName)),
-            ),
-            name as never,
-          );
+      methods.unregister(
+        resolve(name),
+        (isObject(name) ? name : options) as never,
+      );
     const scopedControl =
       path || entries
         ? Object.assign(Object.create(control), {
@@ -370,7 +408,10 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         isUndefined(name)
           ? selection
           : isObject(name) || Array.isArray(name)
-            ? getSelection(path, rebaseTemplate(name as Template, entries))
+            ? getSelection(
+                path,
+                rebaseTemplate(name as Template, entries, isItem),
+              )
             : selectName(String(name)),
       control: scopedControl,
       get formState() {
@@ -392,7 +433,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       trigger: (name?: unknown, options?: TriggerConfig) =>
         methods.trigger(
           resolve(name),
-          isName(name) ? options : (name as TriggerConfig),
+          isObject(name) ? (name as TriggerConfig) : options,
         ),
       resetField: withOptionalName(methods.resetField),
       setFocus: withOptionalName(methods.setFocus),
@@ -431,14 +472,14 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         if (isFunction(name)) {
           const names = getScopeNames(scope);
 
-          return methods.watch(
-            (values, info) =>
-              shouldSubscribeByName(names, info.name) &&
-              name(pick(scope, values), {
-                ...info,
-                name: relativeName(scope, info.name),
-              }),
-          );
+          return methods.watch((values, info) => {
+            const scoped = pick(scope, values);
+            const relative = relativeName(scope, info.name);
+
+            (!isUndefined(relative) ||
+              shouldSubscribeByName(names, info.name, true)) &&
+              name(scoped, { ...info, name: relative, values: scoped });
+          });
         }
 
         const value = (methods.watch as Method)(

@@ -364,7 +364,13 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    value = mapItems(scope, value, true);
+    value =
+      scope && scope.isItem
+        ? {
+            ...control._getFieldArray(name)[index],
+            ...mapItems(scope, value, true),
+          }
+        : value;
     if (disabled) {
       return;
     }
