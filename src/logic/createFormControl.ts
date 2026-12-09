@@ -2111,6 +2111,13 @@ export function createFormControl<
           delete nextField._f[rule];
         }
       }
+
+      // a remounted field must not inherit the ref(s) of the unmounted input:
+      // they are attached again once the new input calls its ref callback
+      if (shouldRevalidateRemount) {
+        nextField._f.ref = { name };
+        delete nextField._f.refs;
+      }
     }
 
     _setDisabledField({
