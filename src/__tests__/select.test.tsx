@@ -2029,6 +2029,39 @@ describe('select', () => {
       });
     });
 
+    it('should only touch selected fields when setValues uses shouldTouch', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+
+        form.register('title');
+        form.register('user.firstName');
+        form.register('user.lastName');
+        form.register('user.address.city');
+
+        return { form, touchedFields: form.formState.touchedFields };
+      });
+
+      act(() => {
+        result.current.form
+          .select({ first: 'user.firstName' })
+          .setValues({ first: 'kotaro' }, { shouldTouch: true });
+      });
+
+      expect(result.current.touchedFields).toEqual({
+        user: { firstName: true },
+      });
+
+      act(() => {
+        result.current.form
+          .select('user.address')
+          .setValues({ city: 'tokyo' }, { shouldTouch: true });
+      });
+
+      expect(result.current.touchedFields).toEqual({
+        user: { firstName: true, address: { city: true } },
+      });
+    });
+
     it('should report mapped values and names to subscribe', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),

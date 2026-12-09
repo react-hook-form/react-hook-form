@@ -8,7 +8,6 @@ import type {
   UseFormReturn,
   UseFormSelect,
 } from '../types';
-import cloneObject from '../utils/cloneObject';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import isEmptyObject from '../utils/isEmptyObject';
@@ -402,32 +401,24 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       setValues: (
         values: FieldValues | ((values: FieldValues) => FieldValues),
         options?: SetValueConfig,
-      ) =>
-        methods.setValues((formValues: FieldValues) => {
-          const current = pick(scope, formValues);
-          const next = isFunction(values) ? values(current) : values;
-          const merged = isObject(current) ? { ...current, ...next } : next;
-          const updatedFormValues: FieldValues = {};
+      ) => {
+        const current = pick(scope, methods.getValues());
+        const next = isFunction(values) ? values(current) : values;
+        const merged = isObject(current) ? { ...current, ...next } : next;
 
-          if (!path && !entries) {
-            return merged;
-          }
+        if (!path && !entries) {
+          return methods.setValues(merged, options);
+        }
 
-          for (const [name, value] of entries && !isItem
-            ? entries.map(([key, target]) => [
-                joinName(path, target),
-                key ? get(merged, key) : merged,
-              ])
-            : [[path, mapItems(scope, merged, true)]]) {
-            const [key] = splitName(name);
-
-            key in updatedFormValues ||
-              (updatedFormValues[key] = cloneObject(formValues[key]));
-            set(updatedFormValues, name, value);
-          }
-
-          return updatedFormValues;
-        }, options),
+        for (const [name, value] of entries && !isItem
+          ? entries.map(([key, target]) => [
+              joinName(path, target),
+              key ? get(merged, key) : merged,
+            ])
+          : [[path, mapItems(scope, merged, true)]]) {
+          methods.setValue(name, value, options);
+        }
+      },
       watch: (name?: unknown, defaultValue?: unknown) => {
         if (isFunction(name)) {
           const names = getScopeNames(scope);
