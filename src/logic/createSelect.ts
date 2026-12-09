@@ -416,7 +416,15 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
               key ? get(merged, key) : merged,
             ])
           : [[path, mapItems(scope, merged, true)]]) {
-          methods.setValue(name, value, options);
+          if (
+            !deepEqual(methods.getValues(name), value) ||
+            (options &&
+              (options.shouldValidate ||
+                options.shouldDirty ||
+                options.shouldTouch))
+          ) {
+            methods.setValue(name, value, options);
+          }
         }
       },
       watch: (name?: unknown, defaultValue?: unknown) => {

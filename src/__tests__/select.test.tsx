@@ -2062,6 +2062,54 @@ describe('select', () => {
       });
     });
 
+    it('should only notify changed fields when mapped setValues runs', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+
+        form.register('user.firstName');
+        form.register('user.lastName');
+
+        return { form, touchedFields: form.formState.touchedFields };
+      });
+      const callback = jest.fn();
+      const unsubscribe = result.current.form.subscribe({
+        formState: { values: true },
+        callback,
+      });
+      const person = result.current.form.select({
+        first: 'user.firstName',
+        last: 'user.lastName',
+      });
+
+      act(() => {
+        person.setValues({ first: 'kotaro', last: 'luo' });
+      });
+
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0][0].name).toBe('user.firstName');
+
+      callback.mockClear();
+
+      act(() => {
+        person.setValues({ first: 'kotaro', last: 'luo' });
+      });
+
+      expect(callback).not.toHaveBeenCalled();
+
+      act(() => {
+        person.setValues(
+          { first: 'kotaro', last: 'luo' },
+          { shouldTouch: true },
+        );
+      });
+
+      expect(result.current.touchedFields).toEqual({
+        user: { firstName: true, lastName: true },
+      });
+
+      unsubscribe();
+    });
+
     it('should report mapped values and names to subscribe', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
