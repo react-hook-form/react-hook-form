@@ -788,6 +788,217 @@ describe('useController', () => {
     expect(data).toBeUndefined();
   });
 
+  it.each([
+    [false, true, undefined],
+    [true, false, undefined],
+    [false, false, undefined],
+    [true, true, undefined],
+    [false, true, false],
+    [true, false, false],
+    [false, true, true],
+    [true, false, true],
+  ])(
+    'use the current shouldUnregister option on unmount (%s -> %s, field: %s)',
+    (initial, next, shouldUnregister) => {
+      const form = renderHook(
+        ({ shouldUnregister }) =>
+          useForm({
+            defaultValues: { test: 'default' },
+            shouldUnregister,
+          }),
+        { initialProps: { shouldUnregister: initial } },
+      );
+      const field = renderHook(() =>
+        useController({
+          name: 'test',
+          control: form.result.current.control,
+          shouldUnregister,
+        }),
+      );
+
+      act(() => {
+        field.result.current.field.onChange('updated');
+      });
+
+      form.rerender({ shouldUnregister: next });
+      field.rerender();
+
+      expect(form.result.current.getValues()).toEqual({ test: 'updated' });
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        next || shouldUnregister ? {} : { test: 'updated' },
+      );
+    },
+  );
+
+  it.each([
+    [true, false, undefined],
+    [true, undefined, undefined],
+    [false, true, undefined],
+    [undefined, true, undefined],
+    [undefined, false, undefined],
+    [true, false, true],
+    [false, true, true],
+  ])(
+    'preserve a mounted field when shouldUnregister changes (%s -> %s, form: %s)',
+    (initial, next, shouldUnregister) => {
+      const form = renderHook(() =>
+        useForm({
+          defaultValues: { test: 'default' },
+          shouldUnregister,
+        }),
+      );
+      const field = renderHook(
+        ({ shouldUnregister }) =>
+          useController({
+            name: 'test',
+            control: form.result.current.control,
+            shouldUnregister,
+          }),
+        { initialProps: { shouldUnregister: initial } },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('updated');
+      });
+
+      field.rerender({ shouldUnregister: next });
+
+      expect(form.result.current.getValues()).toEqual({ test: 'updated' });
+      expect(field.result.current.field.value).toBe('updated');
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        shouldUnregister || next ? {} : { test: 'updated' },
+      );
+    },
+  );
+
+  it('preserve field defaults when shouldUnregister is enabled', () => {
+    const form = renderHook(() => useForm<{ test: string }>());
+    const field = renderHook(
+      ({ shouldUnregister }) =>
+        useController({
+          control: form.result.current.control,
+          name: 'test',
+          defaultValue: 'default',
+          shouldUnregister,
+        }),
+      { initialProps: { shouldUnregister: false } },
+    );
+
+    act(() => {
+      field.result.current.field.onChange('updated');
+    });
+
+    field.rerender({ shouldUnregister: true });
+
+    expect(form.result.current.getValues('test')).toBe('updated');
+    expect(field.result.current.field.value).toBe('updated');
+
+    act(() => {
+      form.result.current.reset();
+    });
+
+    expect(form.result.current.getValues('test')).toBe('default');
+    expect(field.result.current.field.value).toBe('default');
+  });
+
+  it.each([true, false])(
+    'preserve the previous unregistration option when name changes from %s',
+    (initial) => {
+      const form = renderHook(() =>
+        useForm({
+          defaultValues: {
+            first: 'first default',
+            second: 'second default',
+          },
+        }),
+      );
+      const field = renderHook(
+        ({ name, shouldUnregister }) =>
+          useController({
+            name,
+            control: form.result.current.control,
+            shouldUnregister,
+          }),
+        {
+          initialProps: {
+            name: 'first' as 'first' | 'second',
+            shouldUnregister: initial,
+          },
+        },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('first updated');
+      });
+
+      field.rerender({ name: 'second', shouldUnregister: !initial });
+
+      expect(form.result.current.getValues()).toEqual(
+        initial
+          ? { second: 'second default' }
+          : { first: 'first updated', second: 'second default' },
+      );
+      expect(field.result.current.field.value).toBe('second default');
+
+      field.unmount();
+
+      expect(form.result.current.getValues()).toEqual(
+        initial ? { second: 'second default' } : { first: 'first updated' },
+      );
+    },
+  );
+
+  it.each([true, false])(
+    'preserve the previous unregistration option when control changes from %s',
+    (initial) => {
+      const firstForm = renderHook(() =>
+        useForm({ defaultValues: { test: 'first default' } }),
+      );
+      const secondForm = renderHook(() =>
+        useForm({ defaultValues: { test: 'second default' } }),
+      );
+      const field = renderHook(
+        ({ control, shouldUnregister }) =>
+          useController({ name: 'test', control, shouldUnregister }),
+        {
+          initialProps: {
+            control: firstForm.result.current.control,
+            shouldUnregister: initial,
+          },
+        },
+      );
+
+      act(() => {
+        field.result.current.field.onChange('first updated');
+      });
+
+      field.rerender({
+        control: secondForm.result.current.control,
+        shouldUnregister: !initial,
+      });
+
+      expect(firstForm.result.current.getValues()).toEqual(
+        initial ? {} : { test: 'first updated' },
+      );
+      expect(secondForm.result.current.getValues()).toEqual({
+        test: 'second default',
+      });
+      expect(field.result.current.field.value).toBe('second default');
+
+      field.unmount();
+
+      expect(secondForm.result.current.getValues()).toEqual(
+        initial ? { test: 'second default' } : {},
+      );
+    },
+  );
+
   it('always get the latest value for onBlur event', async () => {
     const watchResults: unknown[] = [];
 
@@ -1029,6 +1240,115 @@ describe('useController', () => {
     expect(typeof capturedError.ref.setCustomValidity).toBe('function');
   });
 
+  it('reset isDirty when shouldUnregister fields remount after the form commits in StrictMode', async () => {
+    const defaultValues = { period: '1', notes: '' };
+
+    function MountAfterParentCommit({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      const [ready, setReady] = useState(false);
+
+      useEffect(() => setReady(true), []);
+
+      return ready ? <>{children}</> : null;
+    }
+
+    function App() {
+      const [open, setOpen] = useState(false);
+      const {
+        control,
+        reset,
+        formState: { isDirty },
+      } = useForm({ defaultValues, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button
+            onClick={() => {
+              setOpen(true);
+              reset(defaultValues);
+            }}
+          >
+            open
+          </button>
+          <button onClick={() => setOpen(false)}>close</button>
+          {open && (
+            <MountAfterParentCommit>
+              {(['period', 'notes'] as const).map((name) => (
+                <Controller
+                  key={name}
+                  control={control}
+                  name={name}
+                  shouldUnregister
+                  render={({ field }) => <input aria-label={name} {...field} />}
+                />
+              ))}
+            </MountAfterParentCommit>
+          )}
+        </>
+      );
+    }
+
+    render(<App />, { reactStrictMode: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(await screen.findByText('pristine')).toBeVisible();
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+
+    expect(await screen.findByRole('textbox', { name: 'period' })).toHaveValue(
+      '1',
+    );
+    expect(screen.getByText('pristine')).toBeVisible();
+  });
+
+  it('reset isDirty when a shouldUnregister field remounts with a new key', async () => {
+    function App() {
+      const [key, setKey] = useState(0);
+      const {
+        control,
+        formState: { isDirty },
+      } = useForm({ defaultValues: { period: '1' }, shouldUnregister: true });
+
+      return (
+        <>
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => setKey((current) => current + 1)}>
+            remount
+          </button>
+          <Controller
+            key={key}
+            control={control}
+            name="period"
+            render={({ field }) => <input aria-label="period" {...field} />}
+          />
+        </>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'period' }), {
+      target: { value: '6' },
+    });
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'remount' }));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
+  });
+
   it('validate a controlled value independently of the attached input value', async () => {
     type FormValues = {
       tags: string[];
@@ -1072,6 +1392,178 @@ describe('useController', () => {
 
     await waitFor(() => expect(onValid).toHaveBeenCalled());
     expect(onInvalid).not.toHaveBeenCalled();
+  });
+
+  it('should validate required checkbox and radio values with a DOM ref', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    function App() {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { accepted: false, choice: '' },
+      });
+      const { field: checkbox } = useController({
+        control,
+        name: 'accepted',
+        rules: { required: true },
+      });
+      const { field: radio } = useController({
+        control,
+        name: 'choice',
+        rules: { required: true },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          <input
+            type="checkbox"
+            ref={checkbox.ref}
+            checked={checkbox.value}
+            onChange={(e) => checkbox.onChange(e.target.checked)}
+          />
+          {['first', 'second'].map((value) => (
+            <input
+              key={value}
+              type="radio"
+              name={radio.name}
+              ref={radio.ref}
+              value={value}
+              checked={radio.value === value}
+              onChange={(e) => radio.onChange(e.target.value)}
+            />
+          ))}
+          <button type="submit">submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith(
+        { accepted: true, choice: 'first' },
+        expect.anything(),
+      ),
+    );
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+
+  it('should validate number bounds against the stored value with a DOM ref', async () => {
+    const onValid = jest.fn();
+
+    function App() {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { amount: 15 },
+      });
+      const { field, fieldState } = useController({
+        control,
+        name: 'amount',
+        rules: { min: 10, max: 20 },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <input
+            type="number"
+            ref={field.ref}
+            value={field.value * 100}
+            onChange={(e) => field.onChange(+e.target.value / 100)}
+          />
+          {fieldState.error && <p role="alert">{fieldState.error.type}</p>}
+          <button type="submit">submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '500' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('min')).toBeVisible();
+
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '2500' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('max')).toBeVisible();
+    expect(onValid).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '1500' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith({ amount: 15 }, expect.anything()),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('should validate date bounds against the stored value with a DOM ref', async () => {
+    const onValid = jest.fn();
+
+    function App() {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { arrival: '2024-01-15' },
+      });
+      const { field, fieldState } = useController({
+        control,
+        name: 'arrival',
+        rules: { min: '2024-01-10', max: '2024-01-20' },
+      });
+      const departure = new Date(field.value);
+      departure.setUTCDate(departure.getUTCDate() + 1);
+
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <input
+            aria-label="departure"
+            type="date"
+            ref={field.ref}
+            value={departure.toISOString().slice(0, 10)}
+            onChange={(e) => {
+              const arrival = new Date(e.target.value);
+              arrival.setUTCDate(arrival.getUTCDate() - 1);
+              field.onChange(arrival.toISOString().slice(0, 10));
+            }}
+          />
+          {fieldState.error && <p role="alert">{fieldState.error.type}</p>}
+          <button type="submit">submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('departure'), {
+      target: { value: '2024-01-10' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('min')).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('departure'), {
+      target: { value: '2024-01-22' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('max')).toBeVisible();
+    expect(onValid).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('departure'), {
+      target: { value: '2024-01-21' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith(
+        { arrival: '2024-01-20' },
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('disable the controller input', async () => {
@@ -1607,6 +2099,51 @@ describe('useController', () => {
     rerender({ fieldName: 'field1' });
     expect(result.current.field.name).toBe('field1');
     expect(result.current.field.value).toBe('value1');
+  });
+
+  it('not copy the previous field value into a new field name', async () => {
+    const onSubmit = jest.fn();
+
+    const Component = () => {
+      const [name, setName] = React.useState<'field1' | 'field2'>('field1');
+      const { control, handleSubmit } = useForm<{
+        field1?: string;
+        field2?: string;
+      }>({
+        defaultValues: { field1: 'value1' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <Controller
+            control={control}
+            name={name}
+            render={({ field }) => (
+              <input {...field} value={field.value ?? ''} />
+            )}
+          />
+          <button type="button" onClick={() => setName('field2')}>
+            switch
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        { field1: 'value1' },
+        expect.anything(),
+      ),
+    );
   });
 
   it('keep nested array values when useController and watch APIs switch dynamic names', async () => {

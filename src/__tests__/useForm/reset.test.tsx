@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FieldErrors,
@@ -31,6 +32,165 @@ afterEach(() => {
 });
 
 describe('reset', () => {
+  it.each([
+    { keepValues: true },
+    { keepFieldsRef: true },
+    { keepDirtyValues: true },
+  ])('omit retained disabled fields after reset with %j', async (options) => {
+    const { register, subscribe, reset, getValues, handleSubmit } =
+      createFormControl({
+        defaultValues: { title: 'kept', enabled: 'yes' },
+      });
+    subscribe({ formState: { dirtyFields: true }, callback: () => {} });
+    register('title');
+    register('title', { disabled: true });
+    register('enabled');
+
+    const submit = () => handleSubmit((data) => data)();
+
+    expect(await submit()).toEqual({ enabled: 'yes' });
+
+    reset(undefined, options);
+
+    expect(getValues()).toEqual({ title: 'kept', enabled: 'yes' });
+    expect(await submit()).toEqual({ enabled: 'yes' });
+
+    register('title', { disabled: false });
+
+    expect(await submit()).toEqual({ title: 'kept', enabled: 'yes' });
+  });
+
+  it('keeps disabled state consistent with retained registrations after reset', async () => {
+    const { register, unregister, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'kept', enabled: 'yes' },
+    });
+    register('title');
+    register('title', { disabled: true });
+    register('enabled');
+
+    const submit = () => handleSubmit((data) => data)();
+
+    expect(await submit()).toEqual({ enabled: 'yes' });
+
+    reset(undefined, { keepValues: true });
+
+    expect(await submit()).toEqual({ enabled: 'yes' });
+
+    unregister('title', { keepValue: true });
+
+    expect(await submit()).toEqual({ title: 'kept', enabled: 'yes' });
+
+    register('title');
+
+    expect(await submit()).toEqual({ title: 'kept', enabled: 'yes' });
+
+    register('title', { disabled: true });
+
+    expect(await submit()).toEqual({ enabled: 'yes' });
+  });
+
+  it('drops disabled names whose field reference was discarded before reset', async () => {
+    const { control, register, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'kept', enabled: 'yes' },
+    });
+    register('title');
+    register('title', { disabled: true });
+    register('enabled');
+
+    expect(control._names.disabled.has('title')).toBe(true);
+
+    delete control._fields.title;
+    reset(undefined, { keepValues: true });
+
+    expect(control._names.disabled.has('title')).toBe(false);
+    expect(await handleSubmit((data) => data)()).toEqual({
+      title: 'kept',
+      enabled: 'yes',
+    });
+  });
+
+  it('records disabled on a field first registration after reset', async () => {
+    const { register, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'hidden', enabled: 'yes' },
+    });
+    register('title');
+    register('title', { disabled: true });
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({ enabled: 'yes' });
+
+    reset({ title: 'hidden2', enabled: 'no' });
+
+    register('title', { disabled: true });
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({ enabled: 'no' });
+  });
+
+  it('records form level disabled on first registrations after reset', async () => {
+    const { register, reset, handleSubmit } = createFormControl({
+      defaultValues: { title: 'hidden', enabled: 'yes' },
+      disabled: true,
+    });
+    register('title');
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({});
+
+    reset({ title: 'hidden2', enabled: 'no' });
+
+    register('title');
+    register('enabled');
+
+    expect(await handleSubmit((data) => data)()).toEqual({});
+  });
+
+  it('omits a disabled useController field from submit data after reset (#14027)', async () => {
+    type FormValues = { a: string; b: string };
+    const onSubmit = jest.fn();
+
+    function Input({
+      control,
+      name,
+      disabled,
+    }: {
+      control: Control<FormValues>;
+      name: 'a' | 'b';
+      disabled?: boolean;
+    }) {
+      const { field } = useController({ control, name, disabled });
+      return <input {...field} />;
+    }
+
+    function App() {
+      const { control, reset, handleSubmit } = useForm<FormValues>({
+        defaultValues: { a: 'x', b: 'y' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <Input control={control} name="a" disabled />
+          <Input control={control} name="b" />
+          <button type="button" onClick={() => reset({ a: 'x2', b: 'y2' })}>
+            reset
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ b: 'y' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1][0]).toEqual({ b: 'y2' });
+  });
+
   it('reset the form and re-render the form', async () => {
     const { result } = renderHook(() => useForm<{ test: string }>());
 
@@ -153,6 +313,71 @@ describe('reset', () => {
     act(() => methods.reset());
 
     expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'resets when a form control shadows the native reset method (iframe: %s)',
+    (insideFrame) => {
+      const App = () => {
+        const { register, reset, watch } = useForm({
+          defaultValues: { reset: 'initial' },
+        });
+
+        return (
+          <form>
+            <input {...register('reset')} />
+            <button type="button" onClick={() => reset()}>
+              Reset
+            </button>
+            <output>{watch('reset')}</output>
+          </form>
+        );
+      };
+      const iframe = document.createElement('iframe');
+      if (insideFrame) {
+        document.body.append(iframe);
+      }
+      const { container, getByRole, unmount } = render(<App />, {
+        container: insideFrame ? iframe.contentDocument!.body : undefined,
+      });
+      const input = getByRole('textbox');
+
+      // jsdom does not implement named properties on forms.
+      Object.defineProperty(container.querySelector('form'), 'reset', {
+        value: input,
+      });
+
+      for (const value of ['edited', 'edited again']) {
+        fireEvent.change(input, { target: { value } });
+        expect(getByRole('status')).toHaveTextContent(value);
+
+        fireEvent.click(getByRole('button', { name: 'Reset' }));
+
+        expect(input).toHaveValue('initial');
+        expect(getByRole('status')).toHaveTextContent('initial');
+      }
+
+      unmount();
+      iframe.remove();
+    },
+  );
+
+  it('preserves a callable reset method on the form', () => {
+    const { register, reset } = createFormControl();
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    register('test').ref(input);
+    const nativeReset = form.reset;
+    const resetMethod = jest.fn(function (this: HTMLFormElement) {
+      nativeReset.call(this);
+    });
+    form.reset = resetMethod;
+
+    reset();
+
+    expect(resetMethod).toHaveBeenCalledTimes(1);
+    expect(resetMethod.mock.contexts[0]).toBe(form);
   });
 
   it('set default value if values is specified to first argument', async () => {
@@ -2214,6 +2439,73 @@ describe('reset', () => {
     expect(formState).toEqual({ isValid: false });
   });
 
+  it.each([
+    {
+      initialValue: '',
+      resetValue: 'value',
+      otherValue: 'value',
+      expectedTrigger: true,
+      expectedValid: true,
+    },
+    {
+      initialValue: 'value',
+      resetValue: '',
+      otherValue: 'value',
+      expectedTrigger: false,
+      expectedValid: false,
+    },
+    {
+      initialValue: 'value',
+      resetValue: 'value',
+      otherValue: '',
+      expectedTrigger: true,
+      expectedValid: false,
+    },
+  ])(
+    'recompute preserved isValid after triggering a field ($expectedTrigger, $expectedValid)',
+    async ({
+      initialValue,
+      resetValue,
+      otherValue,
+      expectedTrigger,
+      expectedValid,
+    }) => {
+      const { result } = renderHook(() => {
+        const methods = useForm({
+          defaultValues: { test: initialValue, other: 'value' },
+          mode: 'onChange',
+        });
+
+        methods.register('test', { required: true });
+        methods.register('other', { required: true });
+        methods.formState.isValid;
+
+        return methods;
+      });
+
+      await waitFor(() =>
+        expect(result.current.formState.isValid).toBe(!expectedValid),
+      );
+
+      act(() => {
+        result.current.reset(
+          { test: resetValue, other: otherValue },
+          { keepIsValid: true },
+        );
+      });
+
+      expect(result.current.formState.isValid).toBe(!expectedValid);
+
+      await act(async () => {
+        expect(await result.current.trigger('test')).toBe(expectedTrigger);
+      });
+
+      await waitFor(() =>
+        expect(result.current.formState.isValid).toBe(expectedValid),
+      );
+    },
+  );
+
   it('keep isValid value when form has resetOptions.keepIsValid configured', async () => {
     let formState: { isValid: boolean } = { isValid: false };
 
@@ -2727,6 +3019,79 @@ describe('reset', () => {
     unsubscribe();
   });
 
+  it('not overwrite a keepIsValid-preserved isValid when a stale built-in trigger() settles after reset', async () => {
+    const resolvers: Array<(result: string | boolean) => void> = [];
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: string }>({
+        defaultValues: { test: 'invalid' },
+      });
+      form.formState.isValid;
+      return form;
+    });
+    result.current.register('test', {
+      validate: () =>
+        new Promise<string | boolean>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    });
+
+    let first!: Promise<boolean>;
+    await act(async () => {
+      first = result.current.trigger();
+    });
+    await act(async () => {
+      resolvers.splice(0).forEach((resolve) => resolve('invalid'));
+      await first;
+    });
+    expect(result.current.formState.isValid).toBe(false);
+
+    let stale!: Promise<boolean>;
+    await act(async () => {
+      stale = result.current.trigger();
+    });
+    await act(async () => {
+      result.current.reset({ test: 'still invalid' }, { keepIsValid: true });
+    });
+    await act(async () => {
+      resolvers.splice(0).forEach((resolve) => resolve('invalid'));
+      await stale;
+    });
+
+    expect(result.current.formState.isValid).toBe(false);
+  });
+
+  // Control: with no intervening reset(), a slow built-in trigger() result is
+  // still applied as usual.
+  it('apply a delayed built-in trigger() result when reset() is not called', async () => {
+    const resolvers: Array<(result: string | boolean) => void> = [];
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: string }>({
+        defaultValues: { test: '' },
+      });
+      form.formState.isValid;
+      form.formState.touchedFields;
+      return form;
+    });
+    result.current.register('test', {
+      validate: () =>
+        new Promise<string | boolean>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    });
+
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = result.current.trigger(undefined, { shouldTouch: true });
+    });
+    await act(async () => {
+      resolvers.splice(0).forEach((resolve) => resolve('invalid'));
+      await pending;
+    });
+
+    expect(result.current.formState.isValid).toBe(false);
+    expect(result.current.formState.touchedFields).toEqual({ test: true });
+  });
+
   it('keep isValidating true after keepIsValidating reset even once the stale resolver settles', async () => {
     // keepIsValidating intentionally skips the reset-time clear; nothing
     // re-derives isValidating from a resolver call discarded by reset(), so
@@ -2814,6 +3179,44 @@ describe('reset', () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
+  it('not touch or focus reset fields when a stale built-in trigger settles', async () => {
+    const resolvers: Array<(result: string | boolean) => void> = [];
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: string }>({
+        defaultValues: { test: 'old' },
+      });
+      form.formState.touchedFields;
+      form.formState.errors;
+      return form;
+    });
+    const focus = jest.fn();
+    result.current
+      .register('test', {
+        validate: () =>
+          new Promise<string | boolean>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      })
+      .ref({ name: 'test', value: 'old', focus });
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = result.current.trigger('test', {
+        shouldTouch: true,
+        shouldFocus: true,
+      });
+    });
+    await act(async () => {
+      result.current.reset({ test: 'new' });
+    });
+    await act(async () => {
+      resolvers.splice(0, 1)[0]('old error');
+      await pending;
+    });
+    expect(result.current.formState.touchedFields).toEqual({});
+    expect(result.current.formState.errors).toEqual({});
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it('not delay a current error when a pre-reset trigger settles', async () => {
     jest.useFakeTimers();
 
@@ -2851,6 +3254,47 @@ describe('reset', () => {
     });
     await act(async () => {
       complete({ values: { test: 'old' }, errors: {} });
+      await pending;
+    });
+    expect(result.current.formState.errors.test?.message).toBe('current error');
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(result.current.formState.errors.test?.message).toBe('current error');
+  });
+
+  it('not delay a current error when a pre-reset built-in trigger settles', async () => {
+    let complete!: (result: string | boolean) => void;
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: string }>({
+        defaultValues: { test: 'old' },
+        delayError: 100,
+      });
+      form.formState.errors;
+      return form;
+    });
+    result.current.register('test', {
+      validate: () =>
+        new Promise<string | boolean>((resolve) => {
+          complete = resolve;
+        }),
+    });
+    let pending!: Promise<boolean>;
+    const options = { delayError: true, shouldFocus: false };
+    await act(async () => {
+      pending = result.current.trigger('test', options);
+    });
+    await act(async () => {
+      result.current.reset({ test: 'new' });
+    });
+    await act(async () => {
+      result.current.setError('test', {
+        type: 'server',
+        message: 'current error',
+      });
+    });
+    await act(async () => {
+      complete(true);
       await pending;
     });
     expect(result.current.formState.errors.test?.message).toBe('current error');
@@ -3290,6 +3734,168 @@ describe('reset', () => {
     );
   });
 
+  it.each([
+    ['a validate rule', false],
+    ['a resolver', true],
+  ])(
+    'not apply a stale isValid pass from %s that spans a keepIsValid reset',
+    async (_, withResolver) => {
+      const checks: Array<(valid: boolean) => void> = [];
+      const check = () =>
+        new Promise<boolean>((resolve) => {
+          checks.push(resolve);
+        });
+
+      const App = () => {
+        const {
+          register,
+          reset,
+          formState: { isValid },
+        } = useForm<{ test: string }>({
+          defaultValues: { test: 'invalid' },
+          resolver: withResolver
+            ? async (values) => {
+                if (await check()) {
+                  return { values, errors: {} };
+                }
+                return {
+                  values: {},
+                  errors: { test: { type: 'manual', message: 'invalid' } },
+                };
+              }
+            : undefined,
+        });
+
+        return (
+          <div>
+            <input
+              {...register('test', {
+                validate: withResolver ? undefined : check,
+              })}
+            />
+            <p>{`valid:${isValid}`}</p>
+            <button
+              type="button"
+              onClick={() =>
+                reset({ test: 'still invalid' }, { keepIsValid: true })
+              }
+            >
+              reset
+            </button>
+          </div>
+        );
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        checks.splice(0).forEach((complete) => complete(false));
+      });
+
+      expect(screen.getByText(/^valid:/).textContent).toEqual('valid:false');
+
+      // In onSubmit mode a keystroke only starts the isValid pass.
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'valid' },
+        });
+      });
+
+      expect(checks).toHaveLength(1);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+      });
+
+      await act(async () => {
+        checks.splice(0, 1)[0](true);
+      });
+
+      expect(screen.getByText(/^valid:/).textContent).toEqual('valid:false');
+    },
+  );
+
+  it('keep a newer trigger validation marked as validating when a stale isValid pass settles after reset', async () => {
+    type Result = {
+      values: { test: string };
+      errors: FieldErrors<{ test: string }>;
+    };
+    const completions: Array<(value: Result) => void> = [];
+
+    const App = () => {
+      const {
+        register,
+        reset,
+        trigger,
+        formState: { isValid, validatingFields },
+      } = useForm<{ test: string }>({
+        defaultValues: { test: 'old' },
+        resolver: () =>
+          new Promise<Result>((resolve) => completions.push(resolve)),
+      });
+
+      return (
+        <div>
+          <input {...register('test')} />
+          <p>{`valid:${isValid}`}</p>
+          <p>{`validating:${!!validatingFields.test}`}</p>
+          <button type="button" onClick={() => void trigger('test')}>
+            trigger
+          </button>
+          <button
+            type="button"
+            onClick={() => reset({ test: 'new' }, { keepIsValid: true })}
+          >
+            reset
+          </button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      completions
+        .splice(0)
+        .forEach((complete) =>
+          complete({ values: { test: 'old' }, errors: {} }),
+        );
+    });
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'changed' },
+      });
+    });
+
+    expect(completions).toHaveLength(1);
+    const completeStale = completions.splice(0, 1)[0];
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    });
+
+    await act(async () => {
+      completeStale({ values: { test: 'changed' }, errors: {} });
+    });
+
+    expect(screen.getByText(/^validating:/).textContent).toEqual(
+      'validating:true',
+    );
+
+    await act(async () => {
+      completions.splice(0, 1)[0]({ values: { test: 'new' }, errors: {} });
+    });
+
+    expect(screen.getByText(/^validating:/).textContent).toEqual(
+      'validating:false',
+    );
+  });
+
   // #13744 and #13745 guarded the resolver and per-field validation branches,
   // but the form level `validate` option runs its own await inside
   // validateForm() and still writes errors.form after reset() has cleaned up.
@@ -3517,5 +4123,338 @@ describe('reset', () => {
     expect(screen.getByText(/^error:/).textContent).toEqual(
       'error:stale error',
     );
+  });
+
+  it.each(['a resolver', 'a required rule', 'a form level validate'])(
+    'update isValid after reset() in a mount effect when the field is memoised, with %s',
+    async (validation) => {
+      const record = { title: 'Loaded record' };
+      const rules = { required: validation === 'a required rule' };
+
+      const TitleField = React.memo(function TitleField({
+        control,
+      }: {
+        control: Control<{ title: string }>;
+      }) {
+        const { field } = useController({ control, name: 'title', rules });
+        return <input {...field} />;
+      });
+
+      const App = () => {
+        const {
+          control,
+          reset,
+          formState: { isValid },
+        } = useForm<{ title: string }>({
+          defaultValues: record,
+          resolver:
+            validation === 'a resolver'
+              ? async (values) => ({ values, errors: {} })
+              : undefined,
+          validate:
+            validation === 'a form level validate'
+              ? async () => true
+              : undefined,
+        });
+
+        React.useEffect(() => {
+          reset(record);
+        }, [reset]);
+
+        return (
+          <div>
+            <TitleField control={control} />
+            <p>{`valid:${isValid}`}</p>
+          </div>
+        );
+      };
+
+      render(<App />);
+
+      expect(await screen.findByText('valid:true')).toBeVisible();
+    },
+  );
+
+  it('keep isValid false after reset() in a mount effect sets an invalid value the memoised fields do not show', async () => {
+    const settles: Array<() => void> = [];
+
+    const TitleField = React.memo(function TitleField({
+      control,
+    }: {
+      control: Control<{ title: string; id: string }>;
+    }) {
+      const { field } = useController({ control, name: 'title' });
+      return <input {...field} />;
+    });
+
+    const App = () => {
+      const {
+        control,
+        reset,
+        formState: { isValid },
+      } = useForm<{ title: string; id: string }>({
+        defaultValues: { title: 'Loaded record', id: '1' },
+        resolver: (values) => {
+          const result = values.id
+            ? { values, errors: {} }
+            : {
+                values: {},
+                errors: { id: { type: 'required', message: 'required' } },
+              };
+          return new Promise((resolve) => {
+            settles.push(() => resolve(result));
+          });
+        },
+      });
+
+      React.useEffect(() => {
+        reset({ title: 'Loaded record', id: '' });
+      }, [reset]);
+
+      return (
+        <div>
+          <TitleField control={control} />
+          <p>{`valid:${isValid}`}</p>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      settles.splice(0).forEach((settle) => settle());
+    });
+    // The pass run again for the reset values settles here.
+    await act(async () => {
+      settles.splice(0).forEach((settle) => settle());
+    });
+
+    expect(screen.getByText('valid:false')).toBeVisible();
+  });
+
+  describe('with keepFieldsRef and an input that does not re-render', () => {
+    // A cached element, as useMemo or the React Compiler leaves it, never re-runs
+    // register()'s ref callback, so it never re-adds its name to the mounted fields.
+    const App = () => {
+      const { register, reset, handleSubmit } = useForm<{ name: string }>({
+        defaultValues: { name: 'Saved' },
+        resetOptions: { keepFieldsRef: true },
+      });
+      const input = React.useMemo(
+        () => (
+          <input aria-label="name" {...register('name', { required: true })} />
+        ),
+        [register],
+      );
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          {input}
+          <button type="button" onClick={() => reset()}>
+            cancel
+          </button>
+          <button>save</button>
+        </form>
+      );
+    };
+
+    it('restore the input on every reset(), not only the first', () => {
+      render(<App />);
+      const input = screen.getByRole('textbox', { name: 'name' });
+      const cancel = screen.getByRole('button', { name: 'cancel' });
+
+      fireEvent.change(input, { target: { value: 'Edited' } });
+      fireEvent.click(cancel);
+      expect(input).toHaveValue('Saved');
+
+      fireEvent.change(input, { target: { value: 'Edited again' } });
+      fireEvent.click(cancel);
+      expect(input).toHaveValue('Saved');
+    });
+
+    it('focus the invalid input on a failed submit after reset()', async () => {
+      render(<App />);
+      const input = screen.getByRole('textbox', { name: 'name' });
+
+      fireEvent.change(input, { target: { value: 'Edited' } });
+      fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+      fireEvent.change(input, { target: { value: '' } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
+      });
+
+      expect(input).toHaveFocus();
+    });
+  });
+
+  it('clear the native validation message of every input', async () => {
+    const onValid = jest.fn();
+
+    const App = () => {
+      const { register, handleSubmit, reset } = useForm({
+        shouldUseNativeValidation: true,
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <input
+            type="radio"
+            value="a"
+            {...register('test', { required: 'required' })}
+          />
+          <input
+            type="radio"
+            value="b"
+            {...register('test', { required: 'required' })}
+          />
+          <button>submit</button>
+          <button type="button" onClick={() => reset()}>
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const radios = screen.getAllByRole<HTMLInputElement>('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(radios[1].validationMessage).toBe('required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    radios.forEach((radio) => expect(radio.validationMessage).toBe(''));
+
+    fireEvent.click(radios[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onValid).toHaveBeenCalledTimes(1));
+  });
+
+  it('clear the native validation message when reset follows a field array remove', async () => {
+    const App = () => {
+      const { register, control, handleSubmit, reset } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: {
+          test: [{ value: 'a' }, { value: '' }],
+        },
+      });
+      const { fields, remove } = useFieldArray({ control, name: 'test' });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          {fields.map((field, index) => (
+            <div key={field.id}>
+              <input
+                type="radio"
+                value="a"
+                {...register(`test.${index}.value`, { required: 'required' })}
+              />
+              <input
+                type="radio"
+                value="b"
+                {...register(`test.${index}.value`, { required: 'required' })}
+              />
+            </div>
+          ))}
+          <button>submit</button>
+          <button
+            type="button"
+            onClick={() => {
+              remove(0);
+              reset(undefined, { keepValues: true });
+            }}
+          >
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const getRadios = () => screen.getAllByRole<HTMLInputElement>('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(getRadios()[3].validationMessage).toBe('required'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    expect(getRadios().map((radio) => radio.validationMessage)).toEqual([
+      '',
+      '',
+    ]);
+  });
+
+  it.each([
+    { label: 'without defaultValues', options: {} },
+    {
+      label: 'with shouldUnregister',
+      options: { shouldUnregister: true, defaultValues: { test: 'default' } },
+    },
+  ])(
+    'keep current values readable after reset with keepValues when isValid is subscribed ($label)',
+    ({ options }) => {
+      let methods: UseFormReturn<{ test: string }>;
+      let watched: unknown;
+
+      function App() {
+        methods = useForm<{ test: string }>(options);
+        methods.formState.isValid;
+        methods.formState.isDirty;
+        watched = methods.watch('test');
+
+        return <input {...methods.register('test')} />;
+      }
+
+      render(<App />);
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'edited' },
+      });
+
+      let valuesAfterReset: unknown;
+
+      act(() => {
+        methods!.reset(undefined, { keepValues: true });
+        valuesAfterReset = methods!.getValues();
+      });
+
+      expect(valuesAfterReset).toEqual({ test: 'edited' });
+      expect(watched).toBe('edited');
+      expect(screen.getByRole('textbox')).toHaveValue('edited');
+      expect(methods!.formState.isDirty).toBe(true);
+    },
+  );
+
+  it('apply reset values with keepDefaultValues when shouldUnregister is true', () => {
+    let methods: UseFormReturn<{ firstName: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { firstName: 'default' },
+      });
+      methods.formState.isDirty;
+
+      return <input {...methods.register('firstName')} />;
+    }
+
+    render(<App />);
+
+    act(() => {
+      methods!.reset({ firstName: 'reset' }, { keepDefaultValues: true });
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('reset');
+    expect(methods!.getValues()).toEqual({ firstName: 'reset' });
+    expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
+    expect(methods!.formState.isDirty).toBe(true);
   });
 });

@@ -10,9 +10,12 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
+import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FormState,
+  Resolver,
+  ResolverResult,
   UseFieldArrayReturn,
   UseFormGetFieldState,
   UseFormReturn,
@@ -159,6 +162,64 @@ describe('formState', () => {
       });
 
       expect(result.current.formState.isValid).toBeFalsy();
+    });
+
+    it('stop checking validity at the first invalid field', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() =>
+        useForm<{ first: string; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).not.toHaveBeenCalled();
+    });
+
+    it('stop checking validity at the first invalid nested field', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() =>
+        useForm<{ nested: { first: string }; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('nested.first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).not.toHaveBeenCalled();
+    });
+
+    it('keep checking validity after a valid nested field', async () => {
+      const validate = jest.fn(() => false);
+      const { result } = renderHook(() =>
+        useForm<{ nested: { first: string }; second: string }>({
+          mode: VALIDATION_MODE.onChange,
+          defaultValues: { nested: { first: 'value' }, second: '' },
+        }),
+      );
+
+      result.current.formState.isValid;
+
+      await act(async () => {
+        result.current.register('nested.first', { required: true });
+        result.current.register('second', { validate });
+      });
+
+      expect(result.current.formState.isValid).toBeFalsy();
+      expect(validate).toHaveBeenCalled();
     });
 
     it('update valid when toggle Controller', async () => {
@@ -404,6 +465,201 @@ describe('formState', () => {
       });
 
       expect(screen.getByText('validating')).toBeVisible();
+    });
+
+    describe('when an older isValid check settles after a newer change', () => {
+      const setup = () => {
+        const checks: Array<{ value: string; resolve: () => void }> = [];
+
+        const validate = (value: string) =>
+          new Promise<true | string>((resolve) => {
+            checks.push({
+              value,
+              resolve: () => resolve(value.length > 2 || 'too short'),
+            });
+          });
+
+        const resolver = (values: { name: string }) =>
+          new Promise<ResolverResult<{ name: string }>>((resolve) => {
+            checks.push({
+              value: values.name,
+              resolve: () =>
+                resolve(
+                  values.name.length > 2
+                    ? { values, errors: {} }
+                    : {
+                        values: {},
+                        errors: {
+                          name: { type: 'validate', message: 'too short' },
+                        },
+                      },
+                ),
+            });
+          });
+
+        const settle = async (value: string) => {
+          const index = checks.findIndex((check) => check.value === value);
+
+          expect(index).toBeGreaterThan(-1);
+
+          await act(async () => {
+            checks.splice(index, 1)[0].resolve();
+          });
+        };
+
+        return { validate, resolver, settle };
+      };
+
+      const Form = ({
+        validate,
+        resolver,
+        mode = 'onChange',
+        withController = false,
+        withOther = false,
+      }: {
+        validate: (value: string) => Promise<true | string>;
+        resolver?: Resolver<{ name: string }>;
+        mode?: 'onChange' | 'all' | 'onSubmit';
+        withController?: boolean;
+        withOther?: boolean;
+      }) => {
+        const {
+          register,
+          control,
+          handleSubmit,
+          formState: { errors, isValid },
+        } = useForm<{ name: string; other?: string }>({
+          mode,
+          resolver,
+          defaultValues: { name: '', other: 'xyz' },
+        });
+
+        return (
+          <form onSubmit={handleSubmit(noop)}>
+            {withController ? (
+              <Controller
+                control={control}
+                name="name"
+                rules={{ validate }}
+                render={({ field }) => <input {...field} />}
+              />
+            ) : (
+              <input {...register('name', { validate })} />
+            )}
+            {withOther && <input {...register('other', { validate })} />}
+            <p>{errors.name ? errors.name.message : 'no name error'}</p>
+            <p>{errors.other ? errors.other.message : 'no other error'}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      it.each([
+        ['onChange mode', { mode: 'onChange' }],
+        ['all mode', { mode: 'all' }],
+        ['a Controller', { withController: true }],
+      ] as const)(
+        'keep the newer error and isValid false with %s',
+        async (_, props) => {
+          const { validate, settle } = setup();
+          render(<Form validate={validate} {...props} />);
+          await settle('');
+
+          fireEvent.change(screen.getByRole('textbox'), {
+            target: { value: 'abc' },
+          });
+          await settle('abc');
+
+          fireEvent.change(screen.getByRole('textbox'), {
+            target: { value: 'ab' },
+          });
+          await settle('ab');
+
+          expect(screen.getByText('too short')).toBeVisible();
+
+          await settle('abc');
+
+          expect(screen.getByText('too short')).toBeVisible();
+          expect(screen.getByText('invalid')).toBeVisible();
+        },
+      );
+
+      it('keep the newer error and isValid false when revalidating after a submit', async () => {
+        const { validate, settle } = setup();
+        render(<Form validate={validate} mode="onSubmit" />);
+        await settle('');
+
+        fireEvent.click(screen.getByRole('button'));
+        await settle('');
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'abc' },
+        });
+        await settle('abc');
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'ab' },
+        });
+        await settle('ab');
+        await settle('abc');
+
+        expect(screen.getByText('too short')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+      });
+
+      it('keep isValid false when another field becomes invalid during the check', async () => {
+        const { validate, settle } = setup();
+        render(<Form validate={validate} withOther />);
+        await settle('');
+
+        const [name, other] = screen.getAllByRole('textbox');
+
+        fireEvent.change(name, { target: { value: 'abc' } });
+        await settle('abc');
+        await settle('abc');
+
+        fireEvent.change(other, { target: { value: 'ab' } });
+        await settle('ab');
+        await settle('xyz');
+
+        expect(screen.getByText('no name error')).toBeVisible();
+        expect(screen.getByText('too short')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+      });
+
+      it('apply the isValid check when nothing changed while it ran', async () => {
+        const { validate, settle } = setup();
+        render(<Form validate={validate} />);
+        await settle('');
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'abc' },
+        });
+        await settle('abc');
+        await settle('abc');
+
+        expect(screen.getByText('no name error')).toBeVisible();
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('keep the newer error with a resolver', async () => {
+        const { validate, resolver, settle } = setup();
+        render(<Form validate={validate} resolver={resolver} />);
+        await settle('');
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'abc' },
+        });
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'ab' },
+        });
+        await settle('ab');
+        await settle('abc');
+
+        expect(screen.getByText('too short')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+      });
     });
   });
 
@@ -759,6 +1015,224 @@ describe('formState', () => {
         );
       });
     });
+
+    it.each([
+      {
+        action: 'types in onSubmit mode',
+        mode: 'onSubmit',
+        defaultValue: '',
+        value: 'xy',
+      },
+      {
+        action: 'types in onTouched mode',
+        mode: 'onTouched',
+        defaultValue: '',
+        value: 'xy',
+      },
+      {
+        action: 'types and blurs in onBlur mode',
+        mode: 'onBlur',
+        defaultValue: '',
+        value: 'xy',
+      },
+      {
+        action: 'clears a valid field',
+        mode: 'onSubmit',
+        defaultValue: 'Mike',
+        value: '',
+      },
+      {
+        action: 'types into a Controller',
+        mode: 'onSubmit',
+        defaultValue: '',
+        value: 'xy',
+        controller: true,
+      },
+      {
+        action: 'types with a resolver',
+        mode: 'onSubmit',
+        defaultValue: '',
+        value: 'xy',
+        withResolver: true,
+      },
+    ] as const)(
+      'recompute preserved isValid when the user $action',
+      async ({ mode, defaultValue, value, ...options }) => {
+        const App = () => {
+          const {
+            register,
+            control,
+            reset,
+            formState: { isValid },
+          } = useForm<{ name: string }>({
+            defaultValues: { name: defaultValue },
+            mode,
+            resolver:
+              'withResolver' in options
+                ? async (values) => {
+                    if (values.name) {
+                      return { values, errors: {} };
+                    }
+                    return {
+                      values: {},
+                      errors: {
+                        name: { type: 'required', message: 'required' },
+                      },
+                    };
+                  }
+                : undefined,
+          });
+
+          return (
+            <form>
+              {'controller' in options ? (
+                <Controller
+                  control={control}
+                  name="name"
+                  rules={{ required: true }}
+                  render={({ field }) => <input {...field} />}
+                />
+              ) : (
+                <input {...register('name', { required: true })} />
+              )}
+              <button
+                type="button"
+                onClick={() => reset({ name: 'x' }, { keepIsValid: true })}
+              >
+                reset
+              </button>
+              <p>is valid: {String(isValid)}</p>
+            </form>
+          );
+        };
+
+        const expectedValid = !!value;
+
+        render(<App />);
+
+        expect(
+          await screen.findByText(`is valid: ${!expectedValid}`),
+        ).toBeVisible();
+
+        fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+        await act(async () => {});
+
+        expect(screen.getByText(`is valid: ${!expectedValid}`)).toBeVisible();
+
+        fireEvent.input(screen.getByRole('textbox'), { target: { value } });
+
+        if (mode === 'onBlur') {
+          fireEvent.blur(screen.getByRole('textbox'));
+        }
+
+        expect(
+          await screen.findByText(`is valid: ${expectedValid}`),
+        ).toBeVisible();
+      },
+    );
+
+    it('recompute preserved isValid when the user types after new values with resetOptions.keepIsValid', async () => {
+      const App = ({ values }: { values: { name: string } }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm({ values, resetOptions: { keepIsValid: true } });
+
+        return (
+          <form>
+            <input {...register('name', { required: true })} />
+            <p>is valid: {String(isValid)}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App values={{ name: '' }} />);
+
+      expect(await screen.findByText('is valid: false')).toBeVisible();
+
+      rerender(<App values={{ name: 'x' }} />);
+      await act(async () => {});
+
+      expect(screen.getByText('is valid: false')).toBeVisible();
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'xy' },
+      });
+
+      expect(await screen.findByText('is valid: true')).toBeVisible();
+    });
+
+    type FieldArrayValues = { items: { value: string }[] };
+    const fieldArrayOps: Record<
+      string,
+      (fieldArray: UseFieldArrayReturn<FieldArrayValues>) => void
+    > = {
+      append: ({ append }) => append({ value: 'c' }),
+      prepend: ({ prepend }) => prepend({ value: 'c' }),
+      insert: ({ insert }) => insert(1, { value: 'c' }),
+      remove: ({ remove }) => remove(0),
+      swap: ({ swap }) => swap(0, 1),
+      move: ({ move }) => move(0, 1),
+      update: ({ update }) => update(0, { value: 'c' }),
+      replace: ({ replace }) => replace([{ value: 'c' }]),
+    };
+
+    it.each(Object.entries(fieldArrayOps))(
+      'recompute preserved isValid after a field array %s',
+      async (_, run) => {
+        const App = () => {
+          const {
+            register,
+            control,
+            reset,
+            formState: { isValid },
+          } = useForm<FieldArrayValues>({
+            defaultValues: { items: [{ value: '' }] },
+          });
+          const fieldArray = useFieldArray({ control, name: 'items' });
+
+          return (
+            <form>
+              {fieldArray.fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...register(`items.${index}.value`, { required: true })}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  reset(
+                    { items: [{ value: 'a' }, { value: 'b' }] },
+                    { keepIsValid: true },
+                  )
+                }
+              >
+                reset
+              </button>
+              <button type="button" onClick={() => run(fieldArray)}>
+                op
+              </button>
+              <p>is valid: {String(isValid)}</p>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        expect(await screen.findByText('is valid: false')).toBeVisible();
+
+        fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+        await act(async () => {});
+
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        expect(screen.getByText('is valid: false')).toBeVisible();
+
+        fireEvent.click(screen.getByRole('button', { name: 'op' }));
+
+        expect(await screen.findByText('is valid: true')).toBeVisible();
+      },
+    );
   });
 
   it('not update form state when there is a promise reject', async () => {
@@ -1171,6 +1645,47 @@ describe('formState', () => {
     expect(screen.getByText(JSON.stringify({ fruits: true }))).toBeVisible();
   });
 
+  it('keep an object-valued registered field dirty as a boolean when other fields change', () => {
+    type FormValues = {
+      name: string;
+      country: { value: string; label: string };
+    };
+
+    const { result } = renderHook(() =>
+      useForm<FormValues>({
+        defaultValues: { name: '', country: { value: 'us', label: 'US' } },
+      }),
+    );
+
+    result.current.formState.dirtyFields;
+
+    render(
+      <>
+        <input {...result.current.register('name')} />
+        <input {...result.current.register('country')} />
+      </>,
+    );
+
+    act(() => {
+      result.current.setValue(
+        'country',
+        { value: 'fr', label: 'France' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
+
+    act(() => {
+      result.current.setValue('name', 'x', { shouldDirty: true });
+    });
+    act(() => {
+      result.current.setValue('name', '', { shouldDirty: true });
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ country: true });
+  });
+
   it('mark the form dirty when a field named `ref` changes', async () => {
     const App = () => {
       const {
@@ -1524,6 +2039,281 @@ describe('formState', () => {
 
       expect(screen.queryByText(message)).not.toBeInTheDocument();
     });
+
+    it.each(['onChange', 'onTouched', 'all'] as const)(
+      'show the pending error as soon as the field is blurred in %s mode',
+      async (mode) => {
+        jest.useFakeTimers();
+
+        const App = () => {
+          const {
+            register,
+            formState: { errors },
+          } = useForm<{
+            test: string;
+          }>({
+            delayError: 500,
+            mode,
+          });
+
+          return (
+            <div>
+              <input
+                {...register('test', {
+                  maxLength: 4,
+                })}
+              />
+              {errors.test && <p>{message}</p>}
+            </div>
+          );
+        };
+
+        render(<App />);
+
+        const input = screen.getByRole('textbox');
+
+        // touch the field first, so onTouched validates on change as well
+        await act(async () => {
+          fireEvent.blur(input);
+        });
+
+        fireEvent.change(input, {
+          target: {
+            value: '123456',
+          },
+        });
+
+        await act(async () => {
+          jest.advanceTimersByTime(100);
+        });
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+        fireEvent.blur(input);
+
+        // let the blur validation settle before any timer runs, as in a browser
+        await act(async () => {});
+
+        await act(async () => {
+          jest.advanceTimersByTime(1);
+        });
+
+        expect(screen.getByText(message)).toBeVisible();
+      },
+    );
+
+    it.each(['onChange', 'onTouched', 'all'] as const)(
+      'cancel the pending error when the value is corrected before blur in %s mode',
+      async (mode) => {
+        jest.useFakeTimers();
+
+        let errorsState = {};
+
+        const App = () => {
+          const {
+            register,
+            formState: { errors },
+          } = useForm<{
+            test: string;
+          }>({
+            delayError: 500,
+            mode,
+          });
+
+          errorsState = errors;
+
+          return (
+            <div>
+              <input
+                {...register('test', {
+                  maxLength: 4,
+                })}
+              />
+              {errors.test && <p>{message}</p>}
+            </div>
+          );
+        };
+
+        render(<App />);
+
+        const input = screen.getByRole('textbox');
+
+        // touch the field first, so onTouched validates on change as well
+        await act(async () => {
+          fireEvent.blur(input);
+        });
+
+        await act(async () => {
+          fireEvent.change(input, {
+            target: {
+              value: '123456',
+            },
+          });
+        });
+
+        await act(async () => {
+          jest.advanceTimersByTime(100);
+        });
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+        await act(async () => {
+          fireEvent.change(input, {
+            target: {
+              value: '123',
+            },
+          });
+        });
+
+        fireEvent.blur(input);
+
+        // let the blur validation settle before any timer runs, as in a browser
+        await act(async () => {});
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+        expect(errorsState).toEqual({});
+      },
+    );
+
+    it.each([
+      ['onTouched', 'blur'],
+      ['onTouched', 'change'],
+      ['all', 'blur'],
+      ['all', 'change'],
+    ] as const)(
+      'not show a stale error when the value is corrected during async blur validation in %s mode and the %s validation finishes first',
+      async (mode, finishesFirst) => {
+        jest.useFakeTimers();
+
+        let errorsState = {};
+
+        // an invalid value takes 1000ms to validate, a valid one takes 100ms
+        // when the validation of the corrected value should finish first
+        const validValueDelay = finishesFirst === 'change' ? 100 : 1000;
+
+        const App = () => {
+          const {
+            register,
+            formState: { errors },
+          } = useForm<{
+            test: string;
+          }>({
+            delayError: 500,
+            mode,
+          });
+
+          errorsState = errors;
+
+          return (
+            <div>
+              <input
+                {...register('test', {
+                  validate: (value) =>
+                    new Promise<true | string>((resolve) => {
+                      const isValid = value.length <= 4;
+
+                      setTimeout(
+                        () => resolve(isValid || message),
+                        isValid ? validValueDelay : 1000,
+                      );
+                    }),
+                })}
+              />
+              {errors.test && <p>{message}</p>}
+            </div>
+          );
+        };
+
+        render(<App />);
+
+        const input = screen.getByRole('textbox');
+
+        // touch the field first, so onTouched validates on change as well
+        await act(async () => {
+          fireEvent.blur(input);
+        });
+
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        await act(async () => {
+          fireEvent.change(input, {
+            target: {
+              value: '123456',
+            },
+          });
+        });
+
+        // the change validation finishes and its error waits for delayError
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+        // blur shows the pending error while the blur validation keeps running
+        await act(async () => {
+          fireEvent.blur(input);
+        });
+
+        await act(async () => {
+          jest.advanceTimersByTime(100);
+        });
+
+        expect(screen.getByText(message)).toBeVisible();
+
+        // correct the value 900ms before the blur validation finishes
+        await act(async () => {
+          fireEvent.change(input, {
+            target: {
+              value: '123',
+            },
+          });
+        });
+
+        if (finishesFirst === 'change') {
+          // the corrected value is validated first
+          await act(async () => {
+            jest.advanceTimersByTime(100);
+          });
+
+          expect(screen.queryByText(message)).not.toBeInTheDocument();
+          expect(errorsState).toEqual({});
+
+          // then the blur validation of the old value finishes with an error
+          await act(async () => {
+            jest.advanceTimersByTime(800);
+          });
+        } else {
+          // the blur validation of the old value finishes first with an error
+          await act(async () => {
+            jest.advanceTimersByTime(900);
+          });
+
+          // then the corrected value is validated
+          await act(async () => {
+            jest.advanceTimersByTime(100);
+          });
+        }
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+        expect(errorsState).toEqual({});
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+        expect(errorsState).toEqual({});
+      },
+    );
 
     describe('when delayError is provided', () => {
       it('only show error after 500ms with register and render formState instantly', async () => {
@@ -1979,6 +2769,293 @@ describe('formState', () => {
     expect(refAfterSecondError).not.toBe(refAfterCleared);
   });
 
+  it.each(['validation completes', 'resetField', 'unregister'] as const)(
+    'should produce a new validatingFields reference after %s so memoized child components re-render',
+    async (action) => {
+      type FormValues = { test: string };
+      let resolveValidate = noop;
+      const validation = new Promise<void>((resolve) => {
+        resolveValidate = resolve;
+      });
+      const PendingFields = React.memo(function PendingFields({
+        validatingFields,
+      }: {
+        validatingFields: FormState<FormValues>['validatingFields'];
+      }) {
+        return (
+          <p data-testid="pending">
+            {Object.keys(validatingFields).join(',') || 'none'}
+          </p>
+        );
+      });
+
+      function App() {
+        const {
+          register,
+          trigger,
+          resetField,
+          unregister,
+          formState: { validatingFields, isValidating },
+        } = useForm<FormValues>({ defaultValues: { test: '' } });
+
+        return (
+          <>
+            <input
+              {...register('test', {
+                validate: async () => {
+                  await validation;
+                  return true;
+                },
+              })}
+            />
+            <PendingFields validatingFields={validatingFields} />
+            <p>{isValidating ? 'validating' : 'idle'}</p>
+            <button type="button" onClick={() => trigger('test')}>
+              validate
+            </button>
+            <button type="button" onClick={() => resetField('test')}>
+              resetField
+            </button>
+            <button type="button" onClick={() => unregister('test')}>
+              unregister
+            </button>
+          </>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+      expect(await screen.findByText('validating')).toBeVisible();
+      expect(screen.getByTestId('pending')).toHaveTextContent('test');
+
+      try {
+        if (action === 'validation completes') {
+          await act(async () => resolveValidate());
+        } else {
+          fireEvent.click(screen.getByRole('button', { name: action }));
+        }
+
+        expect(await screen.findByText('idle')).toBeVisible();
+        expect(screen.getByTestId('pending')).toHaveTextContent('none');
+      } finally {
+        await act(async () => resolveValidate());
+      }
+    },
+  );
+
+  it('should keep the validatingFields reference when the pending state does not change', async () => {
+    const form = createFormControl({ defaultValues: { test: '', other: '' } });
+    let resolveValidate = noop;
+    const validation = new Promise<void>((resolve) => {
+      resolveValidate = resolve;
+    });
+    const callback = jest.fn();
+
+    form.register('test', {
+      validate: async () => {
+        await validation;
+        return true;
+      },
+    });
+    form.register('other');
+    const unsubscribe = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback,
+    });
+    const pending = form.trigger('test');
+    const validatingFields = callback.mock.calls.at(-1)![0].validatingFields;
+    const repeated = form.trigger('test');
+
+    try {
+      expect(callback.mock.calls.at(-1)![0].validatingFields).toBe(
+        validatingFields,
+      );
+      form.resetField('other');
+      expect(callback.mock.calls.at(-1)![0].validatingFields).toBe(
+        validatingFields,
+      );
+      form.unregister('other');
+      expect(callback.mock.calls.at(-1)![0].validatingFields).toBe(
+        validatingFields,
+      );
+
+      form.resetField('test');
+      const cleared = callback.mock.calls.at(-1)![0].validatingFields;
+      resolveValidate();
+      await Promise.all([pending, repeated]);
+      expect(callback.mock.calls.at(-1)![0].validatingFields).toBe(cleared);
+    } finally {
+      unsubscribe();
+      resolveValidate();
+      await Promise.all([pending, repeated]);
+    }
+  });
+
+  it('should preserve validatingFields when subscribers start more validations', async () => {
+    const names = ['one', 'two', 'three'];
+    const form = createFormControl();
+    const complete: (() => void)[] = [];
+    const pending: Promise<boolean>[] = [];
+    const started = new Set<string>();
+    const callback = jest.fn();
+
+    for (const name of names) {
+      form.register(name, {
+        validate: async () => {
+          await new Promise<void>((resolve) => complete.push(resolve));
+          return true;
+        },
+      });
+    }
+
+    const unsubscribe = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback: ({ validatingFields }) => {
+        const name = names.find((name) => !started.has(name));
+
+        if (validatingFields.one && name) {
+          started.add(name);
+          pending.push(form.trigger(name));
+        }
+      },
+    });
+    const unsubscribeLast = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback,
+    });
+
+    started.add('one');
+    pending.push(form.trigger('one'));
+
+    try {
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          validatingFields: { one: true, two: true, three: true },
+          isValidating: true,
+        }),
+      );
+    } finally {
+      unsubscribe();
+      unsubscribeLast();
+      complete.forEach((resolve) => resolve());
+      await Promise.all(pending);
+    }
+  });
+
+  it('should deliver current validatingFields and isValidating when completion starts another validation', async () => {
+    const form = createFormControl();
+    const complete: (() => void)[] = [];
+    const pending: Promise<boolean>[] = [];
+    const callback = jest.fn();
+    let startNext = false;
+
+    for (const name of ['one', 'two']) {
+      form.register(name, {
+        validate: async () => {
+          await new Promise<void>((resolve) => complete.push(resolve));
+          return true;
+        },
+      });
+    }
+
+    const unsubscribe = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback: ({ isValidating }) => {
+        if (startNext && !isValidating) {
+          startNext = false;
+          pending.push(form.trigger('two'));
+        }
+      },
+    });
+    const unsubscribeLast = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback,
+    });
+    pending.push(form.trigger('one'));
+
+    try {
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          validatingFields: { one: true },
+          isValidating: true,
+        }),
+      );
+      startNext = true;
+      complete[0]();
+      await pending[0];
+
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          validatingFields: { two: true },
+          isValidating: true,
+        }),
+      );
+
+      complete[1]();
+      await pending[1];
+      for (const [{ validatingFields, isValidating }] of callback.mock.calls) {
+        expect(isValidating).toBe(Object.keys(validatingFields).length > 0);
+      }
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({ validatingFields: {}, isValidating: false }),
+      );
+    } finally {
+      unsubscribe();
+      unsubscribeLast();
+      complete.forEach((resolve) => resolve());
+      await Promise.all(pending);
+    }
+  });
+
+  it('should deliver current form state when a validatingFields subscriber clears another pending field', async () => {
+    const form = createFormControl({ defaultValues: { one: '', two: '' } });
+    const complete: (() => void)[] = [];
+    const callback = jest.fn();
+    let shouldClear = false;
+
+    for (const name of ['one', 'two'] as const) {
+      form.register(name, {
+        validate: async () => {
+          await new Promise<void>((resolve) => complete.push(resolve));
+          return true;
+        },
+      });
+    }
+
+    const unsubscribe = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback: ({ validatingFields }) => {
+        if (shouldClear && validatingFields.two) {
+          shouldClear = false;
+          form.resetField('two');
+        }
+      },
+    });
+    const unsubscribeLast = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback,
+    });
+    const pending = [form.trigger('one'), form.trigger('two')];
+
+    try {
+      shouldClear = true;
+      form.unregister('one');
+
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          validatingFields: {},
+          isValidating: false,
+        }),
+      );
+    } finally {
+      unsubscribe();
+      unsubscribeLast();
+      complete.forEach((resolve) => resolve());
+      await Promise.all(pending);
+    }
+  });
+
   type FormValues = { test: string; other: string; rows: { value: string }[] };
   type Form = UseFormReturn<FormValues> & { remove: (index: number) => void };
 
@@ -2117,6 +3194,120 @@ describe('formState', () => {
       );
     },
   );
+
+  it('not apply a stale NaN validation after the value becomes a number', async () => {
+    const resolvers: Array<() => void> = [];
+
+    const App = () => {
+      const {
+        register,
+        formState: { errors },
+      } = useForm<{ value: number }>({
+        mode: 'onChange',
+      });
+
+      return (
+        <form>
+          <input
+            {...register('value', {
+              valueAsNumber: true,
+              validate: (value) =>
+                new Promise<true | string>((resolve) => {
+                  resolvers.push(() =>
+                    resolve(Number.isNaN(value) ? 'invalid' : true),
+                  );
+                }),
+            })}
+          />
+          {errors.value && <p>{errors.value.message}</p>}
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'abc' } });
+    fireEvent.change(input, { target: { value: '5' } });
+
+    expect(resolvers).toHaveLength(2);
+
+    await act(async () => {
+      resolvers[1]();
+    });
+
+    expect(screen.queryByText('invalid')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolvers[0]();
+    });
+
+    expect(screen.queryByText('invalid')).not.toBeInTheDocument();
+  });
+
+  it('not apply a stale Invalid Date validation after the value becomes a valid date', async () => {
+    const resolvers: Array<() => void> = [];
+
+    const App = () => {
+      const {
+        control,
+        formState: { errors },
+      } = useForm<{ test: Date }>({
+        mode: 'onChange',
+      });
+
+      return (
+        <form>
+          <Controller
+            name="test"
+            control={control}
+            render={({ field: { onChange } }) => (
+              <input
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  onChange(new Date(event.target.value));
+                }}
+              />
+            )}
+            rules={{
+              validate: (value) =>
+                new Promise<true | string>((resolve) => {
+                  resolvers.push(() =>
+                    resolve(
+                      value instanceof Date && Number.isNaN(value.getTime())
+                        ? 'invalid'
+                        : true,
+                    ),
+                  );
+                }),
+            }}
+          />
+          {errors.test && <p>{errors.test.message}</p>}
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'not-a-date' } });
+    fireEvent.change(input, { target: { value: '2024-10-16' } });
+
+    expect(resolvers).toHaveLength(2);
+
+    await act(async () => {
+      resolvers[1]();
+    });
+
+    expect(screen.queryByText('invalid')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolvers[0]();
+    });
+
+    expect(screen.queryByText('invalid')).not.toBeInTheDocument();
+  });
 
   describe('with Activity', () => {
     itWithActivity(

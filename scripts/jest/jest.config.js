@@ -5,6 +5,7 @@ const jestDefaultConfig = {
   rootDir: '.',
   roots: ['<rootDir>/src'],
   transformIgnorePatterns: ['[/\\\\]node_modules[/\\\\].+\\.(js|jsx)$'],
+  moduleNameMapper: { '^react-hook-form$': '<rootDir>/src' },
 };
 
 const web = {
@@ -52,6 +53,7 @@ const getProjects = () => {
 };
 
 module.exports = {
+  rootDir: '../..',
   collectCoverageFrom: [
     '**/**/*.{ts,tsx}',
     '!**/**/*.test.{ts,tsx}',
@@ -59,6 +61,7 @@ module.exports = {
     '!**/node_modules/**',
     '!**/dist/**',
     '!**/__tests__/**',
+    '!**/__typetest__/**',
   ],
   projects: getProjects(),
 };

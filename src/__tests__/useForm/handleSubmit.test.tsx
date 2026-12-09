@@ -10,15 +10,161 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { createFormControl } from '../../logic/createFormControl';
+import type { UseFormProps } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import isFunction from '../../utils/isFunction';
 import noop from '../../utils/noop';
 
+type TestFormValues = { test: string };
+
+const useFormWithSubmitState = (props?: UseFormProps<TestFormValues>) => {
+  const methods = useForm<TestFormValues>(props);
+  const { isSubmitting, isSubmitted, isSubmitSuccessful, submitCount, errors } =
+    methods.formState;
+
+  return {
+    methods,
+    state: {
+      isSubmitting,
+      isSubmitted,
+      isSubmitSuccessful,
+      submitCount,
+      errors,
+    },
+  };
+};
+
+const exceptionalSubmitState = {
+  isSubmitting: false,
+  isSubmitted: false,
+  isSubmitSuccessful: false,
+  submitCount: 0,
+};
+
+const captureError = async (callback: () => Promise<unknown>) => {
+  let error: unknown;
+
+  await act(async () => {
+    try {
+      await callback();
+    } catch (caughtError) {
+      error = caughtError;
+    }
+  });
+
+  return error;
+};
+
 describe('handleSubmit', () => {
   afterEach(() => {
     jest.useRealTimers();
   });
+
+  it.each(['resolve', 'reject'] as const)(
+    'not settle a new submission when an old onValid callback %s after reset',
+    async (outcome) => {
+      const { result } = renderHook(() =>
+        useFormWithSubmitState({ defaultValues: { test: 'before' } }),
+      );
+      let resolveFirst!: (value: string) => void;
+      let rejectFirst!: (reason: Error) => void;
+      let resolveSecond!: () => void;
+      const firstCallback = jest.fn(
+        () =>
+          new Promise<string>((resolve, reject) => {
+            resolveFirst = resolve;
+            rejectFirst = reject;
+          }),
+      );
+      const secondCallback = jest.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+      let firstSubmit!: Promise<string | undefined>;
+      let secondSubmit!: Promise<void>;
+
+      await act(async () => {
+        firstSubmit = result.current.methods.handleSubmit(firstCallback)();
+      });
+      expect(firstCallback).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.methods.reset({ test: 'after' }));
+      await act(async () => {
+        secondSubmit = result.current.methods.handleSubmit(secondCallback)();
+      });
+      expect(secondCallback).toHaveBeenCalledTimes(1);
+
+      const failure = new Error('old request failed');
+      await act(async () => {
+        outcome === 'resolve' ? resolveFirst('saved') : rejectFirst(failure);
+        const settled = await Promise.allSettled([firstSubmit]);
+        expect(settled).toEqual([
+          outcome === 'resolve'
+            ? { status: 'fulfilled', value: 'saved' }
+            : { status: 'rejected', reason: failure },
+        ]);
+      });
+
+      expect(result.current.state).toEqual({
+        ...exceptionalSubmitState,
+        isSubmitting: true,
+        errors: {},
+      });
+      expect(result.current.methods.getValues()).toEqual({ test: 'after' });
+
+      await act(async () => {
+        resolveSecond();
+        await secondSubmit;
+      });
+      expect(result.current.state).toEqual({
+        isSubmitting: false,
+        isSubmitted: true,
+        isSubmitSuccessful: true,
+        submitCount: 1,
+        errors: {},
+      });
+    },
+  );
+
+  it('not publish submit state or focus new errors when reset runs during onInvalid', async () => {
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({ defaultValues: { test: '' } }),
+    );
+    result.current.methods.register('test', { required: true });
+    let resolveInvalid!: () => void;
+    const onInvalid = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInvalid = resolve;
+        }),
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(noop, onInvalid)();
+    });
+    expect(onInvalid).toHaveBeenCalledTimes(1);
+
+    const input = document.createElement('input');
+    const focus = jest.spyOn(input, 'focus');
+    act(() => {
+      result.current.methods.reset({ test: 'after' });
+      result.current.methods.register('test').ref(input);
+      result.current.methods.setError('test', { type: 'server' });
+    });
+    const stateAfterReset = result.current.state;
+    await act(async () => {
+      resolveInvalid();
+      await submission;
+    });
+
+    expect(result.current.state).toEqual(stateAfterReset);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it('invoke the callback when validation pass', async () => {
     const { result } = renderHook(() => useForm());
     const callback = jest.fn();
@@ -226,6 +372,41 @@ describe('handleSubmit', () => {
     );
   });
 
+  it('focus the first focusable invalid field when a hidden input is also invalid', async () => {
+    const App = () => {
+      const { register, handleSubmit } = useForm<{
+        location: string;
+        name: string;
+      }>();
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input
+            type="hidden"
+            {...register('location', {
+              validate: (value) => !!value || 'pick a location',
+            })}
+          />
+          <input aria-label="name" {...register('name', { required: true })} />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+
+    // handleSubmit focuses the error again after a timeout
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+  });
+
   it('not focus if shouldFocusError is false', async () => {
     const mockFocus = jest.spyOn(HTMLInputElement.prototype, 'focus');
 
@@ -250,6 +431,74 @@ describe('handleSubmit', () => {
       'required',
     );
   });
+
+  it.each(['radio', 'checkbox'] as const)(
+    'report native validation on an enabled %s when the first option is disabled',
+    async (type) => {
+      const onSubmit = jest.fn();
+      const message = 'Choose an available option';
+
+      const App = () => {
+        const { register, handleSubmit } = useForm<{
+          choice: string | string[];
+        }>({
+          defaultValues: { choice: type === 'checkbox' ? [] : '' },
+          shouldUseNativeValidation: true,
+        });
+
+        return (
+          <form noValidate onSubmit={handleSubmit(onSubmit)}>
+            <input
+              aria-label="Unavailable"
+              type={type}
+              value="unavailable"
+              disabled
+              {...register('choice', { required: message })}
+            />
+            <input
+              aria-label="Available"
+              type={type}
+              value="available"
+              {...register('choice', { required: message })}
+            />
+            <button>Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      const disabled = screen.getByRole(type, {
+        name: 'Unavailable',
+      }) as HTMLInputElement;
+      const enabled = screen.getByRole(type, {
+        name: 'Available',
+      }) as HTMLInputElement;
+      const disabledReport = jest.spyOn(disabled, 'reportValidity');
+      const enabledReport = jest.spyOn(enabled, 'reportValidity');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => expect(enabledReport).toHaveBeenCalledTimes(1));
+
+      expect(disabledReport).not.toHaveBeenCalled();
+      expect(enabled.validationMessage).toBe(message);
+      expect(disabled.validity.customError).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      fireEvent.click(enabled);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        choice: type === 'checkbox' ? ['available'] : 'available',
+      });
+      expect(enabled.validationMessage).toBe('');
+      expect(disabled.validity.customError).toBe(false);
+      expect(disabledReport).not.toHaveBeenCalled();
+    },
+  );
 
   it('submit a checkbox group with array default values and native validation', async () => {
     const onSubmit = jest.fn();
@@ -357,6 +606,66 @@ describe('handleSubmit', () => {
       'required',
     );
     expect(result.current.control._formState.errors.lastName).toBeUndefined();
+  });
+
+  it('stop at the first invalid nested field with native validation', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ user: { firstName: string }; lastName: string }>({
+        shouldUseNativeValidation: true,
+      }),
+    );
+
+    const firstNameReportValidity = jest.fn();
+    const lastNameReportValidity = jest.fn();
+
+    result.current.register('user.firstName', { required: 'first name' }).ref({
+      name: 'user.firstName',
+      setCustomValidity: noop,
+      reportValidity: firstNameReportValidity,
+    });
+    result.current.register('lastName', { required: 'last name' }).ref({
+      name: 'lastName',
+      setCustomValidity: noop,
+      reportValidity: lastNameReportValidity,
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(noop)({
+        preventDefault: noop,
+        persist: noop,
+      } as React.SyntheticEvent);
+    });
+
+    expect(firstNameReportValidity).toHaveBeenCalled();
+    expect(lastNameReportValidity).not.toHaveBeenCalled();
+    expect(result.current.control._formState.errors.user?.firstName?.type).toBe(
+      'required',
+    );
+    expect(result.current.control._formState.errors.lastName).toBeUndefined();
+  });
+
+  it('keep validating after a valid nested field with native validation', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ user: { firstName: string }; lastName: string }>({
+        shouldUseNativeValidation: true,
+        defaultValues: { user: { firstName: 'bill' } },
+      }),
+    );
+
+    result.current.register('user.firstName', { required: true });
+    result.current.register('lastName', { required: true });
+
+    await act(async () => {
+      await result.current.handleSubmit(noop)({
+        preventDefault: noop,
+        persist: noop,
+      } as React.SyntheticEvent);
+    });
+
+    expect(result.current.control._formState.errors.user).toBeUndefined();
+    expect(result.current.control._formState.errors.lastName?.type).toBe(
+      'required',
+    );
   });
 
   it('stop at the first invalid field when native validation is set on useForm with a formControl', async () => {
@@ -495,7 +804,12 @@ describe('handleSubmit', () => {
       const {
         register,
         handleSubmit,
-        formState: { isSubmitting, isSubmitted, isSubmitSuccessful },
+        formState: {
+          isSubmitting,
+          isSubmitted,
+          isSubmitSuccessful,
+          submitCount,
+        },
       } = useForm();
 
       const rejectPromiseFn = jest.fn().mockRejectedValue(new Error(errorMsg));
@@ -507,6 +821,7 @@ describe('handleSubmit', () => {
           <p>isSubmitting : {isSubmitting ? 'true' : 'false'}</p>
           <p>isSubmitted : {isSubmitted ? 'true' : 'false'}</p>
           <p>isSubmitSuccessful : {isSubmitSuccessful ? 'true' : 'false'}</p>
+          <p>submitCount : {submitCount}</p>
           <button
             type={'button'}
             onClick={() =>
@@ -525,6 +840,7 @@ describe('handleSubmit', () => {
     expect(await screen.findByText('isSubmitting : false')).toBeVisible();
     expect(await screen.findByText('isSubmitted : false')).toBeVisible();
     expect(await screen.findByText('isSubmitSuccessful : false')).toBeVisible();
+    expect(await screen.findByText('submitCount : 0')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button'));
 
@@ -532,6 +848,175 @@ describe('handleSubmit', () => {
     expect(await screen.findByText('isSubmitting : false')).toBeVisible();
     expect(await screen.findByText('isSubmitted : true')).toBeVisible();
     expect(await screen.findByText('isSubmitSuccessful : false')).toBeVisible();
+    expect(await screen.findByText('submitCount : 1')).toBeVisible();
+  });
+
+  it.each(['throws', 'rejects'] as const)(
+    'preserve the original error and only settle isSubmitting when onInvalid %s',
+    async (failureType) => {
+      const expectedError = new Error(`onInvalid ${failureType}`);
+      const { result } = renderHook(() => useFormWithSubmitState());
+
+      result.current.methods.register('test', { required: 'required' });
+      const onInvalid =
+        failureType === 'throws'
+          ? () => {
+              throw expectedError;
+            }
+          : async () => {
+              throw expectedError;
+            };
+
+      const error = await captureError(() =>
+        result.current.methods.handleSubmit(noop, onInvalid)(),
+      );
+
+      expect(error).toBe(expectedError);
+      expect(result.current.state).toEqual({
+        ...exceptionalSubmitState,
+        errors: {
+          test: expect.objectContaining({
+            type: 'required',
+            message: 'required',
+          }),
+        },
+      });
+    },
+  );
+
+  it.each(['throws', 'rejects'] as const)(
+    'preserve the original error and only settle isSubmitting when the resolver %s',
+    async (failureType) => {
+      const expectedError = new Error(`resolver ${failureType}`);
+      const resolver =
+        failureType === 'throws'
+          ? () => {
+              throw expectedError;
+            }
+          : async () => {
+              throw expectedError;
+            };
+      const { result } = renderHook(() => useFormWithSubmitState({ resolver }));
+
+      result.current.methods.register('test');
+      const error = await captureError(() =>
+        result.current.methods.handleSubmit(noop)(),
+      );
+
+      expect(error).toBe(expectedError);
+      expect(result.current.state).toEqual({
+        ...exceptionalSubmitState,
+        errors: {},
+      });
+    },
+  );
+
+  it.each(['throws', 'rejects'] as const)(
+    'preserve the original error and only settle isSubmitting when a validator %s',
+    async (failureType) => {
+      const expectedError = new Error(`validator ${failureType}`);
+      const { result } = renderHook(() => useFormWithSubmitState());
+      const validate =
+        failureType === 'throws'
+          ? () => {
+              throw expectedError;
+            }
+          : async () => {
+              throw expectedError;
+            };
+
+      result.current.methods.register('test', { validate });
+      const error = await captureError(() =>
+        result.current.methods.handleSubmit(noop)(),
+      );
+
+      expect(error).toBe(expectedError);
+      expect(result.current.state).toEqual({
+        ...exceptionalSubmitState,
+        errors: {},
+      });
+    },
+  );
+
+  describe.each(['throws', 'rejects'] as const)(
+    'when onValid %s',
+    (failureType) => {
+      it.each([undefined, null, false, 0, ''])(
+        'preserves a falsy failure reason (%s) and marks submission unsuccessful',
+        async (failure) => {
+          const { result } = renderHook(() => useFormWithSubmitState());
+          const onValid =
+            failureType === 'throws'
+              ? () => {
+                  throw failure;
+                }
+              : () => Promise.reject(failure);
+          const settled = await act(async () =>
+            Promise.allSettled([
+              result.current.methods.handleSubmit(onValid)(),
+            ]),
+          );
+
+          expect(result.current.state).toEqual({
+            isSubmitting: false,
+            isSubmitted: true,
+            isSubmitSuccessful: false,
+            submitCount: 1,
+            errors: {},
+          });
+          expect(settled).toEqual([{ status: 'rejected', reason: failure }]);
+        },
+      );
+    },
+  );
+
+  it('preserve a falsy value thrown by onInvalid', async () => {
+    const { result } = renderHook(() => useFormWithSubmitState());
+
+    result.current.methods.register('test', { required: true });
+    const error = await captureError(() =>
+      result.current.methods.handleSubmit(noop, () => {
+        throw 0;
+      })(),
+    );
+
+    expect(error).toBe(0);
+  });
+
+  it('not publish submit cleanup after reset supersedes validation', async () => {
+    const expectedError = new Error('resolver failed after reset');
+    let rejectResolver!: (error: Error) => void;
+    const { handleSubmit, reset, subscribe } =
+      createFormControl<TestFormValues>({
+        defaultValues: { test: 'before' },
+        resolver: () =>
+          new Promise((_, reject) => {
+            rejectResolver = reject;
+          }),
+      });
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+    const subscriber = jest.fn();
+    const unsubscribe = subscribe({
+      formState: { isSubmitting: true },
+      callback: subscriber,
+    });
+
+    const submitPromise = handleSubmit(onValid, onInvalid)();
+
+    reset({ test: 'after' });
+    expect(subscriber).toHaveBeenLastCalledWith(
+      expect.objectContaining(exceptionalSubmitState),
+    );
+    subscriber.mockClear();
+
+    rejectResolver(expectedError);
+    await expect(submitPromise).rejects.toBe(expectedError);
+
+    expect(subscriber).not.toHaveBeenCalled();
+    expect(onValid).not.toHaveBeenCalled();
+    expect(onInvalid).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   describe('with validationSchema', () => {
@@ -590,6 +1075,122 @@ describe('handleSubmit', () => {
       });
       expect(callback.mock.calls[0][0]).toEqual({ test: 'test' });
     });
+  });
+
+  describe('with disabled fields and transformed values', () => {
+    it.each([null, undefined])(
+      'submit a transformed %s value when a field is disabled',
+      async (transformed) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<TestFormValues, unknown, typeof transformed>({
+            defaultValues: { test: 'disabled' },
+            resolver: () => ({ values: transformed, errors: {} }),
+          });
+          methods.register('test', { disabled: true });
+          return methods;
+        });
+        result.current.formState.isSubmitting;
+        result.current.formState.isSubmitted;
+        result.current.formState.isSubmitSuccessful;
+        result.current.formState.submitCount;
+        const callback = jest.fn(() => 'submitted');
+        let returned: string | undefined;
+
+        await act(async () => {
+          returned = await result.current.handleSubmit(callback)();
+        });
+
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenCalledWith(transformed, undefined);
+        expect(returned).toBe('submitted');
+        expect(result.current.formState).toMatchObject({
+          isSubmitting: false,
+          isSubmitted: true,
+          isSubmitSuccessful: true,
+          submitCount: 1,
+        });
+      },
+    );
+
+    it.each(['slug-value', 42, true])(
+      'submit a transformed primitive %s when a field is disabled',
+      async (transformed) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{ '0': string }, unknown, typeof transformed>(
+            {
+              resolver: () => ({ values: transformed, errors: {} }),
+            },
+          );
+          methods.register('0', { disabled: true });
+          return methods;
+        });
+        const callback = jest.fn();
+
+        await act(async () => {
+          await result.current.handleSubmit(callback)();
+        });
+
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenCalledWith(transformed, undefined);
+      },
+    );
+
+    it('still remove disabled fields from an object returned by the resolver', async () => {
+      const transformed = {
+        test: 'disabled',
+        enabled: 'retained',
+        nested: { test: 'disabled', enabled: 'retained' },
+      };
+      const { result } = renderHook(() => {
+        const methods = useForm<typeof transformed>({
+          resolver: () => ({ values: transformed, errors: {} }),
+        });
+        methods.register('test', { disabled: true });
+        methods.register('nested.test', { disabled: true });
+        return methods;
+      });
+      const callback = jest.fn();
+
+      await act(async () => {
+        await result.current.handleSubmit(callback)();
+      });
+
+      expect(callback).toHaveBeenCalledWith(
+        { enabled: 'retained', nested: { enabled: 'retained' } },
+        undefined,
+      );
+      expect(transformed).toEqual({
+        test: 'disabled',
+        enabled: 'retained',
+        nested: { test: 'disabled', enabled: 'retained' },
+      });
+    });
+
+    it.each([
+      ['string', 'transformed-primitive'],
+      ['number', 42],
+      ['boolean', true],
+    ])(
+      'submit a transformed %s value when a field with numeric name is disabled',
+      async (_, transformed) => {
+        type TestFormValues = { '0': string };
+        const { result } = renderHook(() => {
+          const methods = useForm<TestFormValues, unknown, typeof transformed>({
+            defaultValues: { '0': 'disabled' },
+            resolver: () => ({ values: transformed, errors: {} }),
+          });
+          methods.register('0', { disabled: true });
+          return methods;
+        });
+        const callback = jest.fn();
+
+        await act(async () => {
+          await result.current.handleSubmit(callback)();
+        });
+
+        expect(callback).toHaveBeenCalledWith(transformed, undefined);
+      },
+    );
   });
 
   describe('with onInvalid callback', () => {

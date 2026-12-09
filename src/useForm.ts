@@ -15,7 +15,7 @@ import type {
   UseFormReturn,
 } from './types';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
-import { useResyncOnReconnect } from './useResyncOnReconnect';
+import { cloneFormState, useResyncOnReconnect } from './useResyncOnReconnect';
 
 const RESET_OPTIONS = {
   mode: defaultOptions.mode,
@@ -27,6 +27,9 @@ const RESET_OPTIONS = {
   shouldUnregister: undefined,
   shouldUseNativeValidation: undefined,
   context: undefined,
+  progressive: undefined,
+  resetOptions: undefined,
+  validate: undefined,
 } as const;
 
 /**
@@ -55,7 +58,11 @@ export function useForm<
   >(undefined);
   const _values = React.useRef<typeof props.values>(undefined);
   const _formControlProp = React.useRef(props.formControl);
+  const _previousProps = React.useRef(props);
+  const _hadDisabled = React.useRef(false);
   const _hadValidate = React.useRef(!!props.validate);
+  const _hadErrors = React.useRef(!!props.errors);
+  const _isMounted = React.useRef(false);
   const [formState, updateFormState] = React.useState<FormState<TFieldValues>>(
     () => ({
       ...cloneObject(DEFAULT_FORM_STATE),
@@ -73,6 +80,8 @@ export function useForm<
     (props.formControl && _formControlProp.current !== props.formControl)
   ) {
     _formControlProp.current = props.formControl;
+    _previousProps.current = props;
+    _hadDisabled.current = false;
     if (props.formControl) {
       _formControl.current = {
         ...props.formControl,
@@ -94,25 +103,29 @@ export function useForm<
 
   const control = _formControl.current.control;
 
-  const previousOptions = control._options;
   const removedOptions: Record<string, unknown> = {};
 
   for (const key in RESET_OPTIONS) {
-    if (key in previousOptions && !(key in props)) {
+    if (key in _previousProps.current && !(key in props)) {
       removedOptions[key] = RESET_OPTIONS[key as keyof typeof RESET_OPTIONS];
     }
+  }
+
+  if (_hadDisabled.current && !props.disabled) {
+    removedOptions.disabled = false;
   }
 
   control._options = {
     ...removedOptions,
     ...props,
-    validate: props.validate,
   };
+  _previousProps.current = props;
 
   const getCurrentFormState = () => getFormStateSnapshot(control);
 
-  const { resyncIfNeeded, snapshot } =
-    useResyncOnReconnect<FormState<TFieldValues>>(getCurrentFormState);
+  const { resyncIfNeeded, snapshot } = useResyncOnReconnect<
+    FormState<TFieldValues>
+  >(getCurrentFormState, cloneFormState);
 
   useIsomorphicLayoutEffect(() => {
     resyncIfNeeded(true, getCurrentFormState, updateFormState);
@@ -129,6 +142,7 @@ export function useForm<
     }));
 
     control._formState.isReady = true;
+    control._subjects.state.next({ isReady: true });
 
     return () => {
       unsubscribe();
@@ -136,10 +150,12 @@ export function useForm<
     };
   }, [control, resyncIfNeeded, snapshot]);
 
-  React.useEffect(
-    () => control._disableForm(props.disabled),
-    [control, props.disabled],
-  );
+  React.useEffect(() => {
+    control._disableForm(
+      _hadDisabled.current && !props.disabled ? false : props.disabled,
+    );
+    _hadDisabled.current = !!props.disabled;
+  }, [control, props.disabled]);
 
   React.useEffect(() => {
     if (props.mode) {
@@ -154,7 +170,10 @@ export function useForm<
     if (props.errors) {
       control._setErrors(props.errors);
       control._focusError();
+    } else if (_hadErrors.current) {
+      control._setErrors({});
     }
+    _hadErrors.current = !!props.errors;
   }, [control, props.errors]);
 
   React.useEffect(() => {
@@ -204,10 +223,11 @@ export function useForm<
   }, [control, props.values]);
 
   React.useEffect(() => {
-    if (!control._state.mount) {
+    if (!control._state.mount || (!_isMounted.current && !props.values)) {
       control._setValid();
       control._state.mount = true;
     }
+    _isMounted.current = true;
 
     if (control._state.watch) {
       control._state.watch = false;

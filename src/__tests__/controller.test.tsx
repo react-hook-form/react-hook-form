@@ -809,6 +809,45 @@ describe('Controller', () => {
     expect(await screen.findByText('Input is invalid.')).toBeVisible();
   });
 
+  it('show invalid input when a required file input has no files', async () => {
+    const Component = () => {
+      const { control } = useForm({
+        mode: 'onChange',
+      });
+
+      return (
+        <Controller
+          name="test"
+          render={({ field: { name, onBlur, onChange, ref }, fieldState }) => (
+            <>
+              <input
+                type="file"
+                data-testid="file"
+                name={name}
+                onBlur={onBlur}
+                onChange={onChange}
+                ref={ref}
+              />
+              {fieldState.invalid && <p>Input is invalid.</p>}
+            </>
+          )}
+          control={control}
+          rules={{
+            required: true,
+          }}
+        />
+      );
+    };
+
+    render(<Component />);
+
+    // jsdom gives the input an empty FileList, as a browser does when the
+    // user clears the selection.
+    fireEvent.change(screen.getByTestId('file'));
+
+    expect(await screen.findByText('Input is invalid.')).toBeVisible();
+  });
+
   it('show input has been touched.', async () => {
     const Component = () => {
       const { control } = useForm();
@@ -1781,8 +1820,12 @@ describe('Controller', () => {
       test: string;
     };
 
-    const MemoField = React.memo(
-      ({ control }: { control: Control<FormValues> }) => (
+    const MemoField = React.memo(function ControlledInput({
+      control,
+    }: {
+      control: Control<FormValues>;
+    }) {
+      return (
         <Controller
           control={control}
           name="test"
@@ -1790,8 +1833,8 @@ describe('Controller', () => {
             <input value={field.value} onChange={field.onChange} />
           )}
         />
-      ),
-    );
+      );
+    });
 
     const App = () => {
       const { control, reset } = useForm<FormValues>({

@@ -17,6 +17,7 @@ import get from './utils/get';
 import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
+import isFocusable from './utils/isFocusable';
 import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
@@ -28,19 +29,15 @@ import unset from './utils/unset';
 import updateAt from './utils/update';
 import { ROOT_ERROR_TYPE, VALIDATION_MODE } from './constants';
 import type {
-  Control,
   Field,
   FieldArray,
   FieldArrayMethodProps,
   FieldArrayPath,
   FieldArrayWithId,
   FieldError,
-  FieldErrors,
   FieldPath,
   FieldValues,
-  FormState,
   InternalFieldName,
-  RegisterOptions,
   SelectionLeafFieldArrayProps,
   SelectionLeafFieldArrayReturn,
   UseFieldArrayProps,
@@ -138,22 +135,25 @@ export function useFieldArray<
     useResyncOnReconnect(getCurrentFieldArray);
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
+  const _rules = React.useRef({ control, name, rules });
 
   if (!disabled) {
     control._names.array.add(name);
   }
 
-  React.useMemo(
-    () =>
-      !disabled &&
-      rules &&
-      fields.length >= 0 &&
-      (control as Control<TFieldValues, unknown, TTransformedValues>).register(
-        name as FieldPath<TFieldValues>,
-        rules as RegisterOptions<TFieldValues>,
-      ),
-    [control, name, fields.length, rules, disabled],
-  );
+  React.useMemo(() => {
+    if (!disabled && fields) {
+      if (
+        rules ||
+        (_rules.current.rules &&
+          _rules.current.control === control &&
+          _rules.current.name === name)
+      ) {
+        control.register(name as FieldPath<TFieldValues>, rules);
+      }
+      _rules.current = { control, name, rules };
+    }
+  }, [control, name, fields, rules, disabled]);
 
   useIsomorphicLayoutEffect(() => {
     if (disabled) {
@@ -283,8 +283,6 @@ export function useFieldArray<
     ids.current = removeArrayAt(ids.current, index);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
-    !Array.isArray(get(control._fields, name)) &&
-      set(control._fields, name, undefined);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
       argA: index,
     });
@@ -427,43 +425,44 @@ export function useFieldArray<
     isWatched(name, control._names) &&
       control._subjects.state.next({
         ...control._formState,
-      } as FormState<TFieldValues>);
+      });
 
     const validationModes = getValidationModes(control._options.mode);
+    const reValidateModes = getValidationModes(control._options.reValidateMode);
 
     if (
       _actioned.current &&
       (!validationModes.isOnSubmit || control._formState.isSubmitted) &&
-      !getValidationModes(control._options.reValidateMode).isOnSubmit &&
-      !validationModes.isOnBlur
+      !(control._formState.isSubmitted && reValidateModes.isOnSubmit) &&
+      (!validationModes.isOnBlur ||
+        (control._formState.isSubmitted && reValidateModes.isOnChange))
     ) {
+      const fieldArrayValues = get(control._formValues, name);
+      const fieldArrayVersion = control._state.fieldArrayVersion;
+      const isStale = () =>
+        fieldArrayValues !== get(control._formValues, name) ||
+        fieldArrayVersion !== control._state.fieldArrayVersion;
       if (control._options.resolver) {
         control._runSchema([name]).then((result) => {
           control._updateIsValidating([name]);
-          const error = get(result.errors, name);
-          const existingError = get(control._formState.errors, name);
-          const existingErrorType =
-            existingError &&
-            (existingError.type ||
-              (existingError.root && existingError.root.type));
-          const existingErrorMessage =
-            existingError &&
-            (existingError.message ||
-              (existingError.root && existingError.root.message));
-
+          if (isStale()) {
+            return;
+          }
+          const error: FieldError | undefined = get(result.errors, name);
+          const isUntouchedRowError =
+            validationModes.isOnTouch &&
+            !control._formState.isSubmitted &&
+            error &&
+            Object.keys(error).some((key) => !Number.isNaN(+key));
           if (
-            existingError
-              ? (!error && existingErrorType) ||
-                (error &&
-                  (existingErrorType !== error.type ||
-                    existingErrorMessage !== error.message))
-              : error && error.type
+            !isUntouchedRowError &&
+            !deepEqual(get(control._formState.errors, name), error, true)
           ) {
             if (error) {
               isObject(error) &&
               !Object.keys(error).some((key) => !Number.isNaN(+key))
                 ? updateFieldArrayRootError(
-                    control._formState.errors as FieldErrors<TFieldValues>,
+                    control._formState.errors,
                     { [name]: error } as Partial<Record<string, FieldError>>,
                     name,
                   )
@@ -473,7 +472,7 @@ export function useFieldArray<
             }
             control._formState.errors = { ...control._formState.errors };
             control._subjects.state.next({
-              errors: control._formState.errors as FieldErrors<TFieldValues>,
+              errors: control._formState.errors,
             });
           }
         });
@@ -488,25 +487,25 @@ export function useFieldArray<
             control._options.shouldUseNativeValidation,
             true,
           ).then((error) => {
+            if (isStale()) {
+              return;
+            }
             if (!isEmptyObject(error)) {
-              updateFieldArrayRootError(
-                control._formState.errors as FieldErrors<TFieldValues>,
-                error,
-                name,
-              );
+              updateFieldArrayRootError(control._formState.errors, error, name);
               control._formState.errors = { ...control._formState.errors };
               control._subjects.state.next({
-                errors: control._formState.errors as FieldErrors<TFieldValues>,
+                errors: control._formState.errors,
               });
             } else {
-              const existingError = get(control._formState.errors, name);
+              const existingError:
+                | (FieldError & { root?: FieldError })
+                | undefined = get(control._formState.errors, name);
 
               if (existingError && existingError[ROOT_ERROR_TYPE]) {
                 unset(control._formState.errors, `${name}.${ROOT_ERROR_TYPE}`);
                 control._formState.errors = { ...control._formState.errors };
                 control._subjects.state.next({
-                  errors: control._formState
-                    .errors as FieldErrors<TFieldValues>,
+                  errors: control._formState.errors,
                 });
               }
             }
@@ -529,7 +528,7 @@ export function useFieldArray<
         if (
           control._names.focus &&
           key.startsWith(control._names.focus) &&
-          ref.focus
+          isFocusable(ref)
         ) {
           ref.focus();
           return 1;
@@ -551,6 +550,7 @@ export function useFieldArray<
 
     return () => {
       control._state.actionArrayLengths.delete(name);
+      control._state.actionArrayLengths.size || (control._state.action = false);
 
       if (disabled) {
         return;
@@ -573,7 +573,13 @@ export function useFieldArray<
         });
       }
 
-      if (!shouldKeepFieldArrayValues && control._state.action) {
+      if (
+        !shouldKeepFieldArrayValues &&
+        control._state.action &&
+        [...control._state.actionArrayLengths.keys()].some((arrayName) =>
+          name.startsWith(arrayName + '.'),
+        )
+      ) {
         return;
       }
 
