@@ -2112,6 +2112,11 @@ export function createFormControl<
           delete nextField._f[rule];
         }
       }
+
+      if (shouldRevalidateRemount) {
+        nextField._f.ref = { name };
+        delete nextField._f.refs;
+      }
     }
 
     _setDisabledField({
