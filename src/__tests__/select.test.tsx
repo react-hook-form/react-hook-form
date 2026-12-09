@@ -2370,6 +2370,59 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep a missing array undefined on an item template', () => {
+      const { result } = renderHook(() =>
+        useForm<{ rows?: { name: string }[] }>(),
+      );
+
+      expect(
+        result.current
+          .select('rows')
+          .select([{ label: 'name' }])
+          .getValues(),
+      ).toBeUndefined();
+    });
+
+    it('should keep fields outside the item template on setValues', () => {
+      type Values = { rows: { name: string; price: number }[] };
+      const { result } = renderHook(() =>
+        useForm<Values>({
+          defaultValues: { rows: [{ name: 'a', price: 5 }] },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('rows')
+          .select([{ label: 'name' }])
+          .setValues((rows) => rows.map(() => ({ label: 'b' })));
+      });
+
+      expect(result.current.getValues('rows')).toEqual([
+        { name: 'b', price: 5 },
+      ]);
+    });
+
+    it('should scope validate values in field array rules', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+
+        useFieldArray({
+          control: form.select('items').control,
+          rules: { validate },
+        });
+
+        return form;
+      });
+
+      await act(() => result.current.trigger('items'));
+
+      expect(validate).toHaveBeenCalledWith(defaultValues.items, {
+        '': defaultValues.items,
+      });
+    });
+
     it('should not notify watch callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>

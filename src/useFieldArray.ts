@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { mapItems } from './logic/createSelect';
+import { mapItems, scopeRules } from './logic/createSelect';
 import generateId from './logic/generateId';
 import getFocusFieldName from './logic/getFocusFieldName';
 import getValidationModes from './logic/getValidationModes';
@@ -149,11 +149,14 @@ export function useFieldArray<
           _rules.current.control === control &&
           _rules.current.name === name)
       ) {
-        control.register(name as FieldPath<TFieldValues>, rules);
+        control.register(
+          name as FieldPath<TFieldValues>,
+          scopeRules(scope, rules, !_name),
+        );
       }
       _rules.current = { control, name, rules };
     }
-  }, [control, name, fields, rules, disabled]);
+  }, [control, name, fields, rules, disabled, scope, _name]);
 
   useIsomorphicLayoutEffect(() => {
     if (disabled) {
@@ -364,13 +367,7 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    value =
-      scope && scope.isItem
-        ? {
-            ...control._getFieldArray(name)[index],
-            ...mapItems(scope, value, true),
-          }
-        : value;
+    value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
     if (disabled) {
       return;
     }

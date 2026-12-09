@@ -113,12 +113,17 @@ export const mapItems = (
   scope: Scope | undefined,
   value: any,
   isReverse?: boolean,
-) =>
-  scope && scope.isItem
-    ? Array.isArray(value)
-      ? value.map((item) => move(item, scope.entries!, isReverse))
-      : move(value, scope.entries!, isReverse)
-    : value;
+  base?: any,
+): any =>
+  !scope || !scope.isItem || isUndefined(value)
+    ? value
+    : Array.isArray(value)
+      ? value.map((item, index) =>
+          mapItems(scope, item, isReverse, base && base[index]),
+        )
+      : base
+        ? { ...base, ...move(value, scope.entries!, isReverse) }
+        : move(value, scope.entries!, isReverse);
 
 const resolveName = (
   { path, entries, isItem }: Scope,
@@ -456,7 +461,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
               joinName(path, target),
               key ? get(merged, key) : merged,
             ])
-          : [[path, mapItems(scope, merged, true)]]) {
+          : [[path, mapItems(scope, merged, true, methods.getValues(path))]]) {
           if (
             !deepEqual(methods.getValues(name), value) ||
             (options &&
