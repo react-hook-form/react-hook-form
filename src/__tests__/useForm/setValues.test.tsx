@@ -395,7 +395,7 @@ describe('setValues', () => {
     expect(screen.getByLabelText('city')).toHaveValue('New York');
   });
 
-  it('preserve object references for untouched values instead of deep cloning per field', async () => {
+  it('not keep a reference to the values passed in', async () => {
     type FormValues = {
       a: { nested: string };
       b: { nested: string };
@@ -420,10 +420,72 @@ describe('setValues', () => {
     const values = result.current.getValues();
 
     expect(values).toEqual({ a: { nested: '10' }, b: { nested: '20' } });
-    // setValues must not deep-clone each field via the internal setValue call,
-    // so the exact objects passed in are kept by reference.
-    expect(values.a).toBe(nextA);
-    expect(values.b).toBe(nextB);
+    expect(values.a).not.toBe(nextA);
+    expect(values.b).not.toBe(nextB);
+  });
+
+  it('not mutate the values passed in when a nested field changes afterwards', async () => {
+    const nextValues = { user: { name: 'John' } };
+
+    const Component = () => {
+      const { register, setValues } = useForm({
+        defaultValues: { user: { name: '' } },
+      });
+
+      return (
+        <>
+          <input {...register('user.name')} aria-label="name" />
+          <button type="button" onClick={() => setValues(nextValues)}>
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    });
+
+    fireEvent.change(screen.getByLabelText('name'), {
+      target: { value: 'Jane' },
+    });
+
+    expect(screen.getByLabelText('name')).toHaveValue('Jane');
+    expect(nextValues).toEqual({ user: { name: 'John' } });
+  });
+
+  it('accept frozen values for a nested registered field', async () => {
+    const Component = () => {
+      const { register, setValues } = useForm({
+        defaultValues: { user: { name: '' } },
+      });
+
+      return (
+        <>
+          <input {...register('user.name')} aria-label="name" />
+          <button
+            type="button"
+            onClick={() =>
+              setValues(
+                Object.freeze({ user: Object.freeze({ name: 'John' }) }),
+              )
+            }
+          >
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveValue('John');
   });
 
   it('emit exactly one state notification for a setValues batch', async () => {

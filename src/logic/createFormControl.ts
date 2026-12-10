@@ -1403,9 +1403,9 @@ export function createFormControl<
     formValues,
     options = {},
   ) => {
-    const updatedFormValues = isFunction(formValues)
-      ? formValues(_formValues)
-      : formValues;
+    const updatedFormValues = cloneObject(
+      isFunction(formValues) ? formValues(_formValues) : formValues,
+    );
 
     if (
       !deepEqual(_formValues, updatedFormValues) ||
