@@ -1403,16 +1403,18 @@ export function createFormControl<
     formValues,
     options = {},
   ) => {
-    const updatedFormValues = cloneObject(
-      isFunction(formValues) ? formValues(_formValues) : formValues,
-    );
+    const nextFormValues = isFunction(formValues)
+      ? formValues(_formValues)
+      : formValues;
 
     if (
-      !deepEqual(_formValues, updatedFormValues) ||
+      !deepEqual(_formValues, nextFormValues) ||
       options.shouldValidate ||
       options.shouldDirty ||
       options.shouldTouch
     ) {
+      const updatedFormValues = cloneObject(nextFormValues);
+
       _formValues = {
         ..._formValues,
         ...updatedFormValues,
