@@ -1970,7 +1970,6 @@ export function createFormControl<
           shouldRenderFormState(
             formState,
             (props.formState as ReadFormState) || _proxyFormState,
-            props.reRenderRoot,
           )
         ) {
           const values = formState.values || { ..._formValues };

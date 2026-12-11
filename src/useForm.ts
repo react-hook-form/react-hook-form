@@ -2,6 +2,7 @@ import React from 'react';
 
 import { DEFAULT_FORM_STATE, defaultOptions } from './logic/createFormControl';
 import getProxyFormState from './logic/getProxyFormState';
+import shouldRenderFormState from './logic/shouldRenderFormState';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
 import isFunction from './utils/isFunction';
@@ -133,15 +134,14 @@ export function useForm<
   useIsomorphicLayoutEffect(() => {
     resyncIfNeeded(true, getCurrentFormState, updateFormState);
 
-    const unsubscribe = control._subscribe({
-      formState: control._proxyFormState,
-      callback: () =>
+    const { unsubscribe } = control._subjects.state.subscribe({
+      next: (formState) =>
+        shouldRenderFormState(formState, control._proxyFormState, true) &&
         updateFormState({
           ...control._formState,
           defaultValues:
             control._defaultValues as FormState<TFieldValues>['defaultValues'],
         }),
-      reRenderRoot: true,
     });
 
     updateFormState((data) => ({
