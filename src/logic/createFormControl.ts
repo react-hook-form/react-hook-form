@@ -2060,17 +2060,13 @@ export function createFormControl<
       _formState.errors = { ..._formState.errors };
     }
 
-    _valuesSubscribers.size &&
-      _subjects.state.next({
-        values: cloneObject(_formValues),
-      });
-
     _subjects.state.next({
       ..._formState,
       ...(options.keepDirty ? {} : { isDirty: _getDirty() }),
       ...(options.keepIsValidating
         ? {}
         : { isValidating: !isEmptyObject(_formState.validatingFields) }),
+      ...(_valuesSubscribers.size ? { values: cloneObject(_formValues) } : {}),
     });
 
     !options.keepIsValid && _setValid();
