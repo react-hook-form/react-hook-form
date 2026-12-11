@@ -1418,6 +1418,7 @@ export function createFormControl<
       options.shouldTouch
     ) {
       const updatedFormValues = cloneObject(nextFormValues);
+      const previousFormValues = _formValues;
 
       _formValues = {
         ..._formValues,
@@ -1425,7 +1426,17 @@ export function createFormControl<
       };
 
       for (const fieldName of new Set([..._names.mount, ..._names.array])) {
-        if (has(updatedFormValues, fieldName)) {
+        if (
+          has(updatedFormValues, fieldName) &&
+          !(
+            _names.array.has(fieldName) &&
+            !options.shouldValidate &&
+            deepEqual(
+              get(previousFormValues, fieldName),
+              get(updatedFormValues, fieldName),
+            )
+          )
+        ) {
           _setValue(
             fieldName as FieldPath<TFieldValues>,
             get(updatedFormValues, fieldName),

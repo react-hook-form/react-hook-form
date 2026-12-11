@@ -850,6 +850,49 @@ describe('setValues', () => {
     expect(screen.getAllByRole('textbox')[1]).toHaveValue('y');
   });
 
+  it('keep the field array ids when setValues leaves the array unchanged (#14102)', () => {
+    const { result } = renderHook(() => {
+      const { setValues, control } = useForm({
+        defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return { setValues, fields };
+    });
+    const ids = result.current.fields.map((field) => field.id);
+
+    act(() => {
+      result.current.setValues((values) => ({ ...values, note: 'x' }));
+    });
+
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+  });
+
+  it('validate the rules of an unchanged field array with shouldValidate', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      useFieldArray({
+        control: methods.control,
+        name: 'items',
+        rules: { minLength: { value: 3, message: 'at least 3 items' } },
+      });
+
+      return methods;
+    });
+
+    await act(async () => {
+      result.current.setValues((values) => ({ ...values, note: 'x' }), {
+        shouldValidate: true,
+      });
+    });
+
+    expect(result.current.formState.errors.items?.root?.message).toBe(
+      'at least 3 items',
+    );
+  });
+
   it('remove the rows of a field array shrunk by setValues', async () => {
     const onSubmit = jest.fn();
     const App = () => {
