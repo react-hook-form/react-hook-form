@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
@@ -19,13 +20,28 @@ import type {
   FormState,
   InternalFieldName,
   Ref,
+  SelectionLeafControllerProps,
+  SelectionLeafControllerReturn,
   UseControllerProps,
   UseControllerReturn,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+/**
+ * Controller for a leaf selection, `name` is optional.
+ *
+ * @example
+ * ```tsx
+ * const email = form.select('email');
+ * const { field } = useController({ control: email.control });
+ * ```
+ */
+export function useController<T>(
+  props: SelectionLeafControllerProps<T>,
+): SelectionLeafControllerReturn<T>;
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.
  * Re-renders are isolated to the hook level.
@@ -44,21 +60,37 @@ export function useController<
   TTransformedValues = TFieldValues,
 >(
   props: UseControllerProps<TFieldValues, TName, TTransformedValues>,
+): UseControllerReturn<TFieldValues, TName>;
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  controllerProps:
+    | UseControllerProps<TFieldValues, TName, TTransformedValues>
+    | SelectionLeafControllerProps<any>,
 ): UseControllerReturn<TFieldValues, TName> {
+  const props = controllerProps as UseControllerProps<
+    TFieldValues,
+    TName,
+    TTransformedValues
+  >;
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
     TTransformedValues
   >();
   const {
-    name,
+    name: _name,
     disabled,
-    control = formControl,
+    control: _control = formControl,
     shouldUnregister,
     defaultValue,
     exact = true,
   } = props;
+  const [control, name, scope] = useScope(_control, _name);
   const isArrayField = isNameInFieldArray(control._names.array, name);
+  const rules = scopeRules(scope, props.rules, !_name);
 
   const defaultValueMemo = React.useMemo(() => {
     const resolved = get(
@@ -92,7 +124,7 @@ export function useController<
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...props.rules,
+      ...rules,
       value:
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
@@ -102,7 +134,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = props;
+  _props.current = { ...props, rules };
 
   const fieldState = React.useMemo(
     () =>
@@ -312,9 +344,9 @@ export function useController<
   return React.useMemo(
     () => ({
       field,
-      formState,
+      formState: scopeFormState(formState, scope, control),
       fieldState,
     }),
-    [field, formState, fieldState],
+    [field, formState, fieldState, scope, control],
   );
 }
