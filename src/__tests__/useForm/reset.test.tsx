@@ -60,6 +60,20 @@ describe('reset', () => {
     expect(await submit()).toEqual({ title: 'kept', enabled: 'yes' });
   });
 
+  it('unregister all fields after reset with keepValues', async () => {
+    const { register, reset, unregister, handleSubmit } = createFormControl({
+      defaultValues: { coupon: 'SPRING' },
+    });
+    const submit = () => handleSubmit((data) => data)();
+    register('coupon');
+
+    reset(undefined, { keepValues: true });
+    expect(await submit()).toEqual({ coupon: 'SPRING' });
+
+    unregister();
+    expect(await submit()).toEqual({});
+  });
+
   it('keeps disabled state consistent with retained registrations after reset', async () => {
     const { register, unregister, reset, handleSubmit } = createFormControl({
       defaultValues: { title: 'kept', enabled: 'yes' },

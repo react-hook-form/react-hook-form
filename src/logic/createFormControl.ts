@@ -2518,20 +2518,19 @@ export function createFormControl<
       });
     }
 
+    const keepFieldRegistrations =
+      keepStateOptions.keepValues ||
+      keepStateOptions.keepDirtyValues ||
+      keepStateOptions.keepFieldsRef;
+
     _names = {
-      mount:
-        keepStateOptions.keepDirtyValues || keepStateOptions.keepFieldsRef
-          ? _names.mount
-          : new Set(),
+      mount: keepFieldRegistrations ? _names.mount : new Set(),
       unMount: new Set(),
       array: new Set(),
       registerName: new Set(),
-      disabled:
-        keepStateOptions.keepValues ||
-        keepStateOptions.keepDirtyValues ||
-        keepStateOptions.keepFieldsRef
-          ? new Set([..._names.disabled].filter((name) => get(_fields, name)))
-          : new Set(),
+      disabled: keepFieldRegistrations
+        ? new Set([..._names.disabled].filter((name) => get(_fields, name)))
+        : new Set(),
       watch: new Set(),
       watchAll: false,
       focus: '',
