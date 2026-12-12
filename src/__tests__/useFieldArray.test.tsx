@@ -1051,28 +1051,45 @@ describe('useFieldArray', () => {
       );
     });
 
-    it('should update formState.errors when resolver returns row errors after array operations', async () => {
+    describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];
       };
 
-      const App = () => {
+      const App = ({
+        mode,
+        maxLength = Infinity,
+        defaultValues,
+      }: {
+        mode?: 'onChange';
+        maxLength?: number;
+        defaultValues: FormValues;
+      }) => {
         const {
           register,
           control,
+          handleSubmit,
           formState: { errors },
         } = useForm<FormValues>({
-          mode: 'onChange',
+          mode,
+          defaultValues,
           resolver: async (data): Promise<ResolverResult<FormValues>> => {
             const fieldErrors: { test?: any } = {};
+            if (data.test.length > maxLength) {
+              fieldErrors.test = { type: 'max', message: 'Too many items' };
+            }
             for (const [index, item] of data.test.entries()) {
-              if (item.value === '') {
+              const message =
+                item.value === ''
+                  ? `Item ${index} is required`
+                  : data.test.filter((row) => row.value === item.value).length >
+                      1
+                    ? `Item ${index} is duplicated`
+                    : '';
+              if (message) {
                 fieldErrors.test = fieldErrors.test || [];
                 fieldErrors.test[index] = {
-                  value: {
-                    type: 'required',
-                    message: `Item ${index} is required`,
-                  },
+                  value: { type: 'validate', message },
                 };
               }
             }
@@ -1083,9 +1100,6 @@ describe('useFieldArray', () => {
 
             return { values: {}, errors: fieldErrors };
           },
-          defaultValues: {
-            test: [],
-          },
         });
         const { fields, append, remove } = useFieldArray({
           name: 'test',
@@ -1093,7 +1107,8 @@ describe('useFieldArray', () => {
         });
 
         return (
-          <form>
+          <form onSubmit={handleSubmit(noop)}>
+            {errors.test?.root && <p>{errors.test.root.message}</p>}
             {fields.map((item, i) => (
               <div key={item.id}>
                 <input {...register(`test.${i}.value` as const)} />
@@ -1108,27 +1123,105 @@ describe('useFieldArray', () => {
             <button type="button" onClick={() => append({ value: '' })}>
               append
             </button>
+            <button>submit</button>
           </form>
         );
       };
 
-      render(<App />);
+      it('should not show the error of a new row until it is changed', async () => {
+        render(<App mode="onChange" defaultValues={{ test: [] }} />);
 
-      expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+        await act(async () => {});
 
-      await waitFor(() =>
-        expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
-      );
+        expect(screen.getAllByRole('textbox')).toHaveLength(1);
+        expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'remove 0' }));
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'a' },
+        });
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: '' },
+        });
 
-      await waitFor(() =>
+        await waitFor(() =>
+          expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+        await act(async () => {});
+
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        expect(screen.getByText('Item 0 is required')).toBeInTheDocument();
         expect(
-          screen.queryByText('Item 0 is required'),
-        ).not.toBeInTheDocument(),
-      );
+          screen.queryByText('Item 1 is required'),
+        ).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'remove 0' }));
+
+        await waitFor(() =>
+          expect(screen.queryByText(/is required/)).not.toBeInTheDocument(),
+        );
+      });
+
+      it('should show a root error but not the error of a new row', async () => {
+        render(
+          <App
+            mode="onChange"
+            maxLength={2}
+            defaultValues={{ test: [{ value: 'a' }, { value: 'b' }] }}
+          />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+        await waitFor(() =>
+          expect(screen.getByText('Too many items')).toBeInTheDocument(),
+        );
+        expect(
+          screen.queryByText('Item 2 is required'),
+        ).not.toBeInTheDocument();
+      });
+
+      it('should not show the error of a new row after a failed submit', async () => {
+        render(<App defaultValues={{ test: [{ value: '' }] }} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() =>
+          expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+        await act(async () => {});
+
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        expect(screen.getByText('Item 0 is required')).toBeInTheDocument();
+        expect(
+          screen.queryByText('Item 1 is required'),
+        ).not.toBeInTheDocument();
+      });
+
+      it('should clear the error of a remaining row that became valid', async () => {
+        render(
+          <App defaultValues={{ test: [{ value: 'a' }, { value: 'a' }] }} />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() =>
+          expect(screen.getByText('Item 0 is duplicated')).toBeInTheDocument(),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'remove 1' }));
+
+        await waitFor(() =>
+          expect(screen.queryByText(/is duplicated/)).not.toBeInTheDocument(),
+        );
+      });
     });
 
     it('should not publish resolver row errors after append until the field is touched when mode is onTouched', async () => {

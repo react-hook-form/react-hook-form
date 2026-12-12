@@ -1071,6 +1071,8 @@ export function createFormControl<
   };
 
   const _removeUnmounted = () => {
+    const names: FieldPath<TFieldValues>[] = [];
+
     for (const name of _names.unMount) {
       const field: Field = get(_fields, name);
 
@@ -1078,8 +1080,10 @@ export function createFormControl<
         (field._f.refs
           ? field._f.refs.every((ref) => !live(ref))
           : !live(field._f.ref)) &&
-        unregister(name as FieldPath<TFieldValues>);
+        names.push(name as FieldPath<TFieldValues>);
     }
+
+    names.length && unregister(names);
 
     _names.unMount = new Set();
   };
@@ -1966,7 +1970,6 @@ export function createFormControl<
           shouldRenderFormState(
             formState,
             (props.formState as ReadFormState) || _proxyFormState,
-            props.reRenderRoot,
           )
         ) {
           const values = formState.values || { ..._formValues };
@@ -2492,7 +2495,10 @@ export function createFormControl<
           ? (cloneObject(values) as TFieldValues)
           : ({} as TFieldValues);
 
-        if (keepStateOptions.keepFieldsRef) {
+        if (
+          keepStateOptions.keepFieldsRef ||
+          keepStateOptions.keepDirtyValues
+        ) {
           for (const fieldName of _names.mount) {
             set(_formValues, fieldName, get(values, fieldName));
           }

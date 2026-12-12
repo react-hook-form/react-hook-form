@@ -4457,4 +4457,56 @@ describe('reset', () => {
     expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
     expect(methods!.formState.isDirty).toBe(true);
   });
+
+  it('keep the form values after reset with keepDirtyValues when shouldUnregister is true', async () => {
+    const onValid = jest.fn();
+    let methods: UseFormReturn<{ name: string; email: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { name: 'Ada', email: 'ada@example.com' },
+      });
+      methods.formState.dirtyFields;
+
+      return (
+        <form onSubmit={methods.handleSubmit(onValid)}>
+          <input {...methods.register('name')} placeholder="name" />
+          <input {...methods.register('email')} placeholder="email" />
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByPlaceholderText('name'), {
+      target: { value: 'Ada Lovelace' },
+    });
+
+    act(() => {
+      methods!.reset(
+        { name: 'Ada (server)', email: 'ada@server.example' },
+        { keepDirtyValues: true },
+      );
+    });
+
+    expect(screen.getByPlaceholderText('name')).toHaveValue('Ada Lovelace');
+    expect(screen.getByPlaceholderText('email')).toHaveValue(
+      'ada@server.example',
+    );
+    expect(methods!.getValues()).toEqual({
+      name: 'Ada Lovelace',
+      email: 'ada@server.example',
+    });
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith(
+        { name: 'Ada Lovelace', email: 'ada@server.example' },
+        expect.anything(),
+      ),
+    );
+  });
 });
