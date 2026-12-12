@@ -2500,7 +2500,10 @@ export function createFormControl<
           ? (cloneObject(values) as TFieldValues)
           : ({} as TFieldValues);
 
-        if (keepStateOptions.keepFieldsRef) {
+        if (
+          keepStateOptions.keepFieldsRef ||
+          keepStateOptions.keepDirtyValues
+        ) {
           for (const fieldName of _names.mount) {
             set(_formValues, fieldName, get(values, fieldName));
           }
