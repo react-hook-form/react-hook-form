@@ -404,16 +404,28 @@ export function useFieldArray<
           if (isStale()) {
             return;
           }
-          const error: FieldError | undefined = get(result.errors, name);
-          const isUntouchedRowError =
-            validationModes.isOnTouch &&
-            !control._formState.isSubmitted &&
-            error &&
-            Object.keys(error).some((key) => !Number.isNaN(+key));
-          if (
-            !isUntouchedRowError &&
-            !deepEqual(get(control._formState.errors, name), error, true)
-          ) {
+          const existingError: Record<string, unknown> | undefined = get(
+            control._formState.errors,
+            name,
+          );
+          const resultError: Record<string, unknown> | undefined = cloneObject(
+            get(result.errors, name),
+          );
+          if (resultError) {
+            for (const key of Object.keys(resultError)) {
+              if (
+                !Number.isNaN(+key) &&
+                !(existingError && existingError[key])
+              ) {
+                delete resultError[key];
+              }
+            }
+          }
+          const error: FieldError | undefined =
+            resultError && Object.keys(resultError).length
+              ? (resultError as FieldError)
+              : undefined;
+          if (!deepEqual(existingError, error, true)) {
             if (error) {
               isObject(error) &&
               !Object.keys(error).some((key) => !Number.isNaN(+key))
