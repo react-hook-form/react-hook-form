@@ -17,12 +17,10 @@ import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFocusable from './utils/isFocusable';
-import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
 import prependAt from './utils/prepend';
 import removeArrayAt from './utils/remove';
-import set from './utils/set';
 import swapArrayAt from './utils/swap';
 import unset from './utils/unset';
 import updateAt from './utils/update';
@@ -404,28 +402,27 @@ export function useFieldArray<
           if (isStale()) {
             return;
           }
-          const error: FieldError | undefined = get(result.errors, name);
-          const isUntouchedRowError =
-            validationModes.isOnTouch &&
-            !control._formState.isSubmitted &&
-            error &&
-            Object.keys(error).some((key) => !Number.isNaN(+key));
-          if (
-            !isUntouchedRowError &&
-            !deepEqual(get(control._formState.errors, name), error, true)
-          ) {
-            if (error) {
-              isObject(error) &&
-              !Object.keys(error).some((key) => !Number.isNaN(+key))
-                ? updateFieldArrayRootError(
-                    control._formState.errors,
-                    { [name]: error } as Partial<Record<string, FieldError>>,
-                    name,
-                  )
-                : set(control._formState.errors, name, error);
-            } else {
-              unset(control._formState.errors, name);
-            }
+          const getRootError = (
+            error: (FieldError & { root?: FieldError }) | undefined,
+          ) => error && (error.root || (error.type ? error : undefined));
+          const existingError: FieldError | undefined = get(
+            control._formState.errors,
+            name,
+          );
+          const rootError = getRootError(get(result.errors, name));
+          if (!deepEqual(getRootError(existingError), rootError, true)) {
+            rootError
+              ? updateFieldArrayRootError(
+                  control._formState.errors,
+                  { [name]: rootError },
+                  name,
+                )
+              : unset(
+                  control._formState.errors,
+                  Array.isArray(existingError)
+                    ? `${name}.${ROOT_ERROR_TYPE}`
+                    : name,
+                );
             control._formState.errors = { ...control._formState.errors };
             control._subjects.state.next({
               errors: control._formState.errors,
