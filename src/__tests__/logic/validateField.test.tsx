@@ -1070,6 +1070,35 @@ describe('validateField', () => {
     });
   });
 
+  it('compares time limits independently of daylight saving changes', async () => {
+    // In America/New_York, 02:30 did not exist on this day.
+    jest.useFakeTimers({ now: new Date(2024, 2, 10, 12) });
+    try {
+      const ref = { type: 'time', name: 'test' };
+      const field = { mount: true, name: 'test', ref };
+      const values = { test: '02:30' };
+
+      expect(
+        await validateField(
+          { _f: { ...field, min: '03:00' } },
+          new Set(),
+          values,
+          false,
+        ),
+      ).toEqual({ test: { ref, message: '', type: 'min' } });
+      expect(
+        await validateField(
+          { _f: { ...field, max: '03:00' } },
+          new Set(),
+          values,
+          false,
+        ),
+      ).toEqual({});
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('return min error when the field value is already a Date object (valueAsDate)', async () => {
     expect(
       await validateField(
