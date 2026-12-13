@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import { createFormControl } from '../../logic/createFormControl';
 import type { Control, FieldErrors, ResolverResult } from '../../types';
 import type { Resolver } from '../../types';
 import { useController } from '../../useController';
@@ -313,16 +314,38 @@ describe('resolver', () => {
     await waitFor(() => expect(eventTypes).toEqual(['blur', 'submit']));
   });
 
+  it.each([
+    ['input', 'change'],
+    ['changeText', 'change'],
+    ['submit', 'change'],
+    [undefined, 'change'],
+    ['focusout', 'focusout'],
+  ])(
+    'report field event type %s as %s to the resolver',
+    async (type, expected) => {
+      const resolver = jest.fn().mockReturnValue({ values: {}, errors: {} });
+      const { register } = createFormControl({ mode: 'all', resolver });
+
+      await register('test').onChange({
+        target: { name: 'test', value: 'value' },
+        type,
+      });
+
+      expect(resolver.mock.calls[0][2].eventType).toBe(expected);
+    },
+  );
+
   it('run a check only on submit by reading the event type', async () => {
+    type FormValues = { username: string };
     const onSubmit = jest.fn();
     const App = () => {
       const {
         register,
         handleSubmit,
         formState: { errors },
-      } = useForm<{ username: string }>({
+      } = useForm<FormValues>({
         mode: 'onChange',
-        resolver: (values, _, { eventType }) =>
+        resolver: (values, _, { eventType }): ResolverResult<FormValues> =>
           eventType === 'submit' && values.username === 'bill'
             ? {
                 values: {},
@@ -344,12 +367,10 @@ describe('resolver', () => {
 
     render(<App />);
 
-    fireEvent.input(screen.getByRole('textbox'), {
-      target: { value: 'bill' },
-    });
-
     await act(async () => {
-      await sleep(0);
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'bill' },
+      });
     });
 
     expect(screen.queryByText('already taken')).not.toBeInTheDocument();

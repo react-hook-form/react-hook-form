@@ -1575,7 +1575,10 @@ export function createFormControl<
 
       if (_options.resolver) {
         const resetCallId = _resetCallId;
-        const { errors } = await _runSchema([name], event.type);
+        const { errors } = await _runSchema(
+          [name],
+          isBlurEvent ? event.type : EVENTS.CHANGE,
+        );
 
         if (resetCallId !== _resetCallId) {
           return;

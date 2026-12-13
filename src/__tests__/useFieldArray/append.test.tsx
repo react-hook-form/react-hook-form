@@ -616,6 +616,9 @@ describe('append', () => {
       await waitFor(() =>
         expect(resolver.mock.calls.length).toBe(initialCalls + 2),
       );
+
+      expect(resolver.mock.calls[initialCalls][2].eventType).toBeUndefined();
+      expect(resolver.mock.calls[initialCalls + 1][2].eventType).toBe('valid');
     });
   });
 
