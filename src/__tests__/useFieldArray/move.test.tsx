@@ -315,6 +315,7 @@ describe('move', () => {
           criteriaMode: undefined,
           fields: {},
           names: [],
+          eventType: 'valid',
         },
       );
     });

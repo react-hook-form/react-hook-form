@@ -1416,6 +1416,7 @@ describe('useForm', () => {
               },
             },
             names: ['test'],
+            eventType: 'valid',
             shouldUseNativeValidation: undefined,
           },
         );
@@ -1443,6 +1444,7 @@ describe('useForm', () => {
               },
             },
             names: ['test'],
+            eventType: 'change',
             shouldUseNativeValidation: undefined,
           },
         );
@@ -1468,6 +1470,7 @@ describe('useForm', () => {
               },
             },
             names: ['test'],
+            eventType: 'submit',
             shouldUseNativeValidation: undefined,
           },
         );
@@ -1517,6 +1520,7 @@ describe('useForm', () => {
           criteriaMode: undefined,
           fields: { test: fields.test },
           names: ['test.sub'],
+          eventType: 'trigger',
         });
 
         await act(async () => {
@@ -1527,6 +1531,7 @@ describe('useForm', () => {
           criteriaMode: undefined,
           fields,
           names: ['test.sub', 'test1'],
+          eventType: 'trigger',
         });
 
         await act(async () => {
@@ -1537,6 +1542,7 @@ describe('useForm', () => {
           criteriaMode: undefined,
           fields,
           names: ['test.sub', 'test1'],
+          eventType: 'trigger',
         });
       });
     });
@@ -1673,6 +1679,7 @@ describe('useForm', () => {
             },
           },
           names: ['test'],
+          eventType: 'trigger',
         },
       );
     });
@@ -1711,6 +1718,7 @@ describe('useForm', () => {
           },
         },
         names: ['test'],
+        eventType: 'trigger',
       });
     });
   });

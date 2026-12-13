@@ -283,6 +283,91 @@ describe('resolver', () => {
     );
   });
 
+  it('pass the event that triggered validation to the resolver', async () => {
+    const eventTypes: unknown[] = [];
+    const App = () => {
+      const { register, handleSubmit } = useForm<{ test: string }>({
+        mode: 'onBlur',
+        resolver: (values, _, { eventType }) => {
+          eventTypes.push(eventType);
+          return { values, errors: {} };
+        },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input {...register('test')} />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    await waitFor(() => expect(eventTypes).toEqual(['blur']));
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => expect(eventTypes).toEqual(['blur', 'submit']));
+  });
+
+  it('run a check only on submit by reading the event type', async () => {
+    const onSubmit = jest.fn();
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        formState: { errors },
+      } = useForm<{ username: string }>({
+        mode: 'onChange',
+        resolver: (values, _, { eventType }) =>
+          eventType === 'submit' && values.username === 'bill'
+            ? {
+                values: {},
+                errors: {
+                  username: { type: 'taken', message: 'already taken' },
+                },
+              }
+            : { values, errors: {} },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <input {...register('username')} />
+          <p>{errors.username?.message}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.input(screen.getByRole('textbox'), {
+      target: { value: 'bill' },
+    });
+
+    await act(async () => {
+      await sleep(0);
+    });
+
+    expect(screen.queryByText('already taken')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('already taken')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.input(screen.getByRole('textbox'), {
+      target: { value: 'bill2' },
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByText('already taken')).not.toBeInTheDocument(),
+    );
+  });
+
   it('be called with shouldUseNativeValidation false when only checking isValid', async () => {
     const test = jest.fn();
     const resolver = (a: any, b: any, c: any) => {

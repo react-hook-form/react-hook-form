@@ -93,6 +93,7 @@ describe('getFielfs', () => {
       .toMatchInlineSnapshot(`
       {
         "criteriaMode": undefined,
+        "eventType": undefined,
         "fields": {
           "test": {
             "sub": {

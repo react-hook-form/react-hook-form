@@ -540,6 +540,7 @@ describe('append', () => {
           criteriaMode: undefined,
           fields: {},
           names: [],
+          eventType: 'valid',
         },
       );
     });

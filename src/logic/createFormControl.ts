@@ -282,7 +282,9 @@ export function createFormControl<
       const resetCallId = _resetCallId;
       let isValid: boolean;
       if (_options.resolver) {
-        isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
+        isValid = isEmptyObject(
+          (await _runSchema(undefined, EVENTS.VALID, true)).errors,
+        );
         callId === _setValidCallId && _updateIsValidating();
       } else {
         isValid = await executeBuiltInValidation({
@@ -796,6 +798,7 @@ export function createFormControl<
 
   const _runSchema = async (
     name?: InternalFieldName[],
+    eventType?: ValidateFormEventType,
     onlyCheckValid?: boolean,
   ) => {
     _updateIsValidating(name, true);
@@ -807,6 +810,7 @@ export function createFormControl<
         _fields,
         _options.criteriaMode,
         _options.shouldUseNativeValidation && !onlyCheckValid,
+        eventType,
       ),
     );
   };
@@ -817,7 +821,7 @@ export function createFormControl<
     const registeredNames = names
       ? names.filter((name) => get(_fields, name))
       : [];
-    const { errors } = await _runSchema(names);
+    const { errors } = await _runSchema(names, EVENTS.TRIGGER);
 
     if (resetCallId !== _resetCallId) {
       return errors;
@@ -1571,7 +1575,7 @@ export function createFormControl<
 
       if (_options.resolver) {
         const resetCallId = _resetCallId;
-        const { errors } = await _runSchema([name]);
+        const { errors } = await _runSchema([name], event.type);
 
         if (resetCallId !== _resetCallId) {
           return;
@@ -2279,7 +2283,7 @@ export function createFormControl<
       if (_options.resolver) {
         let validationResult!: Awaited<ReturnType<typeof _runSchema>>;
         try {
-          validationResult = await _runSchema();
+          validationResult = await _runSchema(undefined, EVENTS.SUBMIT);
         } catch (error) {
           onSubmitError(error);
         }

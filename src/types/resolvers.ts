@@ -6,6 +6,7 @@ import type {
   InternalFieldName,
 } from './fields';
 import type { CriteriaMode } from './form';
+import type { ValidateFormEventType } from './validator';
 
 export type ResolverSuccess<TTransformedValues> = {
   values: TTransformedValues;
@@ -27,6 +28,7 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
   fields: Record<InternalFieldName, Field['_f']>;
   names?: FieldName<TFieldValues>[];
   shouldUseNativeValidation: boolean | undefined;
+  eventType?: ValidateFormEventType;
 }
 
 export type Resolver<

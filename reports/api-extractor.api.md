@@ -613,6 +613,8 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
     // (undocumented)
     criteriaMode?: CriteriaMode;
     // (undocumented)
+    eventType?: ValidateFormEventType;
+    // (undocumented)
     fields: Record<InternalFieldName, Field['_f']>;
     // (undocumented)
     names?: FieldName<TFieldValues>[];

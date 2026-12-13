@@ -5,6 +5,7 @@ import type {
   FieldRefs,
   FieldValues,
   InternalFieldName,
+  ValidateFormEventType,
 } from '../types';
 import { get } from '../utils';
 import cloneObject from '../utils/cloneObject';
@@ -15,6 +16,7 @@ export default <TFieldValues extends FieldValues>(
   _fields: FieldRefs,
   criteriaMode?: CriteriaMode,
   shouldUseNativeValidation?: boolean | undefined,
+  eventType?: ValidateFormEventType,
 ) => {
   const fields: Record<InternalFieldName, Field['_f']> = {};
 
@@ -29,5 +31,6 @@ export default <TFieldValues extends FieldValues>(
     names: [...fieldsNames] as FieldName<TFieldValues>[],
     fields,
     shouldUseNativeValidation,
+    eventType,
   };
 };

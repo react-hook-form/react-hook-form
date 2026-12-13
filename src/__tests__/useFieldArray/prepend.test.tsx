@@ -484,6 +484,7 @@ describe('prepend', () => {
           criteriaMode: undefined,
           fields: {},
           names: [],
+          eventType: 'valid',
         },
       );
     });

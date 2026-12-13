@@ -659,6 +659,7 @@ describe('insert', () => {
           criteriaMode: undefined,
           fields: {},
           names: [],
+          eventType: 'valid',
         },
       );
     });

@@ -333,6 +333,7 @@ describe('swap', () => {
           criteriaMode: undefined,
           fields: {},
           names: [],
+          eventType: 'valid',
         },
       );
     });
