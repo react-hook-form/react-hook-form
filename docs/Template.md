@@ -64,7 +64,7 @@ function App() {
 ```
 
 <a href="https://ui.dev/bytes/?r=bill">
-  <img src="https://raw.githubusercontent.com/react-hook-form/react-hook-form/master/docs/ads-1.jpeg" />
+  <img alt="Bytes newsletter by ui.dev" src="https://raw.githubusercontent.com/react-hook-form/react-hook-form/master/docs/ads-1.jpeg" />
 </a>
 
 ### Sponsors
@@ -78,7 +78,7 @@ Thanks go to these kind and lovely sponsors (companies and individuals)!
 Thanks go to all our backers! [[Become a backer](https://opencollective.com/react-hook-form#backer)].
 
 <a href="https://opencollective.com/react-hook-form#backers">
-    <img src="https://opencollective.com/react-hook-form/backers.svg?width=950" />
+    <img alt="React Hook Form backers on Open Collective" src="https://opencollective.com/react-hook-form/backers.svg?width=950" />
 </a>
 
 ### Contributors
@@ -86,7 +86,7 @@ Thanks go to all our backers! [[Become a backer](https://opencollective.com/reac
 Thanks go to these wonderful people! [[Become a contributor](../CONTRIBUTING.md)].
 
 <a href="https://github.com/react-hook-form/react-hook-form/graphs/contributors">
-  <img src="https://opencollective.com/react-hook-form/contributors.svg?width=890&button=false" />
+  <img alt="View React Hook Form contributors on GitHub" src="https://opencollective.com/react-hook-form/contributors.svg?width=890&button=false" />
 </a>
 
 ### Helpers
@@ -100,7 +100,7 @@ Thank you for helping and answering questions from the community.
 Thanks go to these wonderful organizations! [[Contribute](https://opencollective.com/react-hook-form/contribute)].
 
 <a href="https://github.com/react-hook-form/react-hook-form/graphs/contributors">
-    <img src="https://opencollective.com/react-hook-form/organizations.svg?width=890" />
+    <img alt="View React Hook Form contributors on GitHub" src="https://opencollective.com/react-hook-form/organizations.svg?width=890" />
 </a>
 
 <!--  -->
