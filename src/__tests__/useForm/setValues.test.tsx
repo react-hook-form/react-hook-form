@@ -868,27 +868,30 @@ describe('setValues', () => {
     expect(result.current.fields.map((field) => field.id)).toEqual(ids);
   });
 
-  it('validate the rules of an unchanged field array with shouldValidate', async () => {
+  it('validate an unchanged field array without replacing its rows', async () => {
     const { result } = renderHook(() => {
       const methods = useForm({
         defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
       });
-      useFieldArray({
+      const { fields } = useFieldArray({
         control: methods.control,
         name: 'items',
         rules: { minLength: { value: 3, message: 'at least 3 items' } },
       });
 
-      return methods;
+      return { methods, fields };
     });
 
+    const ids = result.current.fields.map((field) => field.id);
+
     await act(async () => {
-      result.current.setValues((values) => ({ ...values, note: 'x' }), {
+      result.current.methods.setValues((values) => ({ ...values, note: 'x' }), {
         shouldValidate: true,
       });
     });
 
-    expect(result.current.formState.errors.items?.root?.message).toBe(
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+    expect(result.current.methods.formState.errors.items?.root?.message).toBe(
       'at least 3 items',
     );
   });

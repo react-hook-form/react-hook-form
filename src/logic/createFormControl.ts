@@ -1128,6 +1128,19 @@ export function createFormControl<
       ),
     );
 
+  const validateFieldOnSet = (
+    name: InternalFieldName,
+    options: SetValueConfig,
+  ) => {
+    options.shouldValidate &&
+      trigger(
+        name as Path<TFieldValues>,
+        {
+          delayError: options.delayError,
+        } as TriggerConfig & { delayError?: boolean },
+      );
+  };
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1215,13 +1228,7 @@ export function createFormControl<
         !skipRender,
       );
 
-    options.shouldValidate &&
-      trigger(
-        name as Path<TFieldValues>,
-        {
-          delayError: options.delayError,
-        } as TriggerConfig & { delayError?: boolean },
-      );
+    validateFieldOnSet(name, options);
 
     if (
       options.shouldValidate &&
@@ -1345,10 +1352,7 @@ export function createFormControl<
         }
       }
 
-      options.shouldValidate &&
-        trigger(name, {
-          delayError: options.delayError,
-        } as TriggerConfig & { delayError?: boolean });
+      validateFieldOnSet(name, options);
     } else {
       const isEmpty =
         (Array.isArray(cloneValue) && !cloneValue.length) ||
@@ -1430,25 +1434,29 @@ export function createFormControl<
       };
 
       for (const fieldName of new Set([..._names.mount, ..._names.array])) {
-        if (
-          has(updatedFormValues, fieldName) &&
-          !(
-            _names.array.has(fieldName) &&
-            !options.shouldValidate &&
-            deepEqual(
-              get(previousFormValues, fieldName),
-              get(updatedFormValues, fieldName),
-            )
-          )
-        ) {
-          _setValue(
-            fieldName as FieldPath<TFieldValues>,
-            get(updatedFormValues, fieldName),
-            options,
-            true,
-            true,
-          );
+        if (!has(updatedFormValues, fieldName)) {
+          continue;
         }
+
+        const value: FieldPathValue<
+          TFieldValues,
+          FieldPath<TFieldValues>
+        > = get(updatedFormValues, fieldName);
+        if (
+          _names.array.has(fieldName) &&
+          deepEqual(get(previousFormValues, fieldName), value)
+        ) {
+          validateFieldOnSet(fieldName, options);
+          continue;
+        }
+
+        _setValue(
+          fieldName as FieldPath<TFieldValues>,
+          value,
+          options,
+          true,
+          true,
+        );
       }
 
       if (options.shouldDirty && _isTracked('isDirty', 'dirtyFields')) {
