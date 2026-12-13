@@ -204,4 +204,33 @@ describe('createFormControl dirtyFields', () => {
       expect(control._formState.dirtyFields).toEqual({});
     });
   });
+
+  describe('unregistered field whose default value is not a plain object', () => {
+    it.each([
+      [
+        'File',
+        new File(['a'], 'a.txt', { lastModified: 1 }),
+        new File(['bb'], 'b.txt', { lastModified: 2 }),
+      ],
+      ['Blob', new Blob(['a']), new Blob(['bb'])],
+    ])(
+      'mark the field dirty as a whole when its default is a %s',
+      (_, defaultValue, nextValue) => {
+        const { control, getValues, setValue, subscribe } = createFormControl<{
+          value: unknown;
+        }>({
+          defaultValues: { value: defaultValue },
+        });
+
+        subscribe({ formState: { dirtyFields: true }, callback: jest.fn() });
+
+        setValue('value', nextValue, { shouldDirty: true });
+
+        expect(control._formState.dirtyFields).toEqual({ value: true });
+        expect(getValues(undefined, { dirtyFields: true })).toEqual({
+          value: nextValue,
+        });
+      },
+    );
+  });
 });

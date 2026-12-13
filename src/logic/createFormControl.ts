@@ -86,6 +86,7 @@ import isNullOrUndefined from '../utils/isNullOrUndefined';
 import isObject from '../utils/isObject';
 import isRadioOrCheckbox from '../utils/isRadioOrCheckbox';
 import isString from '../utils/isString';
+import isTraversable from '../utils/isTraversable';
 import isUndefined from '../utils/isUndefined';
 import isWeb from '../utils/isWeb';
 import live from '../utils/live';
@@ -681,7 +682,7 @@ export function createFormControl<
           const field: FieldRefs | undefined = get(_fields, name);
           const dirtyValue =
             (!(field && field._f) || _names.array.has(name)) &&
-            (isObject(defaultFieldValue) || Array.isArray(defaultFieldValue))
+            isTraversable(defaultFieldValue)
               ? getDirtyFields(
                   defaultFieldValue,
                   fieldValue,

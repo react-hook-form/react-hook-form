@@ -1,14 +1,9 @@
 import type { Field, FieldRefs, InternalNameSet } from '../types';
 import deepEqual from '../utils/deepEqual';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
-import isObject from '../utils/isObject';
 import isPrimitive from '../utils/isPrimitive';
+import isTraversable from '../utils/isTraversable';
 import isUndefined from '../utils/isUndefined';
-import objectHasFunction from '../utils/objectHasFunction';
-
-function isTraversable<T>(value: T): boolean {
-  return Array.isArray(value) || (isObject(value) && !objectHasFunction(value));
-}
 
 function isRegisteredLeaf(
   fieldRef: unknown,
