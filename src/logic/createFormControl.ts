@@ -1281,7 +1281,7 @@ export function createFormControl<
       }
 
       (_names.array.has(name) ||
-        isObject(fieldValue) ||
+        (isObject(fieldValue) && isTraversable(fieldValue)) ||
         (field && !field._f)) &&
       !isDateObject(fieldValue)
         ? setFieldValues(

@@ -232,5 +232,32 @@ describe('createFormControl dirtyFields', () => {
         });
       },
     );
+
+    it.each([
+      ['File', new File(['a'], 'a.txt')],
+      ['Blob', new Blob(['a'])],
+    ])(
+      'mark the field dirty when its parent is set with a %s value',
+      (_, nextValue) => {
+        const { control, register, setValue, subscribe } = createFormControl<{
+          user: { name: string; avatar: unknown };
+        }>({
+          defaultValues: { user: { name: '', avatar: null } },
+        });
+
+        subscribe({ formState: { dirtyFields: true }, callback: jest.fn() });
+        register('user.name');
+
+        setValue(
+          'user',
+          { name: 'Bill', avatar: nextValue },
+          { shouldDirty: true },
+        );
+
+        expect(control._formState.dirtyFields).toEqual({
+          user: { name: true, avatar: true },
+        });
+      },
+    );
   });
 });
