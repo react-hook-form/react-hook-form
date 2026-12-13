@@ -782,6 +782,29 @@ describe('validateField', () => {
     });
   });
 
+  it('compares time limits independently of daylight saving transitions', async () => {
+    // 02:30 falls in the spring-forward gap with TZ=America/New_York.
+    jest.useFakeTimers().setSystemTime(new Date('2026-03-08T12:00:00Z'));
+
+    try {
+      const ref = { type: 'time', name: 'test' };
+      const validate = (rules: { min?: string; max?: string }) =>
+        validateField(
+          { _f: { mount: true, name: 'test', ref, ...rules } },
+          new Set(),
+          { test: '02:30' },
+          false,
+        );
+
+      expect(await validate({ max: '03:00' })).toEqual({});
+      expect(await validate({ min: '03:00' })).toEqual({
+        test: { ref, message: '', type: 'min' },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('return min error', async () => {
     expect(
       await validateField(

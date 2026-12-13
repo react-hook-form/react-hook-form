@@ -164,7 +164,7 @@ export default async <T extends FieldValues>(
         (!_c && (ref as HTMLInputElement).valueAsDate) ||
         new Date(inputValue as string);
       const convertTimeToDate = (time: unknown) =>
-        new Date(new Date().toDateString() + ' ' + time);
+        new Date('1970-01-01T' + time + 'Z');
       const isTime = ref.type == 'time';
       const isWeek = ref.type == 'week';
 
