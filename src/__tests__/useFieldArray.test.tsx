@@ -5187,6 +5187,84 @@ describe('useFieldArray', () => {
       });
     });
 
+    describe('when the field array remounts', () => {
+      type FormValues = { items: { value: string }[] };
+
+      const required = { required: 'add an item' };
+
+      const Items = ({
+        control,
+        register,
+      }: {
+        control: Control<FormValues>;
+        register: UseFormRegister<FormValues>;
+      }) => {
+        const { fields } = useFieldArray({
+          control,
+          name: 'items',
+          rules: required,
+        });
+
+        return (
+          <>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.value`)} />
+            ))}
+          </>
+        );
+      };
+
+      const App = ({ onValid }: { onValid: (data: FormValues) => void }) => {
+        const [key, setKey] = useState(0);
+        const { control, register, handleSubmit, formState } =
+          useForm<FormValues>({
+            defaultValues: { items: [] },
+          });
+
+        return (
+          <form onSubmit={handleSubmit(onValid)}>
+            <Items key={key} control={control} register={register} />
+            <p>{formState.errors.items?.root?.message}</p>
+            <p>{`submitted ${formState.submitCount}`}</p>
+            <button type="button" onClick={() => setKey((key) => key + 1)}>
+              remount
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const submit = async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+        await screen.findByText('submitted 1');
+      };
+
+      it('keep the array rules in strict mode', async () => {
+        const onValid = jest.fn();
+        render(
+          <React.StrictMode>
+            <App onValid={onValid} />
+          </React.StrictMode>,
+        );
+
+        await submit();
+
+        expect(onValid).not.toHaveBeenCalled();
+        expect(screen.getByText('add an item')).toBeVisible();
+      });
+
+      it('keep the array rules after the component holding it remounts', async () => {
+        const onValid = jest.fn();
+        render(<App onValid={onValid} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'remount' }));
+        await submit();
+
+        expect(onValid).not.toHaveBeenCalled();
+        expect(screen.getByText('add an item')).toBeVisible();
+      });
+    });
+
     it('validate the maxLength of the entire field array after submit and correct accordingly', async () => {
       const App = () => {
         const {
