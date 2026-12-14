@@ -16,6 +16,7 @@ import type {
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
+  UseFieldArrayReturn,
   UseFormRegister,
   UseFormReturn,
 } from '../types';
@@ -6525,6 +6526,95 @@ describe('useFieldArray', () => {
 
     await waitFor(() => {
       screen.getByText('invalid');
+    });
+  });
+
+  describe('with delayError', () => {
+    type FormValues = { rows: { value: string }[] };
+
+    let methods: UseFieldArrayReturn<FormValues, 'rows'>;
+    let errorsRows: unknown;
+
+    const App = () => {
+      const {
+        register,
+        control,
+        formState: { errors },
+      } = useForm<FormValues>({
+        mode: 'onChange',
+        delayError: 500,
+        defaultValues: { rows: [{ value: 'a' }, { value: 'b' }] },
+      });
+      methods = useFieldArray({ control, name: 'rows' });
+      errorsRows = errors.rows;
+
+      return (
+        <div>
+          {methods.fields.map((field, index) => (
+            <div key={field.id}>
+              <input {...register(`rows.${index}.value`, { maxLength: 4 })} />
+              {errors.rows?.[index]?.value && <p>row {index} too long</p>}
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const typeIntoSecondRowAndThen = async (action: () => void) => {
+      render(<App />);
+
+      await act(async () => {
+        fireEvent.change(screen.getAllByRole('textbox')[1], {
+          target: { value: '123456' },
+        });
+      });
+
+      act(action);
+
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+    };
+
+    it.each([
+      ['prepend', () => methods.prepend({ value: 'c' }), 2],
+      ['insert', () => methods.insert(0, { value: 'c' }), 2],
+      ['swap', () => methods.swap(0, 1), 0],
+      ['move', () => methods.move(1, 0), 0],
+      ['remove', () => methods.remove(0), 0],
+    ])(
+      'show a pending error on the row it belongs to after %s',
+      async (_, action, index) => {
+        await typeIntoSecondRowAndThen(action);
+
+        expect(
+          (screen.getAllByRole('textbox')[index] as HTMLInputElement).value,
+        ).toEqual('123456');
+        expect(screen.getByText(`row ${index} too long`)).toBeVisible();
+        expect(screen.getAllByText(/too long/)).toHaveLength(1);
+      },
+    );
+
+    it('drop a pending error when its row is removed', async () => {
+      await typeIntoSecondRowAndThen(() => methods.remove(1));
+
+      expect(screen.queryByText(/too long/)).not.toBeInTheDocument();
+      expect(errorsRows).toBeUndefined();
+    });
+
+    it('drop a pending error when its row is updated', async () => {
+      await typeIntoSecondRowAndThen(() => methods.update(1, { value: 'c' }));
+
+      expect(screen.queryByText(/too long/)).not.toBeInTheDocument();
+      expect(errorsRows).toBeUndefined();
     });
   });
 

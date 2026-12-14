@@ -204,6 +204,7 @@ export function createFormControl<
   };
   const delayErrorCallbacks: Partial<Record<InternalFieldName, DelayCallback>> =
     {};
+  const delayedErrors: Partial<Record<InternalFieldName, FieldError>> = {};
   const timers: Partial<Record<InternalFieldName, number>> = {};
   const _valuesSubscribers = new Set<{
     name?: InternalFieldName | readonly InternalFieldName[];
@@ -261,6 +262,52 @@ export function createFormControl<
     clearTimeout(timers[name]);
     delete timers[name];
     delete delayErrorCallbacks[name];
+    delete delayedErrors[name];
+  };
+
+  const scheduleDelayedError = (name: InternalFieldName, error: FieldError) => {
+    delayedErrors[name] = error;
+    delayErrorCallbacks[name] = debounce(name, () => {
+      delete delayedErrors[name];
+      updateErrors(name, error);
+    });
+    delayErrorCallbacks[name](_options.delayError || 0);
+  };
+
+  const moveDelayedErrors = (
+    name: InternalFieldName,
+    method: Function,
+    args: Partial<{ argA: unknown; argB: unknown }>,
+  ) => {
+    const prefix = `${name}.`;
+    const rows: Record<string, FieldError>[] = [];
+
+    for (const key of Object.keys(delayedErrors)) {
+      const match = key.startsWith(prefix)
+        ? /^(\d+)(.*)$/.exec(key.slice(prefix.length))
+        : null;
+
+      if (match) {
+        rows[+match[1]] = {
+          ...rows[+match[1]],
+          [match[2]]: delayedErrors[key]!,
+        };
+        cancelDelayedError(key);
+      }
+    }
+
+    if (rows.length) {
+      const movedRows: (Record<string, FieldError> | undefined)[] =
+        method(rows, args.argA, args.argB) || rows;
+
+      movedRows.forEach(
+        (row, index) =>
+          row &&
+          Object.keys(row).forEach((path) =>
+            scheduleDelayedError(`${prefix}${index}${path}`, row[path]),
+          ),
+      );
+    }
   };
 
   const cancelDelayedErrorTree = (name: InternalFieldName) => {
@@ -400,6 +447,8 @@ export function createFormControl<
           ? set(_fields, name, { ...fieldValues, _f: rootField })
           : shouldSetValues && set(_fields, name, fieldValues);
       }
+
+      shouldUpdateFieldsAndState && moveDelayedErrors(name, method, args);
 
       const fieldArrayErrors:
         | (FieldError[] & { root?: FieldError })
@@ -764,10 +813,7 @@ export function createFormControl<
       _formState.isValid !== isValid;
 
     if (_options.delayError && error) {
-      delayErrorCallbacks[name] = debounce(name, () =>
-        updateErrors(name, error),
-      );
-      delayErrorCallbacks[name](_options.delayError);
+      scheduleDelayedError(name, error);
     } else {
       cancelDelayedError(name);
       error
@@ -1729,10 +1775,7 @@ export function createFormControl<
       const error: FieldError | undefined = get(_formState.errors, name);
       if (error) {
         unset(_formState.errors, name);
-        delayErrorCallbacks[name] = debounce(name, () =>
-          updateErrors(name, error),
-        );
-        delayErrorCallbacks[name](_options.delayError);
+        scheduleDelayedError(name, error);
       } else {
         cancelDelayedError(name);
       }
