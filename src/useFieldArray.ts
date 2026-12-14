@@ -511,7 +511,15 @@ export function useFieldArray<
   }, [fields, name, control, disabled]);
 
   React.useEffect(() => {
+    const updateMounted = (name: InternalFieldName, value: boolean) => {
+      const field: Field = get(control._fields, name);
+      if (field && field._f) {
+        field._f.mount = value;
+      }
+    };
+
     if (!disabled) {
+      updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);
     }
@@ -527,12 +535,6 @@ export function useFieldArray<
       const shouldKeepFieldArrayValues = !(
         control._options.shouldUnregister || shouldUnregister
       );
-      const updateMounted = (name: InternalFieldName, value: boolean) => {
-        const field: Field = get(control._fields, name);
-        if (field && field._f) {
-          field._f.mount = value;
-        }
-      };
 
       if (_actioned.current && shouldKeepFieldArrayValues) {
         control._subjects.state.next({
