@@ -236,14 +236,20 @@ export function useFieldArray<
       return;
     }
 
-    const updatedFieldArrayValues: Partial<
+    const values: Partial<
       FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>
-    >[] = removeArrayAt(control._getFieldArray(name), index);
-    ids.current = removeArrayAt(ids.current, index);
+    >[] = control._getFieldArray(name);
+    const indexes = isUndefined(index)
+      ? undefined
+      : convertToArrayPayload(index).map((i) =>
+          i < 0 ? Math.max(0, values.length + i) : i,
+        );
+    const updatedFieldArrayValues = removeArrayAt(values, indexes);
+    ids.current = removeArrayAt(ids.current, indexes);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
-      argA: index,
+      argA: indexes,
     });
   };
 
