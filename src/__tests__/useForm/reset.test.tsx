@@ -4523,4 +4523,464 @@ describe('reset', () => {
       ),
     );
   });
+
+  describe('trigger right after reset with async resolver', () => {
+    const createGate = () => {
+      const resolvers: Array<() => void> = [];
+
+      return {
+        wait: () => new Promise<void>((resolve) => resolvers.push(resolve)),
+        release: (index = resolvers.length - 1) => resolvers[index](),
+      };
+    };
+
+    it.each(['onChange', 'onSubmit'] as const)(
+      'show resolver errors when trigger() runs right after reset() in %s mode (#14130)',
+      async (mode) => {
+        const gate = createGate();
+        let pending!: Promise<boolean>;
+
+        const App = () => {
+          const {
+            register,
+            reset,
+            trigger,
+            formState: { errors },
+          } = useForm<{ subject: string }>({
+            mode,
+            defaultValues: { subject: 'ok' },
+            resolver: async (values) => {
+              await gate.wait();
+
+              if (values.subject.includes('{{bad}}')) {
+                return {
+                  values: {},
+                  errors: {
+                    subject: {
+                      type: 'validate',
+                      message: 'invalid variable',
+                    },
+                  },
+                };
+              }
+
+              return { values, errors: {} };
+            },
+          });
+
+          return (
+            <form>
+              <input {...register('subject')} />
+              <p>{errors.subject?.message ?? 'no-error'}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  reset({ subject: 'has {{bad}}' });
+                  pending = trigger();
+                }}
+              >
+                reset and trigger
+              </button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'reset and trigger' }),
+        );
+
+        await act(async () => {
+          gate.release();
+          expect(await pending).toBe(false);
+        });
+
+        expect(screen.getByText('invalid variable')).toBeInTheDocument();
+      },
+    );
+
+    it('show resolver error and clear validating state when trigger(name) runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          register,
+          reset,
+          trigger,
+          formState: { errors, isValidating, validatingFields },
+        } = useForm<{ subject: string }>({
+          defaultValues: { subject: 'ok' },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  subject: {
+                    type: 'validate',
+                    message: 'invalid variable',
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('subject')} />
+            <p data-testid="error">{errors.subject?.message ?? 'no-error'}</p>
+            <p data-testid="validating">{String(isValidating)}</p>
+            <p data-testid="validatingFields">
+              {JSON.stringify(validatingFields)}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                reset({ subject: 'has {{bad}}' });
+                pending = trigger('subject');
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      expect(screen.getByTestId('validating')).toHaveTextContent('true');
+      expect(screen.getByTestId('validatingFields')).toHaveTextContent(
+        JSON.stringify({ subject: true }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByTestId('error')).toHaveTextContent('invalid variable');
+      expect(screen.getByTestId('validating')).toHaveTextContent('false');
+      expect(screen.getByTestId('validatingFields')).toHaveTextContent('{}');
+    });
+
+    it('show resolver error for nested field when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          register,
+          reset,
+          trigger,
+          formState: { errors },
+        } = useForm<{ user: { subject: string } }>({
+          defaultValues: { user: { subject: 'ok' } },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.user.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  user: {
+                    subject: {
+                      type: 'validate',
+                      message: 'invalid variable',
+                    },
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('user.subject')} />
+            <p>{errors.user?.subject?.message ?? 'no-error'}</p>
+            <button
+              type="button"
+              onClick={() => {
+                reset({ user: { subject: 'has {{bad}}' } });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('show resolver error for Controller when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const { control, reset, trigger } = useForm<{ subject: string }>({
+          defaultValues: { subject: 'ok' },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  subject: {
+                    type: 'validate',
+                    message: 'invalid variable',
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <Controller
+              control={control}
+              name="subject"
+              render={({ field, fieldState }) => (
+                <div>
+                  <input {...field} />
+                  <p>{fieldState.error?.message ?? 'no-error'}</p>
+                </div>
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                reset({ subject: 'has {{bad}}' });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('show resolver error for useFieldArray item when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          control,
+          register,
+          reset,
+          trigger,
+          formState: { errors },
+        } = useForm<{ items: { subject: string }[] }>({
+          defaultValues: { items: [{ subject: 'ok' }] },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.items[0]?.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  items: [
+                    {
+                      subject: {
+                        type: 'validate',
+                        message: 'invalid variable',
+                      },
+                    },
+                  ],
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return (
+          <form>
+            {fields.map((field, index) => (
+              <div key={field.id}>
+                <input {...register(`items.${index}.subject`)} />
+                <p>{errors.items?.[index]?.subject?.message ?? 'no-error'}</p>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                reset({ items: [{ subject: 'has {{bad}}' }] });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('discard stale field error when resetField() runs after reset() and form-wide trigger() while pending', async () => {
+      const gate = createGate();
+      let methods!: UseFormReturn<{ subject: string; other: string }>;
+
+      const App = () => {
+        methods = useForm<{ subject: string; other: string }>({
+          defaultValues: { subject: 'ok', other: 'ok' },
+          resolver: async () => {
+            await gate.wait();
+
+            return {
+              values: {},
+              errors: {
+                subject: { type: 'validate', message: 'invalid variable' },
+                other: { type: 'validate', message: 'other error' },
+              },
+            };
+          },
+        });
+        const { errors } = methods.formState;
+
+        return (
+          <form>
+            <input {...methods.register('subject')} />
+            <input {...methods.register('other')} />
+            <p data-testid="subject-error">
+              {errors.subject?.message ?? 'no-error'}
+            </p>
+            <p data-testid="other-error">
+              {errors.other?.message ?? 'no-error'}
+            </p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      let pending!: Promise<boolean>;
+
+      act(() => {
+        methods.reset({ subject: 'has {{bad}}', other: 'bad' });
+        pending = methods.trigger();
+      });
+
+      act(() => {
+        methods.resetField('subject');
+      });
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(methods.formState.errors.subject).toBeUndefined();
+      expect(methods.formState.errors.other?.message).toBe('other error');
+    });
+
+    it('discard stale field error when resetField() runs after reset() and named trigger() while pending', async () => {
+      const gate = createGate();
+      let methods!: UseFormReturn<{ subject: string; other: string }>;
+
+      const App = () => {
+        methods = useForm<{ subject: string; other: string }>({
+          defaultValues: { subject: 'ok', other: 'ok' },
+          resolver: async () => {
+            await gate.wait();
+
+            return {
+              values: {},
+              errors: {
+                subject: { type: 'validate', message: 'invalid variable' },
+              },
+            };
+          },
+        });
+        const { errors } = methods.formState;
+
+        return (
+          <form>
+            <input {...methods.register('subject')} />
+            <input {...methods.register('other')} />
+            <p data-testid="subject-error">
+              {errors.subject?.message ?? 'no-error'}
+            </p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      let pending!: Promise<boolean>;
+
+      act(() => {
+        methods.reset({ subject: 'has {{bad}}', other: 'bad' });
+        pending = methods.trigger('subject');
+      });
+
+      act(() => {
+        methods.resetField('subject');
+      });
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(true);
+      });
+
+      expect(methods.formState.errors.subject).toBeUndefined();
+    });
+  });
 });
