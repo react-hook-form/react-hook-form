@@ -862,10 +862,13 @@ export function createFormControl<
       _formState.errors = { ..._formState.errors };
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
-      for (const name of _names.mount) {
-        if (_isStale(name, fieldInvalidationId)) {
-          const error = get(_formState.errors, name);
-          error ? set(errors, name, error) : unset(errors, name);
+      if (fieldInvalidationId !== _fieldInvalidationId) {
+        // Unregistered fields are no longer in _names.mount.
+        for (const name in _fieldInvalidationIds) {
+          if (_isStale(name, fieldInvalidationId)) {
+            const error = get(_formState.errors, name);
+            error ? set(errors, name, error) : unset(errors, name);
+          }
         }
       }
       _formState.errors = errors;

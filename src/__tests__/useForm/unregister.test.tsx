@@ -645,11 +645,13 @@ describe('unregister', () => {
     );
 
     it.each([
-      ['a validate rule', false],
-      ['a resolver', true],
+      ['a validate rule for one field', false, false],
+      ['a resolver for one field', true, false],
+      ['a validate rule for the whole form', false, true],
+      ['a resolver for the whole form', true, true],
     ])(
       'not keep the error of a field unregistered while trigger runs %s',
-      async (_, withResolver) => {
+      async (_, withResolver, wholeForm) => {
         const { checks, validate, resolver } = setup();
         const { result } = renderHook(() => {
           const form = useForm<FormValues>({
@@ -665,7 +667,7 @@ describe('unregister', () => {
 
         let pending!: Promise<boolean>;
         await act(async () => {
-          pending = result.current.trigger('company');
+          pending = result.current.trigger(wholeForm ? undefined : 'company');
         });
         act(() => {
           result.current.unregister('company');
