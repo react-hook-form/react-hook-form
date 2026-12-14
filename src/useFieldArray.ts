@@ -239,7 +239,6 @@ export function useFieldArray<
     const values: Partial<
       FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>
     >[] = control._getFieldArray(name);
-    // Errors and touched fields can be shorter than the rows they describe.
     const indexes = isUndefined(index)
       ? undefined
       : convertToArrayPayload(index).map((i) =>
