@@ -183,6 +183,19 @@ export default async <T extends FieldValues>(
             ? inputValue < minOutput.value
             : valueDate < new Date(minOutput.value);
       }
+
+      // A time input with `min` after `max` has a range that wraps past
+      // midnight (e.g. 22:00 to 06:00): only values between `max` and `min`
+      // are out of range.
+      if (
+        isTime &&
+        isString(maxOutput.value) &&
+        isString(minOutput.value) &&
+        convertTimeToDate(minOutput.value) > convertTimeToDate(maxOutput.value)
+      ) {
+        exceedMax = exceedMax && exceedMin;
+        exceedMin = false;
+      }
     }
 
     if (exceedMax || exceedMin) {
