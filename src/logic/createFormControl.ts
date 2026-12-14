@@ -245,7 +245,8 @@ export function createFormControl<
   let _validateFormCallId = 0;
   let _resetCallId = 0;
   let _registerCallId = 0;
-  let _registerCallIds: Record<InternalFieldName, number> = {};
+  let _resetFieldNames: Set<InternalFieldName> | undefined;
+  const _registerCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -814,9 +815,9 @@ export function createFormControl<
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
     const resetCallId = _resetCallId;
     const registerCallId = _registerCallId;
-    const registeredNames = names
-      ? names.filter((name) => get(_fields, name))
-      : [];
+    const isRegistered = (name: InternalFieldName) =>
+      get(_fields, name) || _resetFieldNames?.has(name);
+    const registeredNames = names ? names.filter(isRegistered) : [];
     const { errors } = await _runSchema(names);
 
     if (resetCallId !== _resetCallId) {
@@ -830,8 +831,8 @@ export function createFormControl<
     if (names) {
       for (const name of names) {
         if (
-          _isStale(name, registerCallId) ||
-          (registeredNames.includes(name) && !get(_fields, name))
+          registeredNames.includes(name) &&
+          (!isRegistered(name) || _isStale(name, registerCallId))
         ) {
           unset(errors, name);
           continue;
@@ -2042,6 +2043,7 @@ export function createFormControl<
     }
 
     for (const fieldName of fieldNames) {
+      _resetFieldNames?.delete(fieldName);
       _names.mount.delete(fieldName);
       _names.array.delete(fieldName);
       _names.disabled.delete(fieldName);
@@ -2101,12 +2103,8 @@ export function createFormControl<
     const shouldRevalidateRemount =
       !_names.registerName.has(name) && field && field._f && !field._f.mount;
 
-    if (!field || !field._f) {
-      // A first registration after reset() can belong to a resolver that's
-      // already running. Only a replacement invalidates that result.
-      _registerCallIds[name] = isUndefined(_registerCallIds[name])
-        ? 0
-        : ++_registerCallId;
+    if ((!field || !field._f) && !_resetFieldNames?.delete(name)) {
+      _registerCallIds[name] = ++_registerCallId;
     }
 
     set(_fields, name, {
@@ -2491,8 +2489,10 @@ export function createFormControl<
             );
           }
         } else {
+          // The next render restores these fields. It must not invalidate a
+          // resolver started by trigger() immediately after reset().
+          _resetFieldNames = _names.mount;
           _fields = {};
-          _registerCallIds = {};
         }
       }
 

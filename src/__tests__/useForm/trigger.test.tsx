@@ -31,22 +31,29 @@ describe('trigger', () => {
   });
 
   it.each([
-    { name: undefined, resetAgain: false },
-    { name: 'subject' as const, resetAgain: false },
-    { name: undefined, resetAgain: true },
-    { name: 'subject' as const, resetAgain: true },
+    { name: undefined, action: 'new field' },
+    { name: undefined, action: 'remount' },
+    { name: 'subject' as const, action: 'remount' },
+    { name: undefined, action: 're-register' },
+    { name: 'subject' as const, action: 're-register' },
+    { name: undefined, action: 'resetField' },
+    { name: 'subject' as const, action: 'resetField' },
   ])(
-    'validate reset values with trigger($name) (subsequent resetField: $resetAgain)',
-    async ({ name, resetAgain }) => {
+    'resolve trigger($name) after reset with a pending resolver ($action)',
+    async ({ name, action }) => {
+      let finish!: () => void;
       const { result } = renderHook(() => {
         const form = useForm({
           defaultValues: { subject: 'ok' },
-          resolver: (values) =>
-            values.subject === 'bad'
+          resolver: async ({ subject }) => {
+            await new Promise<void>((resolve) => {
+              finish = resolve;
+            });
+            return subject === 'bad'
               ? { values: {}, errors: { subject: { type: 'validate' } } }
-              : { values, errors: {} },
+              : { values: { subject }, errors: {} };
+          },
         });
-        form.register('subject');
         form.formState.errors;
         form.formState.isValidating;
         return form;
@@ -54,20 +61,31 @@ describe('trigger', () => {
 
       let pending!: Promise<boolean>;
       act(() => {
+        if (action !== 'new field') {
+          result.current.register('subject');
+        }
         result.current.reset({ subject: 'bad' });
         pending = result.current.trigger(name);
       });
 
-      if (resetAgain) {
-        act(() => result.current.resetField('subject', { defaultValue: 'ok' }));
-      }
+      act(() => {
+        result.current.register('subject');
+        if (action === 're-register') {
+          result.current.unregister('subject');
+          result.current.register('subject');
+        } else if (action === 'resetField') {
+          result.current.resetField('subject', { defaultValue: 'ok' });
+        }
+      });
 
+      const shouldApplyError = action === 'remount';
       await act(async () => {
-        expect(await pending).toBe(resetAgain);
+        finish();
+        expect(await pending).toBe(!shouldApplyError);
       });
       expect(result.current.formState.isValidating).toBe(false);
       expect(result.current.formState.errors.subject?.type).toBe(
-        resetAgain ? undefined : 'validate',
+        shouldApplyError ? 'validate' : undefined,
       );
     },
   );
