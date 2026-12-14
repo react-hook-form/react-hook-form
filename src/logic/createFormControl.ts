@@ -2029,13 +2029,19 @@ export function createFormControl<
       : [..._names.mount];
     const fieldNames = new Set(requestedNames);
     if (name) {
-      for (const fieldName of _names.mount) {
+      const mountedNames = _resetFieldNames?.size
+        ? [..._names.mount, ..._resetFieldNames]
+        : _names.mount;
+      for (const fieldName of mountedNames) {
         if (
           requestedNames.some((parent) => fieldName.startsWith(`${parent}.`))
         ) {
           fieldNames.add(fieldName);
         }
       }
+    } else if (_resetFieldNames?.size) {
+      !options.keepIsValidating && _updateValidatingFields(_resetFieldNames);
+      _resetFieldNames.clear();
     }
 
     if (!options.keepIsValidating) {
@@ -2491,7 +2497,9 @@ export function createFormControl<
         } else {
           // The next render restores these fields. It must not invalidate a
           // resolver started by trigger() immediately after reset().
-          _resetFieldNames = _names.mount;
+          if (_names.mount.size) {
+            _resetFieldNames = _names.mount;
+          }
           _fields = {};
         }
       }

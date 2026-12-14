@@ -34,6 +34,10 @@ describe('trigger', () => {
     { name: undefined, action: 'new field' },
     { name: undefined, action: 'remount' },
     { name: 'subject' as const, action: 'remount' },
+    { name: undefined, action: 'reset twice' },
+    { name: 'subject' as const, action: 'reset twice' },
+    { name: undefined, action: 'unregister all' },
+    { name: 'subject' as const, action: 'unregister all' },
     { name: undefined, action: 're-register' },
     { name: 'subject' as const, action: 're-register' },
     { name: undefined, action: 'resetField' },
@@ -64,11 +68,17 @@ describe('trigger', () => {
         if (action !== 'new field') {
           result.current.register('subject');
         }
+        if (action === 'reset twice') {
+          result.current.reset({ subject: 'ok' });
+        }
         result.current.reset({ subject: 'bad' });
         pending = result.current.trigger(name);
       });
 
       act(() => {
+        if (action === 'unregister all') {
+          result.current.unregister();
+        }
         result.current.register('subject');
         if (action === 're-register') {
           result.current.unregister('subject');
@@ -78,7 +88,7 @@ describe('trigger', () => {
         }
       });
 
-      const shouldApplyError = action === 'remount';
+      const shouldApplyError = action === 'remount' || action === 'reset twice';
       await act(async () => {
         finish();
         expect(await pending).toBe(!shouldApplyError);
