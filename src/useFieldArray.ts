@@ -264,18 +264,20 @@ export function useFieldArray<
       return;
     }
 
+    const values = control._getFieldArray(name);
+    const offset = Math.trunc(index) || 0;
+    const position =
+      offset < 0
+        ? Math.max(0, values.length + offset)
+        : Math.min(offset, values.length);
     const insertValue = convertToArrayPayload(cloneObject(value));
-    const updatedFieldArrayValues = insertAt(
-      control._getFieldArray(name),
-      index,
-      insertValue,
-    );
-    control._names.focus = getFocusFieldName(name, index, options);
-    ids.current = insertAt(ids.current, index, insertValue.map(generateId));
+    const updatedFieldArrayValues = insertAt(values, position, insertValue);
+    control._names.focus = getFocusFieldName(name, position, options);
+    ids.current = insertAt(ids.current, position, insertValue.map(generateId));
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, insertAt, {
-      argA: index,
+      argA: position,
       argB: fillEmptyArray(value),
     });
   };

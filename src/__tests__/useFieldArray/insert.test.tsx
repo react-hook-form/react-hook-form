@@ -104,6 +104,33 @@ describe('insert', () => {
     ]);
   });
 
+  it('keep errors and touched state on earlier rows when inserting at -1', () => {
+    const { result } = renderHook(() => {
+      const { control, setError, setValue, getFieldState } = useForm({
+        defaultValues: {
+          test: [{ value: 'A' }, { value: 'B' }, { value: 'C' }],
+        },
+      });
+      const { insert } = useFieldArray({ control, name: 'test' });
+      return { insert, setError, setValue, getFieldState };
+    });
+
+    act(() => {
+      result.current.setError('test.1.value', { type: 'manual' });
+      result.current.setValue('test.1.value', 'B', { shouldTouch: true });
+      result.current.insert(-1, { value: 'new' });
+    });
+
+    expect(result.current.getFieldState('test.1.value')).toMatchObject({
+      invalid: true,
+      isTouched: true,
+    });
+    expect(result.current.getFieldState('test.2.value')).toMatchObject({
+      invalid: false,
+      isTouched: false,
+    });
+  });
+
   it('append at the end when index is beyond the array length', () => {
     const { result } = renderHook(() => {
       const { control } = useForm({
@@ -386,7 +413,12 @@ describe('insert', () => {
     expect(errors.test[3]).toBeDefined();
   });
 
-  it('focus if shouldFocus is true', () => {
+  it.each([
+    [1, 1],
+    [-1, 1],
+    [-5, 0],
+    [10, 2],
+  ])('focus the row inserted at %i', (index, position) => {
     const Component = () => {
       const { register, control } = useForm({
         defaultValues: {
@@ -400,7 +432,7 @@ describe('insert', () => {
           {fields.map((field, i) => (
             <input key={field.id} {...register(`test.${i}.value` as const)} />
           ))}
-          <button type="button" onClick={() => insert(1, { value: '' })}>
+          <button type="button" onClick={() => insert(index, { value: '' })}>
             insert
           </button>
         </form>
@@ -414,7 +446,7 @@ describe('insert', () => {
     const inputs = screen.getAllByRole('textbox');
 
     expect(inputs).toHaveLength(3);
-    expect(document.activeElement).toEqual(inputs[1]);
+    expect(inputs[position]).toHaveFocus();
   });
 
   it('not focus if shouldFocus is false', () => {
