@@ -29,6 +29,49 @@ describe('trigger', () => {
   afterEach(() => {
     jest.useRealTimers();
   });
+
+  it.each([
+    { name: undefined, resetAgain: false },
+    { name: 'subject' as const, resetAgain: false },
+    { name: undefined, resetAgain: true },
+    { name: 'subject' as const, resetAgain: true },
+  ])(
+    'validate reset values with trigger($name) (subsequent resetField: $resetAgain)',
+    async ({ name, resetAgain }) => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: { subject: 'ok' },
+          resolver: (values) =>
+            values.subject === 'bad'
+              ? { values: {}, errors: { subject: { type: 'validate' } } }
+              : { values, errors: {} },
+        });
+        form.register('subject');
+        form.formState.errors;
+        form.formState.isValidating;
+        return form;
+      });
+
+      let pending!: Promise<boolean>;
+      act(() => {
+        result.current.reset({ subject: 'bad' });
+        pending = result.current.trigger(name);
+      });
+
+      if (resetAgain) {
+        act(() => result.current.resetField('subject', { defaultValue: 'ok' }));
+      }
+
+      await act(async () => {
+        expect(await pending).toBe(resetAgain);
+      });
+      expect(result.current.formState.isValidating).toBe(false);
+      expect(result.current.formState.errors.subject?.type).toBe(
+        resetAgain ? undefined : 'validate',
+      );
+    },
+  );
+
   it('remove all errors before set new errors when trigger entire form', async () => {
     const Component = () => {
       const [show, setShow] = React.useState(true);

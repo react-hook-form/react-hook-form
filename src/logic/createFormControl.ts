@@ -245,7 +245,7 @@ export function createFormControl<
   let _validateFormCallId = 0;
   let _resetCallId = 0;
   let _registerCallId = 0;
-  const _registerCallIds: Record<InternalFieldName, number> = {};
+  let _registerCallIds: Record<InternalFieldName, number> = {};
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -830,8 +830,8 @@ export function createFormControl<
     if (names) {
       for (const name of names) {
         if (
-          registeredNames.includes(name) &&
-          (!get(_fields, name) || _isStale(name, registerCallId))
+          _isStale(name, registerCallId) ||
+          (registeredNames.includes(name) && !get(_fields, name))
         ) {
           unset(errors, name);
           continue;
@@ -2102,7 +2102,11 @@ export function createFormControl<
       !_names.registerName.has(name) && field && field._f && !field._f.mount;
 
     if (!field || !field._f) {
-      _registerCallIds[name] = ++_registerCallId;
+      // A first registration after reset() can belong to a resolver that's
+      // already running. Only a replacement invalidates that result.
+      _registerCallIds[name] = isUndefined(_registerCallIds[name])
+        ? 0
+        : ++_registerCallId;
     }
 
     set(_fields, name, {
@@ -2488,6 +2492,7 @@ export function createFormControl<
           }
         } else {
           _fields = {};
+          _registerCallIds = {};
         }
       }
 
