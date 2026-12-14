@@ -32,6 +32,7 @@ describe('trigger', () => {
 
   it.each([
     { name: undefined, action: 'new field' },
+    { name: undefined, action: 'new field after reset' },
     { name: undefined, action: 'remount' },
     { name: 'subject' as const, action: 'remount' },
     { name: undefined, action: 'reset twice' },
@@ -53,7 +54,7 @@ describe('trigger', () => {
             await new Promise<void>((resolve) => {
               finish = resolve;
             });
-            return subject === 'bad'
+            return subject !== 'ok'
               ? { values: {}, errors: { subject: { type: 'validate' } } }
               : { values: { subject }, errors: {} };
           },
@@ -68,10 +69,12 @@ describe('trigger', () => {
         if (action !== 'new field') {
           result.current.register('subject');
         }
-        if (action === 'reset twice') {
+        if (action === 'reset twice' || action === 'new field after reset') {
           result.current.reset({ subject: 'ok' });
         }
-        result.current.reset({ subject: 'bad' });
+        result.current.reset(
+          action === 'new field after reset' ? {} : { subject: 'bad' },
+        );
         pending = result.current.trigger(name);
       });
 

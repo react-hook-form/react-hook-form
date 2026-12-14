@@ -2428,6 +2428,13 @@ export function createFormControl<
     const fieldRefs = _fields;
     const fieldArrayNames = _names.array;
 
+    // A second reset can run before the fields have mounted again.
+    // Only carry over names that still belong to the new values.
+    _resetFieldNames =
+      !_names.mount.size && _resetFieldNames?.size
+        ? new Set([..._resetFieldNames].filter((name) => has(values, name)))
+        : undefined;
+
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
 
     if (!keepStateOptions.keepDefaultValues) {
@@ -2498,7 +2505,7 @@ export function createFormControl<
           // The next render restores these fields. It must not invalidate a
           // resolver started by trigger() immediately after reset().
           if (_names.mount.size) {
-            _resetFieldNames = _names.mount;
+            _resetFieldNames = new Set(_names.mount);
           }
           _fields = {};
         }
