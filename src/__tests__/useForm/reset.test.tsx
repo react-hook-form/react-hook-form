@@ -4983,4 +4983,120 @@ describe('reset', () => {
       expect(methods.formState.errors.subject).toBeUndefined();
     });
   });
+
+  describe('field array registrations', () => {
+    type Row = { name: string };
+    const original = [{ name: 'original' }];
+    const twoRows = [{ name: 'first' }, { name: 'second' }];
+    const newDefaults = { items: [{ name: 'server' }] };
+    const arrayRules = { minLength: 2 };
+
+    const renderItems = (items: Row[], rules?: typeof arrayRules) => {
+      const { result } = renderHook(() => {
+        const form = useForm({ defaultValues: { items } });
+        const { errors, dirtyFields } = form.formState;
+        return { ...form, errors, dirtyFields };
+      });
+      const { control } = result.current;
+
+      // Render separately so a form state update cannot re-register the array.
+      const Items = () => {
+        const { fields } = useFieldArray({ control, name: 'items', rules });
+        return <p>{fields.map((field) => field.name).join(', ')}</p>;
+      };
+      render(<Items />);
+      return result;
+    };
+
+    it('update fields with setValue and setValues after reset with keepValues', () => {
+      const { reset, setValue, setValues } = renderItems([]).current;
+      act(() => reset(newDefaults, { keepValues: true }));
+
+      act(() => setValue('items', [{ name: 'from setValue' }]));
+      expect(screen.getByText('from setValue')).toBeVisible();
+
+      act(() => setValues({ items: [{ name: 'from setValues' }] }));
+      expect(screen.getByText('from setValues')).toBeVisible();
+    });
+
+    it('validate array rules and keep row errors after reset with keepValues', async () => {
+      const result = renderItems(original, arrayRules);
+      const { reset, handleSubmit, setError, trigger } = result.current;
+      const onValid = jest.fn();
+
+      act(() => reset(newDefaults, { keepValues: true }));
+      await act(async () => handleSubmit(onValid)());
+      expect(onValid).not.toHaveBeenCalled();
+      expect(result.current.errors.items?.root?.type).toBe('minLength');
+
+      act(() => setError('items.0.name', { type: 'manual' }));
+      await act(async () => {
+        expect(await trigger('items')).toBe(false);
+      });
+      const { items } = result.current.errors;
+      expect(items?.root?.type).toBe('minLength');
+      expect(items?.[0]?.name?.type).toBe('manual');
+    });
+
+    it('keep isValid false when values prop changes with keepValues', async () => {
+      const { result, rerender } = renderHook(
+        (values: { items: Row[] }) => {
+          const { control, formState } = useForm({
+            values,
+            mode: 'onChange',
+            resetOptions: { keepValues: true },
+          });
+          useFieldArray({ control, name: 'items', rules: arrayRules });
+          return formState.isValid;
+        },
+        { initialProps: { items: original } },
+      );
+
+      await act(async () => rerender({ items: twoRows }));
+
+      expect(result.current).toBe(false);
+    });
+
+    it('keep dirtyFields per row for an array with rules after reset with keepValues', () => {
+      const result = renderItems(twoRows, arrayRules);
+      const { reset, setValue } = result.current;
+
+      act(() => {
+        reset({ items: [{ name: 'a' }, { name: 'b' }] }, { keepValues: true });
+      });
+      act(() => setValue('items.0.name', 'a', { shouldDirty: true }));
+
+      expect(result.current.dirtyFields.items).toEqual([
+        undefined,
+        { name: true },
+      ]);
+    });
+
+    it.each([{ keepDirtyValues: true }, { keepFieldsRef: true }])(
+      'update fields synchronously after reset with %j',
+      (options) => {
+        const { reset, setValue } = renderItems(original).current;
+
+        act(() => {
+          reset(newDefaults, options);
+          setValue('items', [{ name: 'updated' }]);
+        });
+
+        expect(screen.getByText('updated')).toBeVisible();
+      },
+    );
+
+    it('unregister the array on unmount after reset with keepValues', () => {
+      const { control, reset } = createFormControl<{ items: Row[] }>();
+      const { unmount } = renderHook(() =>
+        useFieldArray({ control, name: 'items', shouldUnregister: true }),
+      );
+
+      act(() => reset(newDefaults, { keepValues: true }));
+      expect(control._names.array.has('items')).toBe(true);
+
+      unmount();
+      expect(control._names.array.has('items')).toBe(false);
+    });
+  });
 });
