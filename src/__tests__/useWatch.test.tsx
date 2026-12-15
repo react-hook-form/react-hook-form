@@ -2411,6 +2411,48 @@ describe('useWatch', () => {
     });
   });
 
+  it('preserves a function-valued field without invoking it', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { result } = renderHook(() => {
+      const { control, setValue } = useForm({
+        defaultValues: { handler: first },
+      });
+      const handler = useWatch({ control, name: 'handler' });
+
+      return { handler, setValue };
+    });
+
+    expect(result.current.handler).toBe(first);
+    act(() => result.current.setValue('handler', second));
+
+    expect(second).not.toHaveBeenCalled();
+    expect(result.current.handler).toBe(second);
+  });
+
+  it('preserves a function returned by compute when the field changes', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { result } = renderHook(() => {
+      const { control, setValue } = useForm({
+        defaultValues: { mode: 'first' },
+      });
+      const handler = useWatch({
+        control,
+        name: 'mode',
+        compute: (mode) => (mode === 'first' ? first : second),
+      });
+
+      return { handler, setValue };
+    });
+
+    expect(result.current.handler).toBe(first);
+    act(() => result.current.setValue('mode', 'second'));
+
+    expect(second).not.toHaveBeenCalled();
+    expect(result.current.handler).toBe(second);
+  });
+
   describe('compute ', () => {
     it.each(['2026-01-01', ''])(
       'should not recompute a removed field-array value on unmount: %j',
