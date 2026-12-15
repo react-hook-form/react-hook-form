@@ -1789,6 +1789,20 @@ export function createFormControl<
       | ReadonlyArray<FieldPath<TFieldValues>>,
     config?: GetValuesConfig,
   ) => {
+    if (config?.dirtyFields && _dirtyFieldsStale) {
+      _dirtyFieldsStale = false;
+      replaceDirtyFieldsInPlace(
+        _formState.dirtyFields,
+        getDirtyFields(
+          _defaultValues,
+          _formValues,
+          undefined,
+          _fields,
+          _names.array,
+        ),
+      );
+    }
+
     const fieldsState = config?.dirtyFields
       ? _formState.dirtyFields
       : config?.touchedFields
