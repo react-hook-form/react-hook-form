@@ -2534,7 +2534,7 @@ export function createFormControl<
     _names = {
       mount: keepFieldRegistrations ? _names.mount : new Set(),
       unMount: new Set(),
-      array: new Set(),
+      array: keepFieldRegistrations ? _names.array : new Set(),
       registerName: new Set(),
       disabled: keepFieldRegistrations
         ? new Set([..._names.disabled].filter((name) => get(_fields, name)))
