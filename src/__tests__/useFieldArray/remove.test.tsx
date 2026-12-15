@@ -1932,6 +1932,84 @@ describe('remove', () => {
     },
   );
 
+  it('moves resolver row errors alongside an array root error', async () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: {
+          test: [{ value: 'a' }, { value: '' }, { value: 'c' }],
+        },
+        resolver: () => ({
+          values: {},
+          errors: {
+            test: {
+              1: { value: { type: 'required' } },
+              root: { type: 'minLength' },
+            },
+          },
+        }),
+      });
+      const array = useFieldArray({ control: form.control, name: 'test' });
+
+      return { form, array };
+    });
+    const { form, array } = result.current;
+    await act(async () => {
+      await form.trigger();
+    });
+
+    act(() => array.swap(1, 2));
+    expect(form.getFieldState('test.1.value').error).toBeUndefined();
+    expect(form.getFieldState('test.2.value').error?.type).toBe('required');
+
+    act(() => array.remove(0));
+    expect(form.getFieldState('test.1.value').error?.type).toBe('required');
+    expect(form.getFieldState('test.2.value').error).toBeUndefined();
+    expect(form.getFieldState('test').error?.root?.type).toBe('minLength');
+  });
+
+  it.each(['root only', 'root with row'])(
+    'keeps the remaining row error when revalidation returns %s',
+    async (shape) => {
+      const root = { type: 'minLength', message: 'At least four items' };
+      const row = { value: { type: 'required' } };
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            test: [{ value: 'a' }, { value: '' }, { value: 'c' }],
+          },
+          mode: 'onChange',
+          resolver: (data) => ({
+            values: {},
+            errors: {
+              test:
+                data.test.length === 3
+                  ? { 1: row, root }
+                  : shape === 'root only'
+                    ? root
+                    : { 0: row, ...root },
+            },
+          }),
+        });
+        const { remove } = useFieldArray({
+          control: form.control,
+          name: 'test',
+        });
+
+        return { form, remove };
+      });
+      const { form, remove } = result.current;
+      await act(async () => {
+        await form.trigger();
+      });
+
+      await act(async () => remove(0));
+
+      expect(form.getFieldState('test.0.value').error).toEqual(row.value);
+      expect(form.getFieldState('test.1.value').error).toBeUndefined();
+      expect(form.getFieldState('test').error).toEqual({ 0: row, root });
+    },
+  );
+
   it('keep errors and touched state on earlier rows when removing the last row', () => {
     const { result } = renderHook(() => {
       const form = useForm({

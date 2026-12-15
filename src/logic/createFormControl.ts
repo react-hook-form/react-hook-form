@@ -105,6 +105,7 @@ import getResolverOptions from './getResolverOptions';
 import getRuleValue from './getRuleValue';
 import getValidationModes from './getValidationModes';
 import hasPromiseValidation from './hasPromiseValidation';
+import hasRootAndRowErrors from './hasRootAndRowErrors';
 import hasValidation from './hasValidation';
 import isNameInFieldArray from './isNameInFieldArray';
 import isWatched from './isWatched';
@@ -401,9 +402,13 @@ export function createFormControl<
           : shouldSetValues && set(_fields, name, fieldValues);
       }
 
-      const fieldArrayErrors:
-        | (FieldError[] & { root?: FieldError })
-        | undefined = get(_formState.errors, name);
+      const currentErrors: { root?: FieldError } | undefined = get(
+        _formState.errors,
+        name,
+      );
+      const fieldArrayErrors = hasRootAndRowErrors(currentErrors)
+        ? Object.assign([], currentErrors)
+        : currentErrors;
       if (shouldUpdateFieldsAndState && Array.isArray(fieldArrayErrors)) {
         const rootError = fieldArrayErrors.root;
         const errors =
@@ -413,7 +418,14 @@ export function createFormControl<
           errors.root = rootError;
         }
 
-        shouldSetValues && set(_formState.errors, name, errors);
+        if (isObject(currentErrors)) {
+          const entries = Object.entries(errors).filter(
+            ([, value]) => !isUndefined(value),
+          );
+          set(_formState.errors, name, Object.fromEntries(entries));
+        } else if (shouldSetValues) {
+          set(_formState.errors, name, errors);
+        }
         unsetEmptyArray(_formState.errors, name);
         _formState.errors = { ..._formState.errors };
       }

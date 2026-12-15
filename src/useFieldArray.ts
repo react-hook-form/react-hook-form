@@ -3,6 +3,7 @@ import React from 'react';
 import generateId from './logic/generateId';
 import getFocusFieldName from './logic/getFocusFieldName';
 import getValidationModes from './logic/getValidationModes';
+import hasRootAndRowErrors from './logic/hasRootAndRowErrors';
 import isWatched from './logic/isWatched';
 import iterateFieldsByAction from './logic/iterateFieldsByAction';
 import updateFieldArrayRootError from './logic/updateFieldArrayRootError';
@@ -414,17 +415,32 @@ export function useFieldArray<
             control._formState.errors,
             name,
           );
-          const resultError: Record<string, unknown> | undefined = cloneObject(
+          let resultError: Record<string, unknown> | undefined = cloneObject(
             get(result.errors, name),
           );
           if (resultError) {
-            for (const key of Object.keys(resultError)) {
-              if (
-                !Number.isNaN(+key) &&
-                !(existingError && existingError[key])
-              ) {
+            const rows: Record<string, unknown> | undefined =
+              hasRootAndRowErrors(existingError) &&
+              isObject(resultError) &&
+              (resultError.type || resultError.root)
+                ? {}
+                : undefined;
+            const indexes = Object.keys(resultError).filter(
+              (key) => !Number.isNaN(+key),
+            );
+            for (const key of indexes) {
+              if (!existingError?.[key]) {
+                delete resultError[key];
+              } else if (rows) {
+                rows[key] = resultError[key];
                 delete resultError[key];
               }
+            }
+            if (rows) {
+              resultError = {
+                ...(indexes.length ? rows : existingError),
+                root: resultError.root || resultError,
+              };
             }
           }
           const error: FieldError | undefined =
