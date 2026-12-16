@@ -34,6 +34,7 @@ import {
   useFieldArray,
   useForm,
   useFormState,
+  useWatch,
 } from '../';
 
 beforeEach(() => {
@@ -3366,6 +3367,389 @@ describe('useForm', () => {
         expect(screen.getByText('firstName is required')).toBeVisible();
       },
     );
+
+    it('shares the initial form state with useFormState in StrictMode', () => {
+      const options = {
+        defaultValues: { firstName: 'Bill' },
+        disabled: true,
+        errors: { firstName: { type: 'server' } },
+      };
+      const { formControl } = createFormControl(options);
+      const onRender = jest.fn();
+
+      renderHook(
+        () => {
+          const { control, formState } = useForm({ formControl });
+          const state = useFormState({ control });
+
+          onRender(
+            [formState, state].map(({ defaultValues, disabled, errors }) => ({
+              defaultValues,
+              disabled,
+              errors,
+            })),
+          );
+        },
+        { wrapper: React.StrictMode },
+      );
+
+      expect(onRender).toHaveBeenNthCalledWith(1, [options, options]);
+      expect(onRender).toHaveBeenLastCalledWith([options, options]);
+    });
+
+    it('reflects field changes, submission and errors made before mount', async () => {
+      const { formControl, setValue, handleSubmit, setError } =
+        createFormControl<{ firstName: string }>();
+
+      setValue('firstName', 'Bill', { shouldDirty: true, shouldTouch: true });
+      await handleSubmit(noop)();
+      setError('firstName', { type: 'server' });
+
+      const { result } = renderHook(() => useForm({ formControl }));
+
+      expect(result.current.formState).toMatchObject({
+        dirtyFields: { firstName: true },
+        touchedFields: { firstName: true },
+        errors: { firstName: { type: 'server' } },
+        submitCount: 1,
+        isSubmitted: true,
+        isSubmitSuccessful: true,
+      });
+    });
+
+    it('prefers explicit disabled and errors props from the first render', () => {
+      const { formControl } = createFormControl<{ firstName: string }>({
+        disabled: true,
+        errors: { firstName: { type: 'required' } },
+      });
+      const errors = { firstName: { type: 'server' } };
+      const onRender = jest.fn();
+
+      renderHook(() => {
+        const { formState } = useForm({ formControl, disabled: false, errors });
+        onRender(formState.disabled, formState.errors);
+      });
+
+      expect(onRender).toHaveBeenNthCalledWith(1, false, errors);
+      expect(onRender).toHaveBeenLastCalledWith(false, errors);
+    });
+
+    function readDefaults<T extends FieldValues>({
+      isLoading,
+      defaultValues,
+    }: FormState<T>) {
+      return { isLoading, defaultValues };
+    }
+
+    it('keeps resolved async default values on remount', async () => {
+      const values = { firstName: 'Bill' };
+      let resolveValues!: (data: typeof values) => void;
+      const { formControl } = createFormControl({
+        defaultValues: () =>
+          new Promise<typeof values>((resolve) => {
+            resolveValues = resolve;
+          }),
+      });
+      const useStateFromControl = () =>
+        readDefaults(useForm({ formControl }).formState);
+      const { result, unmount } = renderHook(useStateFromControl);
+
+      expect(result.current).toStrictEqual({
+        isLoading: true,
+        defaultValues: undefined,
+      });
+
+      await act(async () => resolveValues(values));
+      const loaded = { isLoading: false, defaultValues: values };
+      expect(result.current).toEqual(loaded);
+      unmount();
+
+      const remounted = renderHook(useStateFromControl);
+      expect(remounted.result.current).toEqual(loaded);
+
+      const updated = { firstName: 'Jane' };
+      await act(async () => resolveValues(updated));
+      expect(remounted.result.current).toEqual({
+        isLoading: false,
+        defaultValues: updated,
+      });
+    });
+
+    it('resets only once and respects keepDefaultValues in StrictMode', () => {
+      const defaultValues = { firstName: 'Bill' };
+      const { formControl } = createFormControl({ defaultValues });
+      const reset = jest.spyOn(formControl, 'reset');
+      const { result } = renderHook(
+        () =>
+          useForm({
+            formControl,
+            defaultValues: { firstName: 'Jane' },
+            resetOptions: { keepDefaultValues: true },
+          }),
+        { wrapper: React.StrictMode },
+      );
+
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(result.current.getValues()).toEqual({ firstName: 'Jane' });
+      expect(result.current.formState.defaultValues).toEqual(defaultValues);
+    });
+
+    it.each([
+      { defaultValues: { name: 'local' }, strict: true },
+      { defaultValues: undefined, strict: true },
+      { defaultValues: { name: 'local' }, strict: false },
+      { defaultValues: undefined, strict: false },
+    ])(
+      'overrides an async loader with explicit defaultValues: $defaultValues (StrictMode: $strict)',
+      ({ defaultValues, strict }) => {
+        const load = jest.fn(async () => ({ name: 'remote' }));
+        const { formControl, reset } = createFormControl({
+          defaultValues: load,
+        });
+        const local = { name: 'local' };
+        if (defaultValues === undefined) {
+          reset(local);
+        }
+        const onRender = jest.fn();
+
+        renderHook(
+          () => {
+            const { formState, control } = useForm({
+              formControl,
+              defaultValues,
+            });
+            onRender(
+              readDefaults(formState),
+              readDefaults(useFormState({ control })),
+            );
+          },
+          { wrapper: strict ? React.StrictMode : undefined },
+        );
+
+        const expected = { isLoading: false, defaultValues: local };
+        expect(onRender.mock.calls[0][0]).toEqual(expected);
+        expect(onRender).toHaveBeenLastCalledWith(expected, expected);
+        expect(load).not.toHaveBeenCalled();
+      },
+    );
+
+    it('uses the new control state before running effects on a swap', async () => {
+      const first = createFormControl<{ name: string }>();
+      const second = createFormControl<{ name: string }>();
+      await first.handleSubmit(noop)();
+      second.setError('name', { type: 'server' });
+      const onRender = jest.fn();
+
+      const { rerender } = renderHook(
+        (formControl: typeof first.formControl) => {
+          const {
+            clearErrors,
+            formState: { isSubmitSuccessful, errors, isReady },
+          } = useForm({ formControl });
+          onRender(isSubmitSuccessful, errors.name?.type, isReady);
+
+          React.useEffect(() => {
+            if (isSubmitSuccessful) {
+              clearErrors();
+            }
+          }, [clearErrors, isSubmitSuccessful]);
+        },
+        { initialProps: first.formControl, wrapper: React.StrictMode },
+      );
+
+      expect(onRender).toHaveBeenLastCalledWith(true, undefined, true);
+      onRender.mockClear();
+      rerender(second.formControl);
+
+      expect(onRender).toHaveBeenNthCalledWith(1, false, 'server', false);
+      expect(onRender).toHaveBeenLastCalledWith(false, 'server', true);
+      expect(second.getErrors('name')).toMatchObject({ type: 'server' });
+    });
+
+    it('waits for useWatch to subscribe before reporting ready on remount', () => {
+      const { formControl, setValue } = createFormControl({
+        defaultValues: { name: 'initial' },
+      });
+      renderHook(() => useForm({ formControl })).unmount();
+
+      function Child({ isReady }: { isReady: boolean }) {
+        React.useLayoutEffect(() => {
+          if (isReady) {
+            setValue('name', 'updated');
+          }
+        }, [isReady]);
+        return null;
+      }
+
+      function Parent() {
+        const { control, formState } = useForm({ formControl });
+        const name = useWatch({ control, name: 'name' });
+        return (
+          <>
+            <Child isReady={formState.isReady} />
+            <span>{name}</span>
+          </>
+        );
+      }
+
+      render(<Parent />);
+      expect(screen.getByText('updated')).toBeInTheDocument();
+    });
+
+    it('keeps defaults reset before mount while async values load', () => {
+      const cached = { name: 'cached' };
+      const { formControl, reset } = createFormControl({
+        defaultValues: () => new Promise<typeof cached>(noop),
+      });
+      reset(cached);
+
+      const { result } = renderHook(() => {
+        const { formState, control } = useForm({ formControl });
+        return [
+          readDefaults(formState),
+          readDefaults(useFormState({ control })),
+        ];
+      });
+
+      const expected = { isLoading: true, defaultValues: cached };
+      expect(result.current).toEqual([expected, expected]);
+    });
+
+    it('stays ready when the same control is wrapped once or on every render', () => {
+      const { formControl } = createFormControl<{ name: string }>();
+      const reset = jest.spyOn(formControl, 'reset');
+      const { result, rerender } = renderHook(
+        (wrapper = { ...formControl }) =>
+          useForm({ formControl: wrapper, defaultValues: { name: 'local' } })
+            .formState.isReady,
+        { initialProps: formControl },
+      );
+
+      rerender({ ...formControl });
+      expect(result.current).toBe(true);
+      rerender();
+      expect(result.current).toBe(true);
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the input and form disabled for an undefined disabled prop', () => {
+      const { formControl } = createFormControl<{ name: string }>({
+        disabled: true,
+      });
+      const { result } = renderHook(() =>
+        useForm({ formControl, disabled: undefined }),
+      );
+      render(<input {...result.current.register('name')} />);
+
+      expect(result.current.formState.disabled).toBe(true);
+      expect(screen.getByRole('textbox')).toBeDisabled();
+    });
+
+    type FormOptions = Parameters<typeof useForm<{ name: string }>>[0];
+
+    function renderSuspendedSwitch(first: FormOptions, second: FormOptions) {
+      let resolve!: () => void;
+      const pending = new Promise<void>((done) => {
+        resolve = done;
+      });
+      let blocked = true;
+      const onSuspend = jest.fn();
+      const onLayout = jest.fn();
+
+      const { result, rerender } = renderHook(
+        (next: boolean) => {
+          const methods = useForm<{ name: string }>(next ? second : first);
+          const { defaultValues, errors, isReady } = methods.formState;
+          React.useLayoutEffect(() => {
+            if (next) {
+              onLayout(defaultValues, errors.name?.type, isReady);
+            }
+          });
+
+          if (next && blocked) {
+            onSuspend();
+            throw pending;
+          }
+          return methods;
+        },
+        {
+          initialProps: false,
+          wrapper: function Wrapper({ children }) {
+            return (
+              <React.StrictMode>
+                <React.Suspense fallback={null}>{children}</React.Suspense>
+              </React.StrictMode>
+            );
+          },
+        },
+      );
+
+      return {
+        result,
+        onLayout,
+        async start() {
+          await act(async () => React.startTransition(() => rerender(true)));
+          expect(onSuspend).toHaveBeenCalled();
+          expect(onLayout).not.toHaveBeenCalled();
+        },
+        cancel: () => rerender(false),
+        resume: () =>
+          act(async () => {
+            blocked = false;
+            resolve();
+          }),
+      };
+    }
+
+    it('preserves edits and pending loading when a suspended switch is cancelled', async () => {
+      const first = createFormControl<{ name: string }>();
+      const second = createFormControl({
+        defaultValues: async () => ({ name: 'remote' }),
+      });
+      const { result, start, cancel } = renderSuspendedSwitch(
+        { formControl: first.formControl, defaultValues: { name: 'initial' } },
+        { formControl: second.formControl, defaultValues: undefined },
+      );
+      act(() => {
+        first.setValue('name', 'draft');
+        first.setError('name', { type: 'server' });
+      });
+
+      await start();
+      cancel();
+
+      const { result: loading } = renderHook(
+        () => useFormState({ control: second.control }).isLoading,
+      );
+      expect(result.current.control).toBe(first.control);
+      expect({
+        name: result.current.getValues('name'),
+        error: result.current.formState.errors.name?.type,
+        isLoading: loading.current,
+      }).toEqual({ name: 'draft', error: 'server', isLoading: true });
+    });
+
+    it('reads the latest state when a suspended switch resumes', async () => {
+      const first = createFormControl<{ name: string }>();
+      const defaultValues = { name: 'second' };
+      const second = createFormControl({ defaultValues });
+      const { start, resume, onLayout } = renderSuspendedSwitch(
+        { formControl: first.formControl },
+        { formControl: second.formControl },
+      );
+
+      await start();
+      second.setError('name', { type: 'server' });
+      await resume();
+
+      expect(onLayout).toHaveBeenNthCalledWith(
+        1,
+        defaultValues,
+        'server',
+        false,
+      );
+      expect(onLayout).toHaveBeenLastCalledWith(defaultValues, 'server', true);
+    });
   });
 
   describe('When using defaultValues', () => {

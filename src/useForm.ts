@@ -5,10 +5,13 @@ import getProxyFormState from './logic/getProxyFormState';
 import shouldRenderFormState from './logic/shouldRenderFormState';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
+import isBoolean from './utils/isBoolean';
+import isEmptyObject from './utils/isEmptyObject';
 import isFunction from './utils/isFunction';
 import { FORM_ERROR_TYPE } from './constants';
 import { createFormControl } from './logic';
 import type {
+  Control,
   FieldValues,
   FormState,
   UseFormProps,
@@ -53,55 +56,82 @@ export function useForm<
 >(
   props: UseFormProps<TFieldValues, TContext, TTransformedValues> = {},
 ): UseFormReturn<TFieldValues, TContext, TTransformedValues> {
+  const { formControl, defaultValues } = props;
   const _formControl = React.useRef<
     UseFormReturn<TFieldValues, TContext, TTransformedValues> | undefined
   >(undefined);
   const _values = React.useRef<typeof props.values>(undefined);
-  const _formControlProp = React.useRef(props.formControl);
+  const _committedControl = React.useRef<
+    Control<TFieldValues, TContext, TTransformedValues> | undefined
+  >(undefined);
+  const _clearExternalLoading = React.useRef(false);
   const _previousProps = React.useRef(props);
   const _hadDisabled = React.useRef(false);
   const _hadValidate = React.useRef(!!props.validate);
   const _hadErrors = React.useRef(!!props.errors);
   const _isMounted = React.useRef(false);
-  const [formState, updateFormState] = React.useState<FormState<TFieldValues>>(
-    () => ({
-      ...cloneObject(DEFAULT_FORM_STATE),
-      isLoading: isFunction(props.defaultValues),
-      errors: props.errors || {},
-      disabled: props.disabled || false,
-      defaultValues: isFunction(props.defaultValues)
-        ? undefined
-        : props.defaultValues,
-    }),
-  );
+  const isExternalSyncDefaultValues =
+    !!formControl && 'defaultValues' in props && !isFunction(defaultValues);
 
   if (
     !_formControl.current ||
-    (props.formControl && _formControlProp.current !== props.formControl)
+    (formControl && _formControl.current.control !== formControl.control)
   ) {
-    _formControlProp.current = props.formControl;
-    _previousProps.current = props;
-    _hadDisabled.current = false;
-    if (props.formControl) {
-      _formControl.current = {
-        ...props.formControl,
-        formState,
-      };
+    const isNewControl =
+      !formControl || _committedControl.current !== formControl.control;
+    _formControl.current = {
+      ...(formControl || createFormControl(props).formControl),
+      formState: {} as FormState<TFieldValues>,
+    };
 
-      if (props.defaultValues && !isFunction(props.defaultValues)) {
-        props.formControl.reset(props.defaultValues, props.resetOptions);
+    if (isNewControl) {
+      _previousProps.current = props;
+      _hadDisabled.current = false;
+      if (isExternalSyncDefaultValues && defaultValues) {
+        formControl.reset(defaultValues, props.resetOptions);
       }
-    } else {
-      const { formControl, ...rest } = createFormControl(props);
-
-      _formControl.current = {
-        ...rest,
-        formState,
-      };
     }
   }
 
   const control = _formControl.current.control;
+  const getInitialFormState = (): FormState<TFieldValues> => {
+    if (formControl) {
+      const state = control._formState;
+      const isLoading =
+        'defaultValues' in props ? isFunction(defaultValues) : state.isLoading;
+
+      return {
+        ...state,
+        isReady: false,
+        isLoading,
+        errors: props.errors || state.errors,
+        disabled: isBoolean(props.disabled) ? props.disabled : state.disabled,
+        defaultValues: (isLoading && isEmptyObject(control._defaultValues)
+          ? undefined
+          : control._defaultValues) as FormState<TFieldValues>['defaultValues'],
+      };
+    }
+
+    return {
+      ...cloneObject(DEFAULT_FORM_STATE),
+      isLoading: isFunction(defaultValues),
+      errors: props.errors || {},
+      disabled: props.disabled || false,
+      defaultValues: isFunction(defaultValues) ? undefined : defaultValues,
+    };
+  };
+
+  // A suspended render can update the ref before React commits the new state.
+  const [prevControl, setPrevControl] = React.useState(control);
+  const [storedFormState, updateFormState] =
+    React.useState(getInitialFormState);
+  let formState = storedFormState;
+
+  if (prevControl !== control) {
+    formState = getInitialFormState();
+    setPrevControl(control);
+    updateFormState(formState);
+  }
 
   const removedOptions: Record<string, unknown> = {};
 
@@ -118,6 +148,11 @@ export function useForm<
   control._options = {
     ...removedOptions,
     ...props,
+    ...(props.disabled === undefined &&
+    !_hadDisabled.current &&
+    isBoolean(control._options.disabled)
+      ? { disabled: control._options.disabled }
+      : {}),
   };
   _previousProps.current = props;
 
@@ -132,6 +167,12 @@ export function useForm<
   >(getCurrentFormState, cloneFormState);
 
   useIsomorphicLayoutEffect(() => {
+    _committedControl.current = control;
+    if (isExternalSyncDefaultValues && control._formState.isLoading) {
+      control._formState.isLoading = false;
+      _clearExternalLoading.current = true;
+    }
+
     resyncIfNeeded(true, getCurrentFormState, updateFormState);
 
     const { unsubscribe } = control._subjects.state.subscribe({
@@ -156,7 +197,7 @@ export function useForm<
       unsubscribe();
       snapshot(true, getCurrentFormState);
     };
-  }, [control, resyncIfNeeded, snapshot]);
+  }, [control, isExternalSyncDefaultValues, resyncIfNeeded, snapshot]);
 
   React.useEffect(() => {
     control._disableForm(
@@ -231,6 +272,12 @@ export function useForm<
   }, [control, props.values]);
 
   React.useEffect(() => {
+    if (_clearExternalLoading.current) {
+      // All useFormState layout subscriptions are now connected.
+      _clearExternalLoading.current = false;
+      control._subjects.state.next({ isLoading: false });
+    }
+
     if (!control._state.mount || (!_isMounted.current && !props.values)) {
       control._setValid();
       control._state.mount = true;
