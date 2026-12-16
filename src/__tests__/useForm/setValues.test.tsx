@@ -873,24 +873,25 @@ describe('setValues', () => {
       const methods = useForm({
         defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
       });
-      useFieldArray({
+      const { fields } = useFieldArray({
         control: methods.control,
         name: 'items',
         rules: { minLength: { value: 3, message: 'at least 3 items' } },
       });
 
-      return methods;
+      return { methods, fields, errors: methods.formState.errors };
     });
 
+    const ids = result.current.fields.map((field) => field.id);
+
     await act(async () => {
-      result.current.setValues((values) => ({ ...values, note: 'x' }), {
+      result.current.methods.setValues((values) => ({ ...values, note: 'x' }), {
         shouldValidate: true,
       });
     });
 
-    expect(result.current.formState.errors.items?.root?.message).toBe(
-      'at least 3 items',
-    );
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+    expect(result.current.errors.items?.root?.message).toBe('at least 3 items');
   });
 
   it('remove the rows of a field array shrunk by setValues', async () => {

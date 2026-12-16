@@ -1314,6 +1314,7 @@ export function createFormControl<
     options: SetValueConfig,
     skipClone: boolean,
     skipStateEmit = false,
+    previousFormValues?: TFieldValues,
   ) => {
     const field: FieldRefs | undefined = get(_fields, name);
     const isFieldArray = _names.array.has(name);
@@ -1327,10 +1328,15 @@ export function createFormControl<
     }
 
     if (isFieldArray) {
-      _subjects.array.next({
-        name,
-        values: skipClone ? _formValues : cloneObject(_formValues),
-      });
+      if (
+        !previousFormValues ||
+        !deepEqual(get(previousFormValues, name), cloneValue)
+      ) {
+        _subjects.array.next({
+          name,
+          values: skipClone ? _formValues : cloneObject(_formValues),
+        });
+      }
 
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
@@ -1430,23 +1436,14 @@ export function createFormControl<
       };
 
       for (const fieldName of new Set([..._names.mount, ..._names.array])) {
-        if (
-          has(updatedFormValues, fieldName) &&
-          !(
-            _names.array.has(fieldName) &&
-            !options.shouldValidate &&
-            deepEqual(
-              get(previousFormValues, fieldName),
-              get(updatedFormValues, fieldName),
-            )
-          )
-        ) {
+        if (has(updatedFormValues, fieldName)) {
           _setValue(
             fieldName as FieldPath<TFieldValues>,
             get(updatedFormValues, fieldName),
             options,
             true,
             true,
+            previousFormValues,
           );
         }
       }
