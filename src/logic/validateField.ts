@@ -183,6 +183,16 @@ export default async <T extends FieldValues>(
             ? inputValue < minOutput.value
             : valueDate < new Date(minOutput.value);
       }
+
+      if (
+        isTime &&
+        isString(maxOutput.value) &&
+        isString(minOutput.value) &&
+        convertTimeToDate(minOutput.value) > convertTimeToDate(maxOutput.value)
+      ) {
+        exceedMax = exceedMax && exceedMin;
+        exceedMin = false;
+      }
     }
 
     if (exceedMax || exceedMin) {

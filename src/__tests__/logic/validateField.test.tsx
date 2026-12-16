@@ -2822,3 +2822,39 @@ describe('validateField', () => {
     ).toEqual({});
   });
 });
+
+describe('time input with a range that wraps past midnight', () => {
+  const validateTime = (value: string) =>
+    validateField(
+      {
+        _f: {
+          mount: true,
+          name: 'test',
+          ref: { type: 'time', name: 'test' },
+          value,
+          min: { value: '22:00', message: 'min' },
+          max: { value: '06:00', message: 'max' },
+        },
+      },
+      new Set(),
+      { test: value },
+      false,
+    );
+
+  it.each(['22:00', '23:30', '00:00', '05:59', '06:00'])(
+    'accept %s',
+    async (value) => {
+      expect(await validateTime(value)).toEqual({});
+    },
+  );
+
+  it.each(['06:01', '12:00', '21:59'])('reject %s', async (value) => {
+    expect(await validateTime(value)).toEqual({
+      test: {
+        type: 'max',
+        message: 'max',
+        ref: { type: 'time', name: 'test' },
+      },
+    });
+  });
+});
