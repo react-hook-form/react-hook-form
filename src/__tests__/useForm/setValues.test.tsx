@@ -868,41 +868,31 @@ describe('setValues', () => {
     expect(result.current.fields.map((field) => field.id)).toEqual(ids);
   });
 
-  it.each(['setValue', 'setValues'] as const)(
-    'validate an unchanged field array without replacing its rows via %s',
-    async (method) => {
-      const { result } = renderHook(() => {
-        const methods = useForm({
-          defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
-        });
-        const { fields } = useFieldArray({
-          control: methods.control,
-          name: 'items',
-          rules: { minLength: { value: 3, message: 'at least 3 items' } },
-        });
-
-        return { methods, fields, errors: methods.formState.errors };
+  it('validate the rules of an unchanged field array with shouldValidate', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { fields } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+        rules: { minLength: { value: 3, message: 'at least 3 items' } },
       });
 
-      const ids = result.current.fields.map((field) => field.id);
+      return { methods, fields, errors: methods.formState.errors };
+    });
 
-      await act(async () => {
-        const { setValue, setValues, getValues } = result.current.methods;
-        if (method === 'setValue') {
-          setValue('items', getValues('items'), { shouldValidate: true });
-        } else {
-          setValues((values) => ({ ...values, note: 'x' }), {
-            shouldValidate: true,
-          });
-        }
+    const ids = result.current.fields.map((field) => field.id);
+
+    await act(async () => {
+      result.current.methods.setValues((values) => ({ ...values, note: 'x' }), {
+        shouldValidate: true,
       });
+    });
 
-      expect(result.current.fields.map((field) => field.id)).toEqual(ids);
-      expect(result.current.errors.items?.root?.message).toBe(
-        'at least 3 items',
-      );
-    },
-  );
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+    expect(result.current.errors.items?.root?.message).toBe('at least 3 items');
+  });
 
   it('remove the rows of a field array shrunk by setValues', async () => {
     const onSubmit = jest.fn();

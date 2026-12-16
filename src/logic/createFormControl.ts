@@ -1312,25 +1312,29 @@ export function createFormControl<
     name: TFieldName,
     value: FieldPathValue<TFieldValues, TFieldName>,
     options: SetValueConfig,
+    skipClone: boolean,
+    skipStateEmit = false,
     previousFormValues?: TFieldValues,
   ) => {
-    const isBatch = !!previousFormValues;
     const field: FieldRefs | undefined = get(_fields, name);
     const isFieldArray = _names.array.has(name);
-    const cloneValue = isBatch ? value : cloneObject(value);
-    const previousValue = get(previousFormValues || _formValues, name);
+    const cloneValue = skipClone ? value : cloneObject(value);
+    const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
 
-    if (!isBatch && !isValueUnchanged) {
+    if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneValue);
     }
 
     if (isFieldArray) {
-      if (!isValueUnchanged) {
+      if (
+        !previousFormValues ||
+        !deepEqual(get(previousFormValues, name), cloneValue)
+      ) {
         _subjects.array.next({
           name,
-          values: isBatch ? _formValues : cloneObject(_formValues),
+          values: skipClone ? _formValues : cloneObject(_formValues),
         });
       }
 
@@ -1338,7 +1342,7 @@ export function createFormControl<
         _updateDirtyFields();
         _formState.isDirty = _getDirty(name, cloneValue);
 
-        if (!isBatch) {
+        if (!skipStateEmit) {
           _subjects.state.next({
             name,
             dirtyFields: _formState.dirtyFields,
@@ -1356,14 +1360,14 @@ export function createFormControl<
         (Array.isArray(cloneValue) && !cloneValue.length) ||
         isEmptyObject(cloneValue);
 
-      const skipValueRender = !isValueUnchanged && !isBatch;
+      const skipValueRender = !isValueUnchanged && !skipStateEmit;
       if (!field || field._f || isNullOrUndefined(cloneValue) || isEmpty) {
         setFieldValue(
           name,
           cloneValue,
           options,
-          isBatch,
-          isBatch,
+          skipClone,
+          skipStateEmit,
           skipValueRender,
         );
       } else {
@@ -1371,22 +1375,23 @@ export function createFormControl<
           name,
           cloneValue,
           options,
-          isBatch,
-          isBatch,
+          skipClone,
+          skipStateEmit,
           skipValueRender,
         );
       }
     }
 
-    if (!isValueUnchanged && !isBatch) {
+    if (!isValueUnchanged && !skipStateEmit) {
       const watched = isWatched(name, _names);
       const emittedName = _state.mount || watched ? name : undefined;
       const fieldArrayItemNames = isFieldArray
         ? []
         : getFieldArrayItemNames(_names.array, name);
-      const values =
-        _hasValuesSubscriber(emittedName) ||
-        fieldArrayItemNames.some(_hasValuesSubscriber)
+      const values = skipClone
+        ? _formValues
+        : _hasValuesSubscriber(emittedName) ||
+            fieldArrayItemNames.some(_hasValuesSubscriber)
           ? cloneObject(_formValues)
           : undefined;
 
@@ -1406,7 +1411,7 @@ export function createFormControl<
   };
 
   const setValue: UseFormSetValue<TFieldValues> = (name, value, options = {}) =>
-    _setValue(name, value, options);
+    _setValue(name, value, options, false);
 
   const setValues: UseFormSetValues<TFieldValues> = (
     formValues,
@@ -1436,6 +1441,8 @@ export function createFormControl<
             fieldName as FieldPath<TFieldValues>,
             get(updatedFormValues, fieldName),
             options,
+            true,
+            true,
             previousFormValues,
           );
         }
