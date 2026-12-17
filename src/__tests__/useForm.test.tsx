@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   renderHook,
+  type RenderHookOptions,
   screen,
   waitFor,
   waitForElementToBeRemoved,
@@ -3369,16 +3370,48 @@ describe('useForm', () => {
     );
 
     describe('initial form state', () => {
-      function renderForm<T extends FieldValues>(props: UseFormProps<T>) {
+      function renderForm<T extends FieldValues>(
+        props: UseFormProps<T>,
+        options?: RenderHookOptions<unknown>,
+      ) {
         let initial!: FormState<T>;
-        const { result } = renderHook(() => {
+        const { result, unmount } = renderHook(() => {
           const form = useForm(props);
           initial ??= form.formState;
           return form;
-        });
+        }, options);
 
-        return { initial, result };
+        return { initial, result, unmount };
       }
+
+      it('shares the initial form state with useFormState in StrictMode', () => {
+        const options = {
+          defaultValues: { firstName: 'Bill' },
+          disabled: true,
+          errors: { firstName: { type: 'server' } },
+        };
+        const { formControl } = createFormControl(options);
+        const onRender = jest.fn();
+
+        renderHook(
+          () => {
+            const { control, formState } = useForm({ formControl });
+            const state = useFormState({ control });
+
+            onRender(
+              [formState, state].map(({ defaultValues, disabled, errors }) => ({
+                defaultValues,
+                disabled,
+                errors,
+              })),
+            );
+          },
+          { wrapper: React.StrictMode },
+        );
+
+        expect(onRender).toHaveBeenNthCalledWith(1, [options, options]);
+        expect(onRender).toHaveBeenLastCalledWith([options, options]);
+      });
 
       it('shares default values and tracks readiness for each hook', () => {
         const defaultValues = { firstName: 'Bill' };
@@ -3393,63 +3426,113 @@ describe('useForm', () => {
         }
       });
 
-      it('preserves field and submission state set before mount', async () => {
+      it('reflects field changes, submission and errors made before mount', async () => {
         const { formControl, subscribe, setValue, handleSubmit, setError } =
           createFormControl<{ firstName: string }>({ disabled: true });
         const unsubscribe = subscribe({
           formState: { isDirty: true },
           callback: noop,
         });
-        setValue('firstName', 'Bill', { shouldDirty: true });
+        setValue('firstName', 'Bill', { shouldDirty: true, shouldTouch: true });
         unsubscribe();
         await handleSubmit(noop)();
         setError('firstName', { type: 'server' });
 
-        const { initial } = renderForm({ formControl });
+        const { initial, result } = renderForm({ formControl });
 
-        expect(initial).toMatchObject({
+        const expected = {
           dirtyFields: { firstName: true },
+          touchedFields: { firstName: true },
           isDirty: true,
           errors: { firstName: { type: 'server' } },
           submitCount: 1,
           isSubmitted: true,
           isSubmitSuccessful: true,
           disabled: true,
-        });
+        };
+        expect(initial).toMatchObject(expected);
+        expect(result.current.formState).toMatchObject(expected);
       });
 
-      it('reflects async default values as they load', async () => {
+      function readDefaults<T extends FieldValues>({
+        isLoading,
+        defaultValues,
+      }: FormState<T>) {
+        return { isLoading, defaultValues };
+      }
+
+      it('keeps resolved async default values on remount', async () => {
         const values = { firstName: 'Bill' };
-        let resolve!: (data: typeof values) => void;
+        let resolveValues!: (data: typeof values) => void;
         const { formControl } = createFormControl({
           defaultValues: () =>
-            new Promise<typeof values>((done) => {
-              resolve = done;
+            new Promise<typeof values>((resolve) => {
+              resolveValues = resolve;
             }),
         });
+        const { initial, result, unmount } = renderForm({ formControl });
 
-        const { initial, result } = renderForm({ formControl });
-
-        expect(initial.isLoading).toBe(true);
-        expect(initial.defaultValues).toBeUndefined();
-
-        await act(async () => resolve(values));
-        expect(result.current.formState.isLoading).toBe(false);
-        expect(result.current.formState.defaultValues).toEqual(values);
-      });
-
-      it('reflects the reset when keepDefaultValues is set', () => {
-        const defaultValues = { firstName: 'Bill' };
-        const { formControl } = createFormControl({ defaultValues });
-        const { initial, result } = renderForm({
-          formControl,
-          defaultValues: { firstName: 'Jane' },
-          resetOptions: { keepDefaultValues: true },
+        expect(readDefaults(initial)).toStrictEqual({
+          isLoading: true,
+          defaultValues: undefined,
         });
 
+        await act(async () => resolveValues(values));
+        const loaded = { isLoading: false, defaultValues: values };
+        expect(readDefaults(result.current.formState)).toEqual(loaded);
+        unmount();
+
+        const remounted = renderForm({ formControl });
+        expect(readDefaults(remounted.initial)).toEqual(loaded);
+        expect(readDefaults(remounted.result.current.formState)).toEqual(
+          loaded,
+        );
+
+        const updated = { firstName: 'Jane' };
+        await act(async () => resolveValues(updated));
+        expect(readDefaults(remounted.result.current.formState)).toEqual({
+          isLoading: false,
+          defaultValues: updated,
+        });
+      });
+
+      it('resets only once and respects keepDefaultValues in StrictMode', () => {
+        const defaultValues = { firstName: 'Bill' };
+        const { formControl } = createFormControl({ defaultValues });
+        const reset = jest.spyOn(formControl, 'reset');
+        const { initial, result } = renderForm(
+          {
+            formControl,
+            defaultValues: { firstName: 'Jane' },
+            resetOptions: { keepDefaultValues: true },
+          },
+          { wrapper: React.StrictMode },
+        );
+
+        expect(reset).toHaveBeenCalledTimes(1);
         expect(initial.defaultValues).toEqual(defaultValues);
         expect(initial.isDirty).toBe(true);
         expect(result.current.getValues()).toEqual({ firstName: 'Jane' });
+        expect(result.current.formState.defaultValues).toEqual(defaultValues);
+      });
+
+      it('keeps defaults reset before mount while async values load', () => {
+        const cached = { name: 'cached' };
+        const { formControl, reset } = createFormControl({
+          defaultValues: () => new Promise<typeof cached>(noop),
+        });
+        reset(cached);
+
+        const { result } = renderHook(() => {
+          const { formState, control } = useForm({ formControl });
+          return [
+            readDefaults(formState),
+            readDefaults(useFormState({ control })),
+          ];
+        });
+
+        const expected = { isLoading: true, defaultValues: cached };
+        expect(result.current).toEqual([expected, expected]);
       });
 
       it.each([true, false])(
