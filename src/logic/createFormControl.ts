@@ -635,7 +635,7 @@ export function createFormControl<
           _options.shouldUnregister &&
           wasUnsetInFormValues &&
           !isUndefined(get(_formValues, name)) &&
-          isWatched(name, _names)
+          (isWatched(name, _names) || _hasValuesSubscriber(name))
         ) {
           _state.watch = true;
         }
@@ -2453,9 +2453,15 @@ export function createFormControl<
             FieldPath<TFieldValues>
           > = get(values, fieldName);
 
-          if (isDirty && !isUndefined(existingValue)) {
+          if (
+            isDirty &&
+            (!isUndefined(existingValue) || has(_formValues, fieldName))
+          ) {
             set(values, fieldName, existingValue);
-          } else if (!isDirty && !isUndefined(newValue)) {
+          } else if (
+            !isDirty &&
+            (!isUndefined(newValue) || has(values, fieldName))
+          ) {
             setValue(fieldName as FieldPath<TFieldValues>, newValue);
           }
         }
