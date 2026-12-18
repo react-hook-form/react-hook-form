@@ -2113,6 +2113,87 @@ describe('reset', () => {
     });
   });
 
+  it('keep a dirty undefined value after reset with keepDirtyValues', () => {
+    type FormValues = {
+      name?: string;
+      other: string;
+    };
+
+    let form: UseFormReturn<FormValues>;
+
+    function App() {
+      form = useForm<FormValues>({
+        defaultValues: { name: 'a', other: 'x' },
+      });
+      const { dirtyFields, isDirty } = form.formState;
+
+      return (
+        <form>
+          <input {...form.register('name')} placeholder="name" />
+          <input {...form.register('other')} placeholder="other" />
+          <p>
+            {JSON.stringify(dirtyFields)} {String(isDirty)}
+          </p>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    act(() => {
+      form.setValue('name', undefined, { shouldDirty: true });
+    });
+    act(() => {
+      form.reset({ name: 'b', other: 'y' }, { keepDirtyValues: true });
+    });
+
+    expect(form.getValues()).toEqual({ name: undefined, other: 'y' });
+    expect(screen.getByPlaceholderText('name')).toHaveValue('');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('y');
+    expect(form.formState.dirtyFields).toEqual({ name: true });
+    expect(form.formState.isDirty).toBe(true);
+  });
+
+  it('clear a field reset to undefined with keepDirtyValues', () => {
+    type FormValues = {
+      name?: string;
+      other: string;
+    };
+
+    let form: UseFormReturn<FormValues>;
+
+    function App() {
+      form = useForm<FormValues>({
+        defaultValues: { name: 'a', other: 'x' },
+      });
+      void form.formState.dirtyFields;
+
+      return (
+        <form>
+          <input {...form.register('name')} placeholder="name" />
+          <input {...form.register('other')} placeholder="other" />
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    act(() => {
+      form.reset({ other: 'y' }, { keepDirtyValues: true });
+    });
+
+    expect(screen.getByPlaceholderText('name')).toHaveValue('a');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('y');
+
+    act(() => {
+      form.reset({ name: undefined, other: 'z' }, { keepDirtyValues: true });
+    });
+
+    expect(form.getValues()).toEqual({ name: undefined, other: 'z' });
+    expect(screen.getByPlaceholderText('name')).toHaveValue('');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('z');
+  });
+
   it('keep dirty fields for dynamic controller name when keepDirty and keepDirtyValues are true', async () => {
     type FormValues = {
       name_es: string;

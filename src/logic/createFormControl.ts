@@ -638,7 +638,7 @@ export function createFormControl<
           _options.shouldUnregister &&
           wasUnsetInFormValues &&
           !isUndefined(get(_formValues, name)) &&
-          isWatched(name, _names)
+          (isWatched(name, _names) || _hasValuesSubscriber(name))
         ) {
           _state.watch = true;
         }
@@ -1311,6 +1311,7 @@ export function createFormControl<
     options: SetValueConfig,
     skipClone: boolean,
     skipStateEmit = false,
+    previousFormValues?: TFieldValues,
   ) => {
     const field: FieldRefs | undefined = get(_fields, name);
     const isFieldArray = _names.array.has(name);
@@ -1324,10 +1325,15 @@ export function createFormControl<
     }
 
     if (isFieldArray) {
-      _subjects.array.next({
-        name,
-        values: skipClone ? _formValues : cloneObject(_formValues),
-      });
+      if (
+        !previousFormValues ||
+        !deepEqual(get(previousFormValues, name), cloneValue)
+      ) {
+        _subjects.array.next({
+          name,
+          values: skipClone ? _formValues : cloneObject(_formValues),
+        });
+      }
 
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
@@ -1427,23 +1433,14 @@ export function createFormControl<
       };
 
       for (const fieldName of new Set([..._names.mount, ..._names.array])) {
-        if (
-          has(updatedFormValues, fieldName) &&
-          !(
-            _names.array.has(fieldName) &&
-            !options.shouldValidate &&
-            deepEqual(
-              get(previousFormValues, fieldName),
-              get(updatedFormValues, fieldName),
-            )
-          )
-        ) {
+        if (has(updatedFormValues, fieldName)) {
           _setValue(
             fieldName as FieldPath<TFieldValues>,
             get(updatedFormValues, fieldName),
             options,
             true,
             true,
+            previousFormValues,
           );
         }
       }
@@ -2455,9 +2452,15 @@ export function createFormControl<
             FieldPath<TFieldValues>
           > = get(values, fieldName);
 
-          if (isDirty && !isUndefined(existingValue)) {
+          if (
+            isDirty &&
+            (!isUndefined(existingValue) || has(_formValues, fieldName))
+          ) {
             set(values, fieldName, existingValue);
-          } else if (!isDirty && !isUndefined(newValue)) {
+          } else if (
+            !isDirty &&
+            (!isUndefined(newValue) || has(values, fieldName))
+          ) {
             setValue(fieldName as FieldPath<TFieldValues>, newValue);
           }
         }
