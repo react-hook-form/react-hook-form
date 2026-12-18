@@ -1152,6 +1152,24 @@ describe('useFieldArray', () => {
         },
       );
 
+      it('should show the error of an appended row after a later array operation', async () => {
+        render(
+          <App mode="onChange" defaultValues={{ test: [{ value: 'a' }] }} />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+        await act(async () => {});
+
+        expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'swap' }));
+
+        await waitFor(() =>
+          expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
+        );
+      });
+
       it('should not show the error of a new row until it is changed', async () => {
         render(<App mode="onChange" defaultValues={{ test: [] }} />);
 

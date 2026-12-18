@@ -394,6 +394,9 @@ export function useFieldArray<
     control._state.action = false;
     control._state.actionArrayLengths.delete(name);
 
+    const addedIds = _addedIds.current;
+    _addedIds.current = new Set();
+
     isWatched(name, control._names) &&
       control._subjects.state.next({
         ...control._formState,
@@ -431,7 +434,7 @@ export function useFieldArray<
             for (const key of Object.keys(resultError)) {
               if (
                 !Number.isNaN(+key) &&
-                _addedIds.current.has(ids.current[+key]) &&
+                addedIds.has(ids.current[+key]) &&
                 !(existingError && existingError[key])
               ) {
                 delete resultError[key];
