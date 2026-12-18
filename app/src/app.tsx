@@ -45,6 +45,7 @@ import ResetKeepDirty from './resetKeepDirty';
 import ChangeInputType from './changeInputType';
 
 const DevTool = React.lazy(() => import('./devtool'));
+const DevToolDemo = React.lazy(() => import('./devtoolDemo'));
 
 const App = () => {
   return (
@@ -130,6 +131,14 @@ const App = () => {
           element={
             <React.Suspense>
               <DevTool />
+            </React.Suspense>
+          }
+        />
+        <Route
+          path="/devtoolDemo"
+          element={
+            <React.Suspense>
+              <DevToolDemo />
             </React.Suspense>
           }
         />

@@ -304,6 +304,53 @@ describe('useWatch', () => {
     expect(submitData).toEqual({});
   });
 
+  it('return the value of an input registered again with shouldUnregister: true', () => {
+    type FormValue = {
+      test: string;
+    };
+
+    const Watcher = ({ control }: { control: Control<FormValue> }) => {
+      const test = useWatch({
+        control,
+        name: 'test',
+      });
+
+      return <p>{test === undefined ? 'undefined' : test}</p>;
+    };
+
+    const Component = () => {
+      const { register, control } = useForm<FormValue>({
+        defaultValues: {
+          test: 'bill',
+        },
+        shouldUnregister: true,
+      });
+      const [show, setShow] = React.useState(true);
+
+      return (
+        <form>
+          {show && <input {...register('test')} />}
+          <Watcher control={control} />
+          <button type="button" onClick={() => setShow(!show)}>
+            toggle
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    expect(screen.getByText('bill')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByText('undefined')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByText('bill')).toBeVisible();
+  });
+
   it('return defaultValue with shouldUnregister set to true and keepDefaultValues', () => {
     const output: unknown[] = [];
 
@@ -2367,6 +2414,48 @@ describe('useWatch', () => {
 
       expect(await screen.findByText('test')).toBeDefined();
     });
+  });
+
+  it('preserves a function-valued field without invoking it', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { result } = renderHook(() => {
+      const { control, setValue } = useForm({
+        defaultValues: { handler: first },
+      });
+      const handler = useWatch({ control, name: 'handler' });
+
+      return { handler, setValue };
+    });
+
+    expect(result.current.handler).toBe(first);
+    act(() => result.current.setValue('handler', second));
+
+    expect(second).not.toHaveBeenCalled();
+    expect(result.current.handler).toBe(second);
+  });
+
+  it('preserves a function returned by compute when the field changes', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { result } = renderHook(() => {
+      const { control, setValue } = useForm({
+        defaultValues: { mode: 'first' },
+      });
+      const handler = useWatch({
+        control,
+        name: 'mode',
+        compute: (mode) => (mode === 'first' ? first : second),
+      });
+
+      return { handler, setValue };
+    });
+
+    expect(result.current.handler).toBe(first);
+    act(() => result.current.setValue('mode', 'second'));
+
+    expect(second).not.toHaveBeenCalled();
+    expect(result.current.handler).toBe(second);
   });
 
   describe('compute ', () => {

@@ -184,11 +184,11 @@ export function useWatch<TFieldValues extends FieldValues>(
           );
 
           if (!deepEqual(computedFormValues, _computeFormValues.current)) {
-            updateValue(computedFormValues);
+            updateValue(() => computedFormValues);
             _computeFormValues.current = computedFormValues;
           }
         } else {
-          updateValue(formValues);
+          updateValue(() => formValues);
           _computeFormValues.current = formValues;
         }
       }
@@ -218,7 +218,7 @@ export function useWatch<TFieldValues extends FieldValues>(
         () => _getCurrentOutput.current(),
         (currentValue) => {
           const nextValue = cloneObject(currentValue);
-          updateValue(nextValue);
+          updateValue(() => nextValue);
           _computeFormValues.current = nextValue;
         },
       );

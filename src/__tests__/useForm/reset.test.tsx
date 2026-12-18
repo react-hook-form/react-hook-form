@@ -60,6 +60,20 @@ describe('reset', () => {
     expect(await submit()).toEqual({ title: 'kept', enabled: 'yes' });
   });
 
+  it('unregister all fields after reset with keepValues', async () => {
+    const { register, reset, unregister, handleSubmit } = createFormControl({
+      defaultValues: { coupon: 'SPRING' },
+    });
+    const submit = () => handleSubmit((data) => data)();
+    register('coupon');
+
+    reset(undefined, { keepValues: true });
+    expect(await submit()).toEqual({ coupon: 'SPRING' });
+
+    unregister();
+    expect(await submit()).toEqual({});
+  });
+
   it('keeps disabled state consistent with retained registrations after reset', async () => {
     const { register, unregister, reset, handleSubmit } = createFormControl({
       defaultValues: { title: 'kept', enabled: 'yes' },
@@ -2094,6 +2108,87 @@ describe('reset', () => {
     await waitFor(() => {
       screen.getByText('users#1');
     });
+  });
+
+  it('keep a dirty undefined value after reset with keepDirtyValues', () => {
+    type FormValues = {
+      name?: string;
+      other: string;
+    };
+
+    let form: UseFormReturn<FormValues>;
+
+    function App() {
+      form = useForm<FormValues>({
+        defaultValues: { name: 'a', other: 'x' },
+      });
+      const { dirtyFields, isDirty } = form.formState;
+
+      return (
+        <form>
+          <input {...form.register('name')} placeholder="name" />
+          <input {...form.register('other')} placeholder="other" />
+          <p>
+            {JSON.stringify(dirtyFields)} {String(isDirty)}
+          </p>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    act(() => {
+      form.setValue('name', undefined, { shouldDirty: true });
+    });
+    act(() => {
+      form.reset({ name: 'b', other: 'y' }, { keepDirtyValues: true });
+    });
+
+    expect(form.getValues()).toEqual({ name: undefined, other: 'y' });
+    expect(screen.getByPlaceholderText('name')).toHaveValue('');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('y');
+    expect(form.formState.dirtyFields).toEqual({ name: true });
+    expect(form.formState.isDirty).toBe(true);
+  });
+
+  it('clear a field reset to undefined with keepDirtyValues', () => {
+    type FormValues = {
+      name?: string;
+      other: string;
+    };
+
+    let form: UseFormReturn<FormValues>;
+
+    function App() {
+      form = useForm<FormValues>({
+        defaultValues: { name: 'a', other: 'x' },
+      });
+      void form.formState.dirtyFields;
+
+      return (
+        <form>
+          <input {...form.register('name')} placeholder="name" />
+          <input {...form.register('other')} placeholder="other" />
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    act(() => {
+      form.reset({ other: 'y' }, { keepDirtyValues: true });
+    });
+
+    expect(screen.getByPlaceholderText('name')).toHaveValue('a');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('y');
+
+    act(() => {
+      form.reset({ name: undefined, other: 'z' }, { keepDirtyValues: true });
+    });
+
+    expect(form.getValues()).toEqual({ name: undefined, other: 'z' });
+    expect(screen.getByPlaceholderText('name')).toHaveValue('');
+    expect(screen.getByPlaceholderText('other')).toHaveValue('z');
   });
 
   it('keep dirty fields for dynamic controller name when keepDirty and keepDirtyValues are true', async () => {
@@ -4453,5 +4548,689 @@ describe('reset', () => {
     expect(methods!.getValues()).toEqual({ firstName: 'reset' });
     expect(methods!.formState.defaultValues).toEqual({ firstName: 'default' });
     expect(methods!.formState.isDirty).toBe(true);
+  });
+
+  it('keep the form values after reset with keepDirtyValues when shouldUnregister is true', async () => {
+    const onValid = jest.fn();
+    let methods: UseFormReturn<{ name: string; email: string }>;
+
+    function App() {
+      methods = useForm({
+        shouldUnregister: true,
+        defaultValues: { name: 'Ada', email: 'ada@example.com' },
+      });
+      methods.formState.dirtyFields;
+
+      return (
+        <form onSubmit={methods.handleSubmit(onValid)}>
+          <input {...methods.register('name')} placeholder="name" />
+          <input {...methods.register('email')} placeholder="email" />
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByPlaceholderText('name'), {
+      target: { value: 'Ada Lovelace' },
+    });
+
+    act(() => {
+      methods!.reset(
+        { name: 'Ada (server)', email: 'ada@server.example' },
+        { keepDirtyValues: true },
+      );
+    });
+
+    expect(screen.getByPlaceholderText('name')).toHaveValue('Ada Lovelace');
+    expect(screen.getByPlaceholderText('email')).toHaveValue(
+      'ada@server.example',
+    );
+    expect(methods!.getValues()).toEqual({
+      name: 'Ada Lovelace',
+      email: 'ada@server.example',
+    });
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith(
+        { name: 'Ada Lovelace', email: 'ada@server.example' },
+        expect.anything(),
+      ),
+    );
+  });
+
+  describe('trigger right after reset with async resolver', () => {
+    const createGate = () => {
+      const resolvers: Array<() => void> = [];
+
+      return {
+        wait: () => new Promise<void>((resolve) => resolvers.push(resolve)),
+        release: (index = resolvers.length - 1) => resolvers[index](),
+      };
+    };
+
+    it.each(['onChange', 'onSubmit'] as const)(
+      'show resolver errors when trigger() runs right after reset() in %s mode (#14130)',
+      async (mode) => {
+        const gate = createGate();
+        let pending!: Promise<boolean>;
+
+        const App = () => {
+          const {
+            register,
+            reset,
+            trigger,
+            formState: { errors },
+          } = useForm<{ subject: string }>({
+            mode,
+            defaultValues: { subject: 'ok' },
+            resolver: async (values) => {
+              await gate.wait();
+
+              if (values.subject.includes('{{bad}}')) {
+                return {
+                  values: {},
+                  errors: {
+                    subject: {
+                      type: 'validate',
+                      message: 'invalid variable',
+                    },
+                  },
+                };
+              }
+
+              return { values, errors: {} };
+            },
+          });
+
+          return (
+            <form>
+              <input {...register('subject')} />
+              <p>{errors.subject?.message ?? 'no-error'}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  reset({ subject: 'has {{bad}}' });
+                  pending = trigger();
+                }}
+              >
+                reset and trigger
+              </button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'reset and trigger' }),
+        );
+
+        await act(async () => {
+          gate.release();
+          expect(await pending).toBe(false);
+        });
+
+        expect(screen.getByText('invalid variable')).toBeInTheDocument();
+      },
+    );
+
+    it('show resolver error and clear validating state when trigger(name) runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          register,
+          reset,
+          trigger,
+          formState: { errors, isValidating, validatingFields },
+        } = useForm<{ subject: string }>({
+          defaultValues: { subject: 'ok' },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  subject: {
+                    type: 'validate',
+                    message: 'invalid variable',
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('subject')} />
+            <p data-testid="error">{errors.subject?.message ?? 'no-error'}</p>
+            <p data-testid="validating">{String(isValidating)}</p>
+            <p data-testid="validatingFields">
+              {JSON.stringify(validatingFields)}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                reset({ subject: 'has {{bad}}' });
+                pending = trigger('subject');
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      expect(screen.getByTestId('validating')).toHaveTextContent('true');
+      expect(screen.getByTestId('validatingFields')).toHaveTextContent(
+        JSON.stringify({ subject: true }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByTestId('error')).toHaveTextContent('invalid variable');
+      expect(screen.getByTestId('validating')).toHaveTextContent('false');
+      expect(screen.getByTestId('validatingFields')).toHaveTextContent('{}');
+    });
+
+    it('show resolver error for nested field when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          register,
+          reset,
+          trigger,
+          formState: { errors },
+        } = useForm<{ user: { subject: string } }>({
+          defaultValues: { user: { subject: 'ok' } },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.user.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  user: {
+                    subject: {
+                      type: 'validate',
+                      message: 'invalid variable',
+                    },
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('user.subject')} />
+            <p>{errors.user?.subject?.message ?? 'no-error'}</p>
+            <button
+              type="button"
+              onClick={() => {
+                reset({ user: { subject: 'has {{bad}}' } });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('show resolver error for Controller when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const { control, reset, trigger } = useForm<{ subject: string }>({
+          defaultValues: { subject: 'ok' },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  subject: {
+                    type: 'validate',
+                    message: 'invalid variable',
+                  },
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+
+        return (
+          <form>
+            <Controller
+              control={control}
+              name="subject"
+              render={({ field, fieldState }) => (
+                <div>
+                  <input {...field} />
+                  <p>{fieldState.error?.message ?? 'no-error'}</p>
+                </div>
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                reset({ subject: 'has {{bad}}' });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('show resolver error for useFieldArray item when trigger() runs right after reset()', async () => {
+      const gate = createGate();
+      let pending!: Promise<boolean>;
+
+      const App = () => {
+        const {
+          control,
+          register,
+          reset,
+          trigger,
+          formState: { errors },
+        } = useForm<{ items: { subject: string }[] }>({
+          defaultValues: { items: [{ subject: 'ok' }] },
+          resolver: async (values) => {
+            await gate.wait();
+
+            if (values.items[0]?.subject.includes('{{bad}}')) {
+              return {
+                values: {},
+                errors: {
+                  items: [
+                    {
+                      subject: {
+                        type: 'validate',
+                        message: 'invalid variable',
+                      },
+                    },
+                  ],
+                },
+              };
+            }
+
+            return { values, errors: {} };
+          },
+        });
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return (
+          <form>
+            {fields.map((field, index) => (
+              <div key={field.id}>
+                <input {...register(`items.${index}.subject`)} />
+                <p>{errors.items?.[index]?.subject?.message ?? 'no-error'}</p>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                reset({ items: [{ subject: 'has {{bad}}' }] });
+                pending = trigger();
+              }}
+            >
+              reset and trigger
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'reset and trigger' }),
+      );
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(screen.getByText('invalid variable')).toBeInTheDocument();
+    });
+
+    it('discard stale field error when resetField() runs after reset() and form-wide trigger() while pending', async () => {
+      const gate = createGate();
+      let methods!: UseFormReturn<{ subject: string; other: string }>;
+
+      const App = () => {
+        methods = useForm<{ subject: string; other: string }>({
+          defaultValues: { subject: 'ok', other: 'ok' },
+          resolver: async () => {
+            await gate.wait();
+
+            return {
+              values: {},
+              errors: {
+                subject: { type: 'validate', message: 'invalid variable' },
+                other: { type: 'validate', message: 'other error' },
+              },
+            };
+          },
+        });
+        const { errors } = methods.formState;
+
+        return (
+          <form>
+            <input {...methods.register('subject')} />
+            <input {...methods.register('other')} />
+            <p data-testid="subject-error">
+              {errors.subject?.message ?? 'no-error'}
+            </p>
+            <p data-testid="other-error">
+              {errors.other?.message ?? 'no-error'}
+            </p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      let pending!: Promise<boolean>;
+
+      act(() => {
+        methods.reset({ subject: 'has {{bad}}', other: 'bad' });
+        pending = methods.trigger();
+      });
+
+      act(() => {
+        methods.resetField('subject');
+      });
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(false);
+      });
+
+      expect(methods.formState.errors.subject).toBeUndefined();
+      expect(methods.formState.errors.other?.message).toBe('other error');
+    });
+
+    it('discard stale field error when resetField() runs after reset() and named trigger() while pending', async () => {
+      const gate = createGate();
+      let methods!: UseFormReturn<{ subject: string; other: string }>;
+
+      const App = () => {
+        methods = useForm<{ subject: string; other: string }>({
+          defaultValues: { subject: 'ok', other: 'ok' },
+          resolver: async () => {
+            await gate.wait();
+
+            return {
+              values: {},
+              errors: {
+                subject: { type: 'validate', message: 'invalid variable' },
+              },
+            };
+          },
+        });
+        const { errors } = methods.formState;
+
+        return (
+          <form>
+            <input {...methods.register('subject')} />
+            <input {...methods.register('other')} />
+            <p data-testid="subject-error">
+              {errors.subject?.message ?? 'no-error'}
+            </p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      let pending!: Promise<boolean>;
+
+      act(() => {
+        methods.reset({ subject: 'has {{bad}}', other: 'bad' });
+        pending = methods.trigger('subject');
+      });
+
+      act(() => {
+        methods.resetField('subject');
+      });
+
+      await act(async () => {
+        gate.release();
+        expect(await pending).toBe(true);
+      });
+
+      expect(methods.formState.errors.subject).toBeUndefined();
+    });
+  });
+
+  describe('field array registrations', () => {
+    type Row = { name: string };
+    const original = [{ name: 'original' }];
+    const twoRows = [{ name: 'first' }, { name: 'second' }];
+    const newDefaults = { items: [{ name: 'server' }] };
+    const arrayRules = { minLength: 2 };
+
+    const renderItems = (items: Row[], rules?: typeof arrayRules) => {
+      const { result } = renderHook(() => {
+        const form = useForm({ defaultValues: { items } });
+        const { errors, dirtyFields } = form.formState;
+        return { ...form, errors, dirtyFields };
+      });
+      const { control } = result.current;
+
+      // Render separately so a form state update cannot re-register the array.
+      const Items = () => {
+        const { fields } = useFieldArray({ control, name: 'items', rules });
+        return <p>{fields.map((field) => field.name).join(', ')}</p>;
+      };
+      render(<Items />);
+      return result;
+    };
+
+    it('update fields with setValue and setValues after reset with keepValues', () => {
+      const { reset, setValue, setValues } = renderItems([]).current;
+      act(() => reset(newDefaults, { keepValues: true }));
+
+      act(() => setValue('items', [{ name: 'from setValue' }]));
+      expect(screen.getByText('from setValue')).toBeVisible();
+
+      act(() => setValues({ items: [{ name: 'from setValues' }] }));
+      expect(screen.getByText('from setValues')).toBeVisible();
+    });
+
+    it('validate array rules and keep row errors after reset with keepValues', async () => {
+      const result = renderItems(original, arrayRules);
+      const { reset, handleSubmit, setError, trigger } = result.current;
+      const onValid = jest.fn();
+
+      act(() => reset(newDefaults, { keepValues: true }));
+      await act(async () => handleSubmit(onValid)());
+      expect(onValid).not.toHaveBeenCalled();
+      expect(result.current.errors.items?.root?.type).toBe('minLength');
+
+      act(() => setError('items.0.name', { type: 'manual' }));
+      await act(async () => {
+        expect(await trigger('items')).toBe(false);
+      });
+      const { items } = result.current.errors;
+      expect(items?.root?.type).toBe('minLength');
+      expect(items?.[0]?.name?.type).toBe('manual');
+    });
+
+    it('keep isValid false when values prop changes with keepValues', async () => {
+      const { result, rerender } = renderHook(
+        (values: { items: Row[] }) => {
+          const { control, formState } = useForm({
+            values,
+            mode: 'onChange',
+            resetOptions: { keepValues: true },
+          });
+          useFieldArray({ control, name: 'items', rules: arrayRules });
+          return formState.isValid;
+        },
+        { initialProps: { items: original } },
+      );
+
+      await act(async () => rerender({ items: twoRows }));
+
+      expect(result.current).toBe(false);
+    });
+
+    it('update untouched rows of an array with rules when values prop changes with keepDirtyValues', async () => {
+      const App = ({ values }: { values: { items: Row[] } }) => {
+        const { control, register } = useForm({
+          values,
+          resetOptions: { keepDirtyValues: true },
+        });
+        const { fields } = useFieldArray({
+          control,
+          name: 'items',
+          rules: arrayRules,
+        });
+
+        return (
+          <form>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.name`)} />
+            ))}
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App values={{ items: twoRows }} />);
+
+      fireEvent.change(screen.getAllByRole('textbox')[0], {
+        target: { value: 'edited' },
+      });
+
+      rerender(
+        <App
+          values={{ items: [{ name: 'server 1' }, { name: 'server 2' }] }}
+        />,
+      );
+
+      await waitFor(() =>
+        expect(screen.getAllByRole('textbox')[1]).toHaveValue('server 2'),
+      );
+      expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
+    });
+
+    it.each([[[]], [null]])(
+      'keep an array with rules cleared to %p after reset with keepDirtyValues',
+      (cleared) => {
+        const result = renderItems(twoRows, arrayRules);
+
+        act(() =>
+          result.current.setValue('items', cleared as unknown as Row[], {
+            shouldDirty: true,
+          }),
+        );
+        act(() => result.current.reset(newDefaults, { keepDirtyValues: true }));
+
+        expect(result.current.getValues('items')).toEqual(cleared);
+        expect(screen.queryByText('server')).not.toBeInTheDocument();
+      },
+    );
+
+    it('keep dirtyFields per row for an array with rules after reset with keepValues', () => {
+      const result = renderItems(twoRows, arrayRules);
+      const { reset, setValue } = result.current;
+
+      act(() => {
+        reset({ items: [{ name: 'a' }, { name: 'b' }] }, { keepValues: true });
+      });
+      act(() => setValue('items.0.name', 'a', { shouldDirty: true }));
+
+      expect(result.current.dirtyFields.items).toEqual([
+        undefined,
+        { name: true },
+      ]);
+    });
+
+    it.each([{ keepDirtyValues: true }, { keepFieldsRef: true }])(
+      'update fields synchronously after reset with %j',
+      (options) => {
+        const { reset, setValue } = renderItems(original).current;
+
+        act(() => {
+          reset(newDefaults, options);
+          setValue('items', [{ name: 'updated' }]);
+        });
+
+        expect(screen.getByText('updated')).toBeVisible();
+      },
+    );
+
+    it('unregister the array on unmount after reset with keepValues', () => {
+      const { control, reset } = createFormControl<{ items: Row[] }>();
+      const { unmount } = renderHook(() =>
+        useFieldArray({ control, name: 'items', shouldUnregister: true }),
+      );
+
+      act(() => reset(newDefaults, { keepValues: true }));
+      expect(control._names.array.has('items')).toBe(true);
+
+      unmount();
+      expect(control._names.array.has('items')).toBe(false);
+    });
   });
 });

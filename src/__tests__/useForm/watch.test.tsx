@@ -629,4 +629,35 @@ describe('watch', () => {
       expect(getValue).toBe('Mike');
     });
   });
+
+  it('re-render a watched nested field when its parent object is set', () => {
+    const Component = () => {
+      const { register, watch, setValue } = useForm({
+        defaultValues: { user: { name: 'bill', age: '20' } },
+      });
+      const name = watch('user.name');
+
+      return (
+        <>
+          <input {...register('user.name')} />
+          <p>{name}</p>
+          <button
+            type="button"
+            onClick={() => setValue('user', { name: 'luo', age: '21' })}
+          >
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    expect(screen.getByText('bill')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByRole('textbox')).toHaveValue('luo');
+    expect(screen.getByText('luo')).toBeVisible();
+  });
 });

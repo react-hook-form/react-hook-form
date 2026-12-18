@@ -64,7 +64,7 @@ Please follow the coding style of the project. React Hook Form uses eslint and p
 
 ## Documentation
 
-In case you want to change the `README.md`, please instead modify the `docs/Template.md` file, as the README is generated from it upon committing.
+To change the repository `README.md`, edit it directly.
 
 ## License
 

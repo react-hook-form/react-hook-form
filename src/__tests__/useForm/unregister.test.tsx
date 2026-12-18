@@ -949,5 +949,47 @@ describe('unregister', () => {
         'add an item',
       );
     });
+
+    it('not apply form-wide trigger resolver error to a field unregistered and registered again while pending', async () => {
+      let resolveResolver!: () => void;
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({
+          resolver: async () => {
+            await new Promise<void>((resolve) => {
+              resolveResolver = resolve;
+            });
+
+            return {
+              values: {},
+              errors: {
+                company: { type: 'validate', message: 'name is taken' },
+                owner: { type: 'validate', message: 'name is taken' },
+              },
+            };
+          },
+        });
+        form.formState.errors;
+        return form;
+      });
+      result.current.register('company');
+      result.current.register('owner');
+
+      let pending!: Promise<boolean>;
+      await act(async () => {
+        pending = result.current.trigger();
+      });
+      act(() => {
+        result.current.unregister('company');
+        result.current.register('company');
+      });
+      await act(async () => {
+        resolveResolver();
+      });
+
+      expect(await pending).toBe(false);
+      expect(result.current.formState.errors).toEqual({
+        owner: expect.objectContaining({ message: 'name is taken' }),
+      });
+    });
   });
 });

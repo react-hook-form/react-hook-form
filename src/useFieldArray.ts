@@ -16,6 +16,7 @@ import get from './utils/get';
 import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
+import isFocusable from './utils/isFocusable';
 import isNullOrUndefined from './utils/isNullOrUndefined';
 import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
@@ -85,6 +86,12 @@ export function useFieldArray<
   );
 
   const _actioned = React.useRef(false);
+  const _addedIds = React.useRef(new Set<string>());
+  const generateAddedId = () => {
+    const id = generateId();
+    _addedIds.current.add(id);
+    return id;
+  };
 
   const { resyncIfNeeded, snapshot } =
     useResyncOnReconnect(getCurrentFieldArray);
@@ -145,7 +152,7 @@ export function useFieldArray<
           if (Array.isArray(fieldValues)) {
             setFields(fieldValues);
             ids.current = fieldValues.map(generateId);
-          } else if (!fieldArrayName) {
+          } else {
             setFields([]);
             ids.current = [];
           }
@@ -189,7 +196,7 @@ export function useFieldArray<
       updatedFieldArrayValues.length - 1,
       options,
     );
-    ids.current = appendAt(ids.current, appendValue.map(generateId));
+    ids.current = appendAt(ids.current, appendValue.map(generateAddedId));
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, appendAt, {
@@ -213,7 +220,7 @@ export function useFieldArray<
       prependValue,
     );
     control._names.focus = getFocusFieldName(name, 0, options);
-    ids.current = prependAt(ids.current, prependValue.map(generateId));
+    ids.current = prependAt(ids.current, prependValue.map(generateAddedId));
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, prependAt, {
@@ -226,14 +233,19 @@ export function useFieldArray<
       return;
     }
 
-    const updatedFieldArrayValues: Partial<
-      FieldArray<TFieldValues, TFieldArrayName>
-    >[] = removeArrayAt(control._getFieldArray(name), index);
-    ids.current = removeArrayAt(ids.current, index);
+    const values: Partial<FieldArray<TFieldValues, TFieldArrayName>>[] =
+      control._getFieldArray(name);
+    const indexes = isUndefined(index)
+      ? undefined
+      : convertToArrayPayload(index).map((i) =>
+          i < 0 ? Math.max(0, values.length + i) : i,
+        );
+    const updatedFieldArrayValues = removeArrayAt(values, indexes);
+    ids.current = removeArrayAt(ids.current, indexes);
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, removeArrayAt, {
-      argA: index,
+      argA: indexes,
     });
   };
 
@@ -255,7 +267,11 @@ export function useFieldArray<
       insertValue,
     );
     control._names.focus = getFocusFieldName(name, index, options);
-    ids.current = insertAt(ids.current, index, insertValue.map(generateId));
+    ids.current = insertAt(
+      ids.current,
+      index,
+      insertValue.map(generateAddedId),
+    );
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, insertAt, {
@@ -366,6 +382,9 @@ export function useFieldArray<
     control._state.action = false;
     control._state.actionArrayLengths.delete(name);
 
+    const addedIds = _addedIds.current;
+    _addedIds.current = new Set();
+
     isWatched(name, control._names) &&
       control._subjects.state.next({
         ...control._formState,
@@ -392,16 +411,29 @@ export function useFieldArray<
           if (isStale()) {
             return;
           }
-          const error: FieldError | undefined = get(result.errors, name);
-          const isUntouchedRowError =
-            validationModes.isOnTouch &&
-            !control._formState.isSubmitted &&
-            error &&
-            Object.keys(error).some((key) => !Number.isNaN(+key));
-          if (
-            !isUntouchedRowError &&
-            !deepEqual(get(control._formState.errors, name), error, true)
-          ) {
+          const existingError: Record<string, unknown> | undefined = get(
+            control._formState.errors,
+            name,
+          );
+          const resultError: Record<string, unknown> | undefined = cloneObject(
+            get(result.errors, name),
+          );
+          if (resultError) {
+            for (const key of Object.keys(resultError)) {
+              if (
+                !Number.isNaN(+key) &&
+                addedIds.has(ids.current[+key]) &&
+                !(existingError && existingError[key])
+              ) {
+                delete resultError[key];
+              }
+            }
+          }
+          const error: FieldError | undefined =
+            resultError && Object.keys(resultError).length
+              ? (resultError as FieldError)
+              : undefined;
+          if (!deepEqual(existingError, error, true)) {
             if (error) {
               isObject(error) &&
               !Object.keys(error).some((key) => !Number.isNaN(+key))
@@ -472,7 +504,7 @@ export function useFieldArray<
         if (
           control._names.focus &&
           key.startsWith(control._names.focus) &&
-          ref.focus
+          isFocusable(ref)
         ) {
           ref.focus();
           return 1;
@@ -487,7 +519,15 @@ export function useFieldArray<
   }, [fields, name, control, disabled]);
 
   React.useEffect(() => {
+    const updateMounted = (name: InternalFieldName, value: boolean) => {
+      const field: Field = get(control._fields, name);
+      if (field && field._f) {
+        field._f.mount = value;
+      }
+    };
+
     if (!disabled) {
+      updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);
     }
@@ -503,12 +543,6 @@ export function useFieldArray<
       const shouldKeepFieldArrayValues = !(
         control._options.shouldUnregister || shouldUnregister
       );
-      const updateMounted = (name: InternalFieldName, value: boolean) => {
-        const field: Field = get(control._fields, name);
-        if (field && field._f) {
-          field._f.mount = value;
-        }
-      };
 
       if (_actioned.current && shouldKeepFieldArrayValues) {
         control._subjects.state.next({

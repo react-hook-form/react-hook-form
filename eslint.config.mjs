@@ -17,7 +17,6 @@ export default tseslint.config(
       'src/types/global.d.ts',
       '!.*.js',
       'reports',
-      'scripts/README',
     ],
   },
   reactPlugin.configs.flat.recommended,

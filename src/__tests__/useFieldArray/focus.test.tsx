@@ -1,6 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import type { Control } from '../../types';
+import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import noop from '../../utils/noop';
@@ -253,5 +255,111 @@ describe('useFieldArray focus', () => {
     fireEvent.click(screen.getByRole('button', { name: /append/i }));
 
     expect(document.activeElement).toEqual(screen.getAllByRole('checkbox')[1]);
+  });
+
+  it('should not focus the stale ref of an unmounted field after values shrink and append', async () => {
+    type FormValues = { items: { value: string }[] };
+
+    const staleFocus = jest.fn();
+
+    const Handle = React.forwardRef<{ focus: () => void }, { name: string }>(
+      ({ name }, ref) => {
+        const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+        React.useImperativeHandle(ref, () => ({
+          focus: () => {
+            if (!inputRef.current) {
+              // an imperative handle such as MUI Select's would throw here
+              staleFocus(name);
+              return;
+            }
+            inputRef.current.focus();
+          },
+        }));
+
+        return <input ref={inputRef} name={name} />;
+      },
+    );
+    Handle.displayName = 'Handle';
+
+    const Item = ({
+      control,
+      index,
+    }: {
+      control: Control<FormValues>;
+      index: number;
+    }) => {
+      const { field } = useController({
+        control,
+        name: `items.${index}.value`,
+      });
+      const [ready, setReady] = React.useState(false);
+
+      // the input is only rendered after a first effect,
+      // like a select that loads its options before rendering
+      React.useEffect(() => {
+        setReady(true);
+      }, []);
+
+      return ready ? <Handle ref={field.ref} name={field.name} /> : null;
+    };
+
+    const Form = ({ values }: { values: FormValues }) => {
+      const { control, setFocus } = useForm<FormValues>({ values });
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <Item key={field.id} control={control} index={index} />
+          ))}
+          <button type="button" onClick={() => append({ value: '' })}>
+            append
+          </button>
+          <button type="button" onClick={() => setFocus('items.1.value')}>
+            focus
+          </button>
+        </form>
+      );
+    };
+
+    const App = () => {
+      const [values, setValues] = React.useState<FormValues>({
+        items: [{ value: 'a' }, { value: 'b' }],
+      });
+
+      return (
+        <>
+          <Form values={values} />
+          <button
+            type="button"
+            onClick={() => setValues({ items: [{ value: 'a' }] })}
+          >
+            shrink
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    expect(await screen.findAllByRole('textbox')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'shrink' }));
+
+    await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+    await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(2));
+
+    expect(staleFocus).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'focus' }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toEqual(screen.getAllByRole('textbox')[1]),
+    );
+    expect(staleFocus).not.toHaveBeenCalled();
   });
 });

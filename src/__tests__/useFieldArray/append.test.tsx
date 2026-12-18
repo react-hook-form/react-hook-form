@@ -314,6 +314,49 @@ describe('append', () => {
     expect(document.activeElement).toEqual(inputs[2]);
   });
 
+  it.each([
+    { label: 'a hidden input', inputProps: { type: 'hidden' }, options: {} },
+    { label: 'a disabled input', inputProps: {}, options: { disabled: true } },
+  ])(
+    'focus the first focusable input of the appended row when it starts with $label',
+    ({ inputProps, options }) => {
+      const Component = () => {
+        const { register, control } = useForm<{
+          test: { id: string; value: string }[];
+        }>({
+          defaultValues: { test: [{ id: '1', value: '1' }] },
+        });
+        const { fields, append } = useFieldArray({ control, name: 'test' });
+
+        return (
+          <form>
+            {fields.map((field, i) => (
+              <div key={field.id}>
+                <input {...inputProps} {...register(`test.${i}.id`, options)} />
+                <input
+                  aria-label={`value ${i}`}
+                  {...register(`test.${i}.value`)}
+                />
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => append({ id: '2', value: '' })}
+            >
+              append
+            </button>
+          </form>
+        );
+      };
+
+      render(<Component />);
+
+      fireEvent.click(screen.getByRole('button', { name: /append/i }));
+
+      expect(screen.getByLabelText('value 1')).toHaveFocus();
+    },
+  );
+
   it('not focus if shouldFocus is false', () => {
     const Component = () => {
       const { register, control } = useForm<{

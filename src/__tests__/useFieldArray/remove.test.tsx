@@ -1915,6 +1915,49 @@ describe('remove', () => {
     });
   });
 
+  it.each([{ indexes: [0, -1] }, { indexes: [-1, 2, 0] }])(
+    'resolve $indexes against the original rows before removing them',
+    ({ indexes }) => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            test: [{ value: 'a' }, { value: 'b' }, { value: 'c' }],
+          },
+        });
+        return useFieldArray({ control: form.control, name: 'test' });
+      });
+      const middle = result.current.fields[1];
+      const original = [...indexes];
+
+      act(() => result.current.remove(indexes));
+
+      expect(result.current.fields).toEqual([middle]);
+      expect(indexes).toEqual(original);
+    },
+  );
+
+  it('keep errors and touched state on earlier rows when removing the last row', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+      });
+      const { remove } = useFieldArray({ control: form.control, name: 'test' });
+      return { form, remove };
+    });
+    const { form, remove } = result.current;
+    act(() => {
+      form.setValue('test.0.value', 'a', { shouldTouch: true });
+      form.setError('test.0.value', { type: 'required' });
+    });
+    act(() => remove(-1));
+
+    expect(form.getFieldState('test.0.value')).toMatchObject({
+      error: { type: 'required' },
+      isTouched: true,
+    });
+    expect(form.getValues('test')).toEqual([{ value: 'a' }]);
+  });
+
   it('ignore duplicated indexes and keep the passed indexes unchanged', () => {
     const { result } = renderHook(() => {
       const form = useForm<{ test: { value: string }[] }>({
