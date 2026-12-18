@@ -349,6 +349,30 @@ describe('explicit undefined values', () => {
     expect(screen.getByText('value: undefined')).toBeVisible();
   });
 
+  it('should show the default after setValue to undefined with shouldUnregister', () => {
+    let methods: ReturnType<typeof useForm<FormValues>>;
+
+    const Input = () => {
+      const { field } = useController({ control: methods.control, name: 'a' });
+      return <p>value: {String(field.value)}</p>;
+    };
+
+    const Form = () => {
+      methods = useForm<FormValues>({
+        shouldUnregister: true,
+        defaultValues: { a: 'init' },
+      });
+      return <Input />;
+    };
+
+    render(<Form />);
+
+    act(() => methods.setValue('a', undefined));
+
+    expect(methods.getValues('a')).toBeUndefined();
+    expect(screen.getByText('value: init')).toBeVisible();
+  });
+
   it('should fill undefined from the default when a useController mounts', () => {
     const { result: form } = renderHook(() =>
       useForm<FormValues>({ defaultValues: { a: 'init' } }),
