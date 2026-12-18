@@ -2446,6 +2446,9 @@ export function createFormControl<
           ),
         ]);
         for (const fieldName of fieldsToCheck) {
+          if (fieldArrayNames.has(fieldName)) {
+            continue;
+          }
           const isDirty = get(_formState.dirtyFields, fieldName);
           const existingValue = get(_formValues, fieldName);
           const newValue: FieldPathValue<

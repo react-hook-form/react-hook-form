@@ -5138,6 +5138,45 @@ describe('reset', () => {
       expect(result.current).toBe(false);
     });
 
+    it('update untouched rows of an array with rules when values prop changes with keepDirtyValues', async () => {
+      const App = ({ values }: { values: { items: Row[] } }) => {
+        const { control, register } = useForm({
+          values,
+          resetOptions: { keepDirtyValues: true },
+        });
+        const { fields } = useFieldArray({
+          control,
+          name: 'items',
+          rules: arrayRules,
+        });
+
+        return (
+          <form>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.name`)} />
+            ))}
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App values={{ items: twoRows }} />);
+
+      fireEvent.change(screen.getAllByRole('textbox')[0], {
+        target: { value: 'edited' },
+      });
+
+      rerender(
+        <App
+          values={{ items: [{ name: 'server 1' }, { name: 'server 2' }] }}
+        />,
+      );
+
+      await waitFor(() =>
+        expect(screen.getAllByRole('textbox')[1]).toHaveValue('server 2'),
+      );
+      expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
+    });
+
     it('keep dirtyFields per row for an array with rules after reset with keepValues', () => {
       const result = renderItems(twoRows, arrayRules);
       const { reset, setValue } = result.current;
