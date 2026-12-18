@@ -91,6 +91,12 @@ export function useFieldArray<
   );
 
   const _actioned = React.useRef(false);
+  const _addedIds = React.useRef(new Set<string>());
+  const generateAddedId = () => {
+    const id = generateId();
+    _addedIds.current.add(id);
+    return id;
+  };
 
   const { resyncIfNeeded, snapshot } =
     useResyncOnReconnect(getCurrentFieldArray);
@@ -199,7 +205,7 @@ export function useFieldArray<
       updatedFieldArrayValues.length - 1,
       options,
     );
-    ids.current = appendAt(ids.current, appendValue.map(generateId));
+    ids.current = appendAt(ids.current, appendValue.map(generateAddedId));
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, appendAt, {
@@ -223,7 +229,7 @@ export function useFieldArray<
       prependValue,
     );
     control._names.focus = getFocusFieldName(name, 0, options);
-    ids.current = prependAt(ids.current, prependValue.map(generateId));
+    ids.current = prependAt(ids.current, prependValue.map(generateAddedId));
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, prependAt, {
@@ -271,7 +277,11 @@ export function useFieldArray<
       insertValue,
     );
     control._names.focus = getFocusFieldName(name, index, options);
-    ids.current = insertAt(ids.current, index, insertValue.map(generateId));
+    ids.current = insertAt(
+      ids.current,
+      index,
+      insertValue.map(generateAddedId),
+    );
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, insertAt, {
@@ -421,6 +431,7 @@ export function useFieldArray<
             for (const key of Object.keys(resultError)) {
               if (
                 !Number.isNaN(+key) &&
+                _addedIds.current.has(ids.current[+key]) &&
                 !(existingError && existingError[key])
               ) {
                 delete resultError[key];

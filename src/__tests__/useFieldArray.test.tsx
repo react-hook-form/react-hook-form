@@ -1101,7 +1101,7 @@ describe('useFieldArray', () => {
             return { values: {}, errors: fieldErrors };
           },
         });
-        const { fields, append, remove } = useFieldArray({
+        const { fields, append, remove, swap, move } = useFieldArray({
           name: 'test',
           control,
         });
@@ -1123,10 +1123,34 @@ describe('useFieldArray', () => {
             <button type="button" onClick={() => append({ value: '' })}>
               append
             </button>
+            <button type="button" onClick={() => swap(0, 1)}>
+              swap
+            </button>
+            <button type="button" onClick={() => move(0, 1)}>
+              move
+            </button>
             <button>submit</button>
           </form>
         );
       };
+
+      it.each(['remove 0', 'swap', 'move'])(
+        'should show the error of an existing row after %s',
+        async (action) => {
+          render(
+            <App
+              mode="onChange"
+              defaultValues={{ test: [{ value: 'a' }, { value: '' }] }}
+            />,
+          );
+
+          fireEvent.click(screen.getByRole('button', { name: action }));
+
+          await waitFor(() =>
+            expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
+          );
+        },
+      );
 
       it('should not show the error of a new row until it is changed', async () => {
         render(<App mode="onChange" defaultValues={{ test: [] }} />);

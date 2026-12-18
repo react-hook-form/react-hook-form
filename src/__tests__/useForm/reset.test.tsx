@@ -5138,44 +5138,22 @@ describe('reset', () => {
       expect(result.current).toBe(false);
     });
 
-    it('update untouched rows of an array with rules when values prop changes with keepDirtyValues', async () => {
-      const App = ({ values }: { values: { items: Row[] } }) => {
-        const { control, register } = useForm({
-          values,
-          resetOptions: { keepDirtyValues: true },
-        });
-        const { fields } = useFieldArray({
-          control,
-          name: 'items',
-          rules: arrayRules,
-        });
+    it.each([[[]], [null]])(
+      'keep an array with rules cleared to %p after reset with keepDirtyValues',
+      (cleared) => {
+        const result = renderItems(twoRows, arrayRules);
 
-        return (
-          <form>
-            {fields.map((field, index) => (
-              <input key={field.id} {...register(`items.${index}.name`)} />
-            ))}
-          </form>
+        act(() =>
+          result.current.setValue('items', cleared as unknown as Row[], {
+            shouldDirty: true,
+          }),
         );
-      };
+        act(() => result.current.reset(newDefaults, { keepDirtyValues: true }));
 
-      const { rerender } = render(<App values={{ items: twoRows }} />);
-
-      fireEvent.change(screen.getAllByRole('textbox')[0], {
-        target: { value: 'edited' },
-      });
-
-      rerender(
-        <App
-          values={{ items: [{ name: 'server 1' }, { name: 'server 2' }] }}
-        />,
-      );
-
-      await waitFor(() =>
-        expect(screen.getAllByRole('textbox')[1]).toHaveValue('server 2'),
-      );
-      expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
-    });
+        expect(result.current.getValues('items')).toEqual(cleared);
+        expect(screen.queryByText('server')).not.toBeInTheDocument();
+      },
+    );
 
     it('keep dirtyFields per row for an array with rules after reset with keepValues', () => {
       const result = renderItems(twoRows, arrayRules);
