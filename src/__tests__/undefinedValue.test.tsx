@@ -299,6 +299,31 @@ describe('explicit undefined values', () => {
     expect(methods.getValues('a')).toBeUndefined();
   });
 
+  it('should show the useController defaultValue after setValue to undefined', () => {
+    let methods: ReturnType<typeof useForm<FormValues>>;
+
+    const Input = () => {
+      const { field } = useController({
+        control: methods.control,
+        name: 'a',
+        defaultValue: 'prop',
+      });
+      return <p>value: {String(field.value)}</p>;
+    };
+
+    const Form = () => {
+      methods = useForm<FormValues>({ defaultValues: { a: undefined } });
+      return <Input />;
+    };
+
+    render(<Form />);
+
+    act(() => methods.setValue('a', undefined));
+
+    expect(methods.getValues('a')).toBeUndefined();
+    expect(screen.getByText('value: prop')).toBeVisible();
+  });
+
   it('should fill an undefined value with the useController defaultValue', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
