@@ -19,9 +19,27 @@ jobs:
           pnpm type
 
       - name: Test
+        id: jest
+        run: pnpm run test --ci --json --outputFile=node_modules/jest-results.json
+
+      - name: Check for failed assertions
+        if: failure() && steps.jest.outcome == 'failure'
+        id: assertions
         run: |
-          pnpm run test --ci
-          pnpm test:type
+          if [[ -f node_modules/jest-results.json ]] && jq -e '.numFailedTests > 0' node_modules/jest-results.json > /dev/null; then
+            echo 'failed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summarize failed Jest assertions
+        if: failure() && steps.assertions.outputs.failed == 'true'
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a
+        with:
+          report: node_modules/jest-results.json
+          token: ''
+
+      - name: Test types
+        run: pnpm test:type
 
       - name: Bundle watch
         run: |
