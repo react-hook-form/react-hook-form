@@ -1204,8 +1204,9 @@ describe('useFieldArray', () => {
         fireEvent.click(screen.getByRole('button', { name: 'remove 0' }));
 
         await waitFor(() =>
-          expect(screen.queryByText(/is required/)).not.toBeInTheDocument(),
+          expect(screen.getByText('Item 0 is required')).toBeInTheDocument(),
         );
+        expect(screen.getAllByRole('textbox')).toHaveLength(1);
       });
 
       it('should show a root error but not the error of a new row', async () => {
