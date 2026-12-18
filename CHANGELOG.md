@@ -1,5 +1,37 @@
 # Changelog
 
+## [7.94.0] - 2026-12-19
+
+### Changed
+
+- Improve performance of `useForm` by avoiding form value copies on every state notification
+- Improve performance of `unregister` and `shouldUnregister` by unregistering fields and notifying state in one pass
+
+### Fixed
+
+- `reset` with `keepDirtyValues` submitting an empty object when `shouldUnregister` is true
+- `reset` with `keepDirtyValues` dropping a dirty `undefined` value
+- `reset` with `keepDirtyValues` not updating untouched rows of a field array with rules
+- `reset` with `keepValues` preventing `unregister` from removing fields
+- `reset` dropping field array names when registrations are kept
+- `trigger` not showing resolver errors right after `reset`
+- `useFieldArray` showing resolver errors on a newly appended untouched row
+- `useFieldArray` array rules not validating after the hook remounts
+- `useFieldArray` resolving negative `remove` indexes against the updated rows
+- `useFieldArray` keeping stale rows when the array is set to `null`
+- `setValues` keeping the values passed in by reference
+- `setValues` remounting the rows of an unchanged field array
+- `setValues` changing row IDs when validating an unchanged field array
+- `setValue` splitting `File` and `Blob` values in `dirtyFields`
+- `isValid` checks discarding a form-level `validate` result
+- `register` keeping the stale ref of an unmounted field on remount
+- `watch` not re-rendering a watched nested field when its parent is set
+- `useWatch` invoking function values
+- `useWatch` not showing a field's value after it re-registers with `shouldUnregister`
+- `useForm` not initializing `formState` from an external `formControl`
+- `min` and `max` rejecting time values in a range that wraps past midnight
+- Focusing hidden and disabled inputs
+
 ## [7.93.0] - 2026-12-06
 
 ### Added
