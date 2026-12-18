@@ -51,6 +51,8 @@ describe('has', () => {
     expect(has({ bill: 'test' }, '')).toBeFalsy();
     expect(has({ bill: 'test' }, undefined)).toBeFalsy();
     expect(has({ bill: 'test' }, null)).toBeFalsy();
+    expect(has({ bill: 'test' }, '.')).toBeFalsy();
+    expect(has({ bill: 'test' }, '[]')).toBeFalsy();
     expect(has(undefined, 'bill')).toBeFalsy();
     expect(has(null, 'bill')).toBeFalsy();
     expect(has('bill', 'bill')).toBeFalsy();

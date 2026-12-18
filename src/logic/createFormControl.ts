@@ -242,7 +242,6 @@ export function createFormControl<
   let _resetCallId = 0;
   let _registerCallId = 0;
   const _registerCallIds: Record<InternalFieldName, number> = {};
-  const _placeholderNames = new Set<InternalFieldName>();
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -371,16 +370,6 @@ export function createFormControl<
     }
   };
 
-  const _deletePlaceholders = (name: InternalFieldName) => {
-    _placeholderNames.delete(name);
-
-    for (const placeholderName of _placeholderNames) {
-      if (placeholderName.startsWith(`${name}.`)) {
-        _placeholderNames.delete(placeholderName);
-      }
-    }
-  };
-
   const _setFieldArray: BatchFieldArrayUpdate = (
     name,
     values = [],
@@ -389,8 +378,6 @@ export function createFormControl<
     shouldSetValues = true,
     shouldUpdateFieldsAndState = true,
   ) => {
-    _deletePlaceholders(name);
-
     if (args && method && !_options.disabled) {
       _state.action = true;
       _state.keepIsValid = false;
@@ -588,11 +575,7 @@ export function createFormControl<
         name,
         hasValue ? value : get(_defaultValues, name),
       );
-      const hasDefaultValue =
-        !isUndefined(defaultValue) ||
-        (!wasUnsetInFormValues && !_placeholderNames.has(name)) ||
-        hasValue ||
-        has(_defaultValues, name);
+      const hasDefaultValue = !isUndefined(defaultValue) || hasValue;
 
       const isEditedBeforeReady = !!ref && !_formState.isReady && isEdited(ref);
 
@@ -607,12 +590,6 @@ export function createFormControl<
           : getFieldValue(field._f);
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
-          if (!isUndefined(fieldValue) || hasValue) {
-            _placeholderNames.delete(name);
-          } else if (wasUnsetInFormValues) {
-            _placeholderNames.add(name);
-          }
-
           if (
             _isTracked('dirtyFields') &&
             !deepEqual(get(_formValues, name), fieldValue)
@@ -1336,13 +1313,7 @@ export function createFormControl<
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
     const isValueUnchanged =
-      has(_formValues, name) &&
-      !_placeholderNames.has(name) &&
-      deepEqual(previousValue, cloneValue);
-
-    isObject(cloneValue) || Array.isArray(cloneValue)
-      ? _deletePlaceholders(name)
-      : _placeholderNames.delete(name);
+      has(_formValues, name) && deepEqual(previousValue, cloneValue);
 
     if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
@@ -2125,13 +2096,7 @@ export function createFormControl<
     });
 
     if (!field || shouldRevalidateRemount) {
-      updateValidAndValue(
-        name,
-        true,
-        options.value,
-        undefined,
-        has(options, 'value'),
-      );
+      updateValidAndValue(name, true, options.value);
     }
 
     return {
@@ -2413,7 +2378,6 @@ export function createFormControl<
     keepStateOptions = {},
   ) => {
     _resetCallId++;
-    keepStateOptions.keepValues || _placeholderNames.clear();
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);

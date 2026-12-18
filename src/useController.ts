@@ -26,16 +26,6 @@ import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
 import { useWatch } from './useWatch';
 
-const withValue = <T extends object, V>(rules: T | undefined, value: V) => {
-  const options: T & { value?: V } = { ...(rules as T), value };
-
-  if (isUndefined(value)) {
-    delete options.value;
-  }
-
-  return options;
-};
-
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.
  * Re-renders are isolated to the hook level.
@@ -102,12 +92,11 @@ export function useController<
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...withValue(
-        props.rules,
+      ...props.rules,
+      value:
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
           : value,
-      ),
       ...(isBoolean(props.disabled) ? { disabled: props.disabled } : {}),
     }),
   );
@@ -150,10 +139,10 @@ export function useController<
       const value = getEventValue(event) as FieldPathValue<TFieldValues, TName>;
 
       if (!get(control._fields, name)) {
-        _registerProps.current = control.register(
-          name,
-          withValue(_props.current.rules, value),
-        );
+        _registerProps.current = control.register(name, {
+          ..._props.current.rules,
+          value,
+        });
       }
 
       return _registerProps.current.onChange({
@@ -174,10 +163,10 @@ export function useController<
     );
 
     if (!get(control._fields, name)) {
-      _registerProps.current = control.register(
-        name,
-        withValue(_props.current.rules, value),
-      );
+      _registerProps.current = control.register(name, {
+        ..._props.current.rules,
+        value,
+      });
     }
 
     return _registerProps.current.onBlur({

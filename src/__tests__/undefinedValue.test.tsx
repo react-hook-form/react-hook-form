@@ -213,7 +213,7 @@ describe('explicit undefined values', () => {
     },
   );
 
-  it('should keep undefined for a registered input', () => {
+  it('should read the input for an undefined default', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Form = () => {
@@ -223,12 +223,33 @@ describe('explicit undefined values', () => {
 
     render(<Form />);
 
-    expect(methods.getValues('a')).toBeUndefined();
-    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(methods.getValues('a')).toBe('');
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x' } });
 
     expect(methods.getValues('a')).toBe('x');
+  });
+
+  it('should read the selected option and HTML defaultValue for undefined defaults', () => {
+    let methods: ReturnType<typeof useForm<FormValues>>;
+
+    const Form = () => {
+      methods = useForm<FormValues>({
+        defaultValues: { a: undefined, b: undefined },
+      });
+      return (
+        <>
+          <select {...methods.register('a')}>
+            <option value="red">red</option>
+          </select>
+          <input defaultValue="html" {...methods.register('b')} />
+        </>
+      );
+    };
+
+    render(<Form />);
+
+    expect(methods.getValues()).toEqual({ a: 'red', b: 'html' });
   });
 
   it('should read the input value when the field has no default', () => {
@@ -321,7 +342,7 @@ describe('explicit undefined values', () => {
     expect('c' in result.current.getValues().b).toBe(true);
   });
 
-  it('should keep undefined set before the input registers', () => {
+  it('should read the input when undefined is set before it registers', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Form = ({ show }: { show: boolean }) => {
@@ -335,11 +356,10 @@ describe('explicit undefined values', () => {
 
     rerender(<Form show />);
 
-    expect('a' in methods.getValues()).toBe(true);
-    expect(methods.getValues('a')).toBeUndefined();
+    expect(methods.getValues('a')).toBe('');
   });
 
-  it('should keep undefined set between register and ref attach', () => {
+  it('should read the input when undefined is set between register and ref attach', () => {
     const { result } = renderHook(() => useForm<FormValues>());
 
     const { ref } = result.current.register('a');
@@ -351,10 +371,10 @@ describe('explicit undefined values', () => {
     document.body.appendChild(input);
     act(() => ref(input));
 
-    expect(result.current.getValues('a')).toBeUndefined();
+    expect(result.current.getValues('a')).toBe('dom');
   });
 
-  it('should keep an explicit undefined register value option', () => {
+  it('should read the input for an undefined register value option', () => {
     const { result } = renderHook(() => useForm<FormValues>());
 
     const { ref } = result.current.register('a', { value: undefined });
@@ -364,11 +384,10 @@ describe('explicit undefined values', () => {
     document.body.appendChild(input);
     act(() => ref(input));
 
-    expect('a' in result.current.getValues()).toBe(true);
-    expect(result.current.getValues('a')).toBeUndefined();
+    expect(result.current.getValues('a')).toBe('dom');
   });
 
-  it('should keep an explicit undefined register value after unregister', () => {
+  it('should read the input for an undefined register value after unregister', () => {
     const { result } = renderHook(() => useForm<FormValues>());
 
     result.current.register('a');
@@ -381,8 +400,7 @@ describe('explicit undefined values', () => {
     document.body.appendChild(input);
     act(() => ref(input));
 
-    expect('a' in result.current.getValues()).toBe(true);
-    expect(result.current.getValues('a')).toBeUndefined();
+    expect(result.current.getValues('a')).toBe('dom');
   });
 
   it('should add a missing nested key with setValue', () => {
@@ -395,7 +413,7 @@ describe('explicit undefined values', () => {
     expect('c' in result.current.getValues().b).toBe(true);
   });
 
-  it('should keep a child undefined set through its parent before ref attach', () => {
+  it('should read the input when a parent sets a child to undefined before ref attach', () => {
     const { result } = renderHook(() => useForm<{ b: { c?: string } }>());
 
     const { ref } = result.current.register('b.c');
@@ -407,7 +425,7 @@ describe('explicit undefined values', () => {
     document.body.appendChild(input);
     act(() => ref(input));
 
-    expect(result.current.getValues('b.c')).toBeUndefined();
+    expect(result.current.getValues('b.c')).toBe('dom');
   });
 
   it('should not pass rules.value to register from useController', () => {
@@ -432,7 +450,7 @@ describe('explicit undefined values', () => {
     expect(methods.getValues('a')).toBeUndefined();
   });
 
-  it('should keep undefined written by a field array action before ref attach', () => {
+  it('should read the input when a field array action writes undefined before ref attach', () => {
     type ArrayValues = { test: { name?: string }[] };
 
     const { result } = renderHook(() => {
@@ -455,6 +473,6 @@ describe('explicit undefined values', () => {
     document.body.appendChild(input);
     act(() => ref(input));
 
-    expect(result.current.methods.getValues('test.0.name')).toBeUndefined();
+    expect(result.current.methods.getValues('test.0.name')).toBe('dom');
   });
 });
