@@ -5,6 +5,7 @@ import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
+import has from './utils/has';
 import isBoolean from './utils/isBoolean';
 import isUndefined from './utils/isUndefined';
 import set from './utils/set';
@@ -24,6 +25,16 @@ import type {
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
 import { useWatch } from './useWatch';
+
+const withValue = <T extends object, V>(rules: T | undefined, value: V) => {
+  const options: T & { value?: V } = { ...(rules as T), value };
+
+  if (isUndefined(value)) {
+    delete options.value;
+  }
+
+  return options;
+};
 
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.
@@ -91,11 +102,12 @@ export function useController<
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...props.rules,
-      value:
+      ...withValue(
+        props.rules,
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
           : value,
+      ),
       ...(isBoolean(props.disabled) ? { disabled: props.disabled } : {}),
     }),
   );
@@ -138,10 +150,10 @@ export function useController<
       const value = getEventValue(event) as FieldPathValue<TFieldValues, TName>;
 
       if (!get(control._fields, name)) {
-        _registerProps.current = control.register(name, {
-          ..._props.current.rules,
-          value,
-        });
+        _registerProps.current = control.register(
+          name,
+          withValue(_props.current.rules, value),
+        );
       }
 
       return _registerProps.current.onChange({
@@ -162,10 +174,10 @@ export function useController<
     );
 
     if (!get(control._fields, name)) {
-      _registerProps.current = control.register(name, {
-        ..._props.current.rules,
-        value,
-      });
+      _registerProps.current = control.register(
+        name,
+        withValue(_props.current.rules, value),
+      );
     }
 
     return _registerProps.current.onBlur({
@@ -227,14 +239,14 @@ export function useController<
         ),
       );
       set(control._defaultValues, name, value);
-      if (isUndefined(get(control._formValues, name))) {
+      if (!has(control._formValues, name)) {
         set(control._formValues, name, value);
         control._subjects.state.next({ isDirty: control._getDirty() });
       }
     } else if (
       !isArrayField &&
       !isUndefined(_props.current.defaultValue) &&
-      isUndefined(get(control._defaultValues, name))
+      !has(control._defaultValues, name)
     ) {
       set(
         control._defaultValues,

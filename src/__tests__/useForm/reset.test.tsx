@@ -2191,7 +2191,7 @@ describe('reset', () => {
     expect(defaultValues.test).toBe('ok');
   });
 
-  it('not reset value to undefined with onSubmit data', async () => {
+  it('reset value to explicit undefined with onSubmit data', async () => {
     const onSubmit = jest.fn();
     const App = () => {
       const { handleSubmit, reset, register } = useForm({
@@ -2229,7 +2229,7 @@ describe('reset', () => {
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
-        test: 'test',
+        test: undefined,
       }),
     );
   });
