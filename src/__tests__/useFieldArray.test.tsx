@@ -2293,6 +2293,36 @@ describe('useFieldArray', () => {
   });
 
   describe('with setValue', () => {
+    it.each(['setValue', 'setValues'])(
+      'clear the displayed rows when %s sets a field array to null',
+      (method) => {
+        const { result } = renderHook(() => {
+          const { control, getValues, setValue, setValues } = useForm<{
+            items: { name: string }[] | null;
+          }>({ defaultValues: { items: [{ name: 'old' }] } });
+          const { fields, append } = useFieldArray({ control, name: 'items' });
+
+          return { fields, append, getValues, setValue, setValues };
+        });
+        const oldId = result.current.fields[0].id;
+
+        act(() => {
+          if (method === 'setValue') {
+            result.current.setValue('items', null);
+          } else {
+            result.current.setValues({ items: null });
+          }
+        });
+
+        expect(result.current.getValues('items')).toBeNull();
+        expect(result.current.fields).toEqual([]);
+
+        act(() => result.current.append({ name: 'new' }));
+        expect(result.current.fields[0].name).toBe('new');
+        expect(result.current.fields[0].id).not.toBe(oldId);
+      },
+    );
+
     it.each(['isDirty', 'dirtyFields'])(
       'should set name to dirtyFieldRef if array field values are different with default value when formState.%s is defined',
       async (property) => {
