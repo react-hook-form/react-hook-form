@@ -26,13 +26,11 @@ export default <T, TResult = unknown>(
       : (result as Record<string, unknown>)[key];
   }, object);
 
-  if (paths.length && !isUndefined(result)) {
-    return result as TResult;
-  }
-
   return (
-    isUndefined(object[path as keyof T])
-      ? defaultValue
-      : object[path as keyof T]
+    isUndefined(result) || !paths.length
+      ? isUndefined(object[path as keyof T])
+        ? defaultValue
+        : object[path as keyof T]
+      : result
   ) as TResult;
 };

@@ -10,16 +10,14 @@ const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   Object.getPrototypeOf(object) !== null &&
   !isPlainObject(object);
 
-const countDefinedKeys = (object: object, keys: string[]) => {
-  let count = 0;
+const getKeys = (object: object, ignoreUndefined: boolean) => {
+  const keys = Object.keys(object);
 
-  for (const key of keys) {
-    if (!isUndefined((object as Record<string, unknown>)[key])) {
-      count++;
-    }
-  }
-
-  return count;
+  return ignoreUndefined && !Array.isArray(object)
+    ? keys.filter(
+        (key) => !isUndefined((object as Record<string, unknown>)[key]),
+      )
+    : keys;
 };
 
 export default function deepEqual(
@@ -49,16 +47,10 @@ export default function deepEqual(
     return false;
   }
 
-  if (ignoreUndefined && Array.isArray(object1) !== Array.isArray(object2)) {
-    return false;
-  }
+  const keys1 = getKeys(object1, ignoreUndefined);
+  const keys2 = getKeys(object2, ignoreUndefined);
 
-  const keys1 = Object.keys(object1);
-  const keys2 = Object.keys(object2);
-  const isLoose = ignoreUndefined && !Array.isArray(object1);
-  const isSameLength = keys1.length === keys2.length;
-
-  if (!isLoose && !isSameLength) {
+  if (keys1.length !== keys2.length) {
     return false;
   }
 
@@ -87,15 +79,8 @@ export default function deepEqual(
     visited.set(object1, ws);
   }
 
-  let skippedKeys = 0;
-
   for (const key of keys1) {
     const val1 = (object1 as Record<string, unknown>)[key];
-
-    if (isLoose && isUndefined(val1)) {
-      skippedKeys++;
-      continue;
-    }
 
     if (!Object.prototype.hasOwnProperty.call(object2, key)) {
       return false;
@@ -116,11 +101,7 @@ export default function deepEqual(
     }
   }
 
-  return (
-    !isLoose ||
-    (isSameLength && !skippedKeys) ||
-    countDefinedKeys(object2, keys2) === keys1.length - skippedKeys
-  );
+  return true;
 }
 
 export const deepEqualIgnoreUndefined = (object1: unknown, object2: unknown) =>
