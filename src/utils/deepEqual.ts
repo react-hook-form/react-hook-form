@@ -10,15 +10,8 @@ const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   Object.getPrototypeOf(object) !== null &&
   !isPlainObject(object);
 
-const getKeys = (object: object, ignoreUndefined: boolean) => {
-  const keys = Object.keys(object);
-
-  return ignoreUndefined && !Array.isArray(object)
-    ? keys.filter(
-        (key) => !isUndefined((object as Record<string, unknown>)[key]),
-      )
-    : keys;
-};
+const getDefinedKeys = (object: object, keys: string[]) =>
+  keys.filter((key) => !isUndefined((object as Record<string, unknown>)[key]));
 
 export default function deepEqual(
   object1: unknown,
@@ -47,18 +40,23 @@ export default function deepEqual(
     return false;
   }
 
-  const keys1 = getKeys(object1, ignoreUndefined);
-  const keys2 = getKeys(object2, ignoreUndefined);
-
-  if (keys1.length !== keys2.length) {
-    return false;
-  }
+  let keys1 = Object.keys(object1);
+  let keys2 = Object.keys(object2);
 
   if (
     isEmptyObjectWithCustomPrototype(object1, keys1) ||
     isEmptyObjectWithCustomPrototype(object2, keys2)
   ) {
     return Object.is(object1, object2);
+  }
+
+  if (ignoreUndefined && !Array.isArray(object1) && !Array.isArray(object2)) {
+    keys1 = getDefinedKeys(object1, keys1);
+    keys2 = getDefinedKeys(object2, keys2);
+  }
+
+  if (keys1.length !== keys2.length) {
+    return false;
   }
 
   if (!keys1.length && Array.isArray(object1) !== Array.isArray(object2)) {
