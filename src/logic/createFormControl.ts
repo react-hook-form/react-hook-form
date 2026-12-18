@@ -355,17 +355,14 @@ export function createFormControl<
     }
   };
 
-  const _getCurrentDirtyFields = () =>
-    getDirtyFields(
+  const _updateDirtyFields = () => {
+    _formState.dirtyFields = getDirtyFields(
       _defaultValues,
       _formValues,
       undefined,
       _fields,
       _names.array,
     ) as typeof _formState.dirtyFields;
-
-  const _updateDirtyFields = () => {
-    _formState.dirtyFields = _getCurrentDirtyFields();
   };
 
   const _bumpFieldArrayVersion = (name: InternalFieldName) => {
@@ -707,7 +704,13 @@ export function createFormControl<
         ) {
           _dirtyFieldsStale = false;
 
-          const nextDirtyFields = _getCurrentDirtyFields();
+          const nextDirtyFields = getDirtyFields(
+            _defaultValues,
+            _formValues,
+            undefined,
+            _fields,
+            _names.array,
+          );
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             didResyncDirtyFields = true;
@@ -1784,9 +1787,7 @@ export function createFormControl<
     config?: GetValuesConfig,
   ) => {
     const fieldsState = config?.dirtyFields
-      ? _dirtyFieldsStale
-        ? _getCurrentDirtyFields()
-        : _formState.dirtyFields
+      ? _formState.dirtyFields
       : config?.touchedFields
         ? _formState.touchedFields
         : undefined;
