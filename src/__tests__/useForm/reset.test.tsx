@@ -5177,6 +5177,23 @@ describe('reset', () => {
       expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
     });
 
+    it.each([[[]], [null]])(
+      'keep an array with rules cleared to %p after reset with keepDirtyValues',
+      (cleared) => {
+        const result = renderItems(twoRows, arrayRules);
+
+        act(() =>
+          result.current.setValue('items', cleared as unknown as Row[], {
+            shouldDirty: true,
+          }),
+        );
+        act(() => result.current.reset(newDefaults, { keepDirtyValues: true }));
+
+        expect(result.current.getValues('items')).toEqual(cleared);
+        expect(screen.queryByText('server')).not.toBeInTheDocument();
+      },
+    );
+
     it('keep dirtyFields per row for an array with rules after reset with keepValues', () => {
       const result = renderItems(twoRows, arrayRules);
       const { reset, setValue } = result.current;

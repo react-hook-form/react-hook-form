@@ -3878,6 +3878,40 @@ describe('useForm', () => {
       );
     });
 
+    it('keep the form error when an older isValid check settles last', async () => {
+      const pending = new Map<string, (result: boolean | string) => void>();
+      const form = createFormControl({
+        defaultValues: { name: 'taken' },
+        validate: ({ eventType, formValues }) => {
+          if (eventType === 'valid') {
+            return new Promise<boolean | string>((resolve) => {
+              pending.set(formValues.name, resolve);
+            });
+          }
+
+          return formValues.name === 'taken' ? 'Name is taken' : true;
+        },
+      });
+
+      expect(await form.trigger()).toBe(false);
+
+      form.setValues({ name: 'available' });
+      const older = form.control._setValid(true);
+
+      form.setValues({ name: 'taken' });
+      const newer = form.control._setValid(true);
+
+      pending.get('taken')!('Name is taken');
+      await newer;
+
+      expect(form.getErrors().form?.message).toBe('Name is taken');
+
+      pending.get('available')!(true);
+      await older;
+
+      expect(form.getErrors().form?.message).toBe('Name is taken');
+    });
+
     it('apply the blur form-level result when the change isValid check starts after it', async () => {
       const calls: {
         username: string;

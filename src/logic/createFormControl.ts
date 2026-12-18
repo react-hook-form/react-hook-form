@@ -243,6 +243,7 @@ export function createFormControl<
 
   let _setValidCallId = 0;
   let _validateFormCallId = 0;
+  let _validateFormValidCallId = 0;
   let _resetCallId = 0;
   let _fieldInvalidationId = 0;
   const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
@@ -888,6 +889,9 @@ export function createFormControl<
       const validateFormCallId = onlyCheckValid
         ? _validateFormCallId
         : ++_validateFormCallId;
+      const validateFormValidCallId = onlyCheckValid
+        ? ++_validateFormValidCallId
+        : _validateFormValidCallId;
       const result = await _options.validate({
         formValues: _formValues,
         formState: _formState,
@@ -898,7 +902,8 @@ export function createFormControl<
       if (
         resetCallId !== _resetCallId ||
         (eventType !== EVENTS.SUBMIT &&
-          validateFormCallId !== _validateFormCallId)
+          validateFormCallId !== _validateFormCallId) ||
+        (onlyCheckValid && validateFormValidCallId !== _validateFormValidCallId)
       ) {
         return true;
       }
@@ -2446,11 +2451,15 @@ export function createFormControl<
           ),
         ]);
         for (const fieldName of fieldsToCheck) {
-          if (fieldArrayNames.has(fieldName)) {
-            continue;
-          }
           const isDirty = get(_formState.dirtyFields, fieldName);
           const existingValue = get(_formValues, fieldName);
+          if (
+            fieldArrayNames.has(fieldName) &&
+            Array.isArray(existingValue) &&
+            existingValue.length
+          ) {
+            continue;
+          }
           const newValue: FieldPathValue<
             TFieldValues,
             FieldPath<TFieldValues>
