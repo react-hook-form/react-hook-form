@@ -1,4 +1,4 @@
-import deepEqual from '../../utils/deepEqual';
+import deepEqual, { deepEqualIgnoreUndefined } from '../../utils/deepEqual';
 
 describe('deepEqual', () => {
   it('return false when two sets not match', () => {
@@ -92,6 +92,25 @@ describe('deepEqual', () => {
 
   it('return false when comparing sparse arrays with different lengths', () => {
     expect(deepEqual(new Array(2), new Array(3))).toBeFalsy();
+  });
+
+  it('return true when ignoring undefined for class instances whose fields are all undefined', () => {
+    class Item {
+      name = undefined;
+    }
+
+    expect(deepEqualIgnoreUndefined(new Item(), new Item())).toBeTruthy();
+  });
+
+  it('return true when ignoring undefined for a sparse array and a plain object with the same undefined entry', () => {
+    const sparseArray: unknown[] = [];
+    sparseArray[123] = 'Alice';
+    sparseArray[456] = undefined;
+
+    const plainObject = { '123': 'Alice', '456': undefined };
+
+    expect(deepEqualIgnoreUndefined(sparseArray, plainObject)).toBeTruthy();
+    expect(deepEqualIgnoreUndefined(plainObject, sparseArray)).toBeTruthy();
   });
 
   it('return true when comparing sparse array against plain object with numeric string keys (issue #13346)', () => {

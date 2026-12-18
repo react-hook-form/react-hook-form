@@ -2,6 +2,7 @@ import isDateObject from './isDateObject';
 import isObject from './isObject';
 import isPlainObject from './isPlainObject';
 import isPrimitive from './isPrimitive';
+import isUndefined from './isUndefined';
 
 const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   keys.length === 0 &&
@@ -9,12 +10,16 @@ const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   Object.getPrototypeOf(object) !== null &&
   !isPlainObject(object);
 
+const getDefinedKeys = (object: object, keys: string[]) =>
+  keys.filter((key) => !isUndefined((object as Record<string, unknown>)[key]));
+
 export default function deepEqual(
   object1: unknown,
   object2: unknown,
   isErrorObject = false,
   visited = new WeakMap<object, WeakSet<object>>(),
-) {
+  ignoreUndefined = false,
+): boolean {
   if (object1 === object2) {
     return true;
   }
@@ -35,18 +40,23 @@ export default function deepEqual(
     return false;
   }
 
-  const keys1 = Object.keys(object1);
-  const keys2 = Object.keys(object2);
-
-  if (keys1.length !== keys2.length) {
-    return false;
-  }
+  let keys1 = Object.keys(object1);
+  let keys2 = Object.keys(object2);
 
   if (
     isEmptyObjectWithCustomPrototype(object1, keys1) ||
     isEmptyObjectWithCustomPrototype(object2, keys2)
   ) {
     return Object.is(object1, object2);
+  }
+
+  if (ignoreUndefined && !Array.isArray(object1) && !Array.isArray(object2)) {
+    keys1 = getDefinedKeys(object1, keys1);
+    keys2 = getDefinedKeys(object2, keys2);
+  }
+
+  if (keys1.length !== keys2.length) {
+    return false;
   }
 
   if (!keys1.length && Array.isArray(object1) !== Array.isArray(object2)) {
@@ -81,7 +91,7 @@ export default function deepEqual(
         (isDateObject(val1) && isDateObject(val2)) ||
         ((isObject(val1) || Array.isArray(val1)) &&
           (isObject(val2) || Array.isArray(val2)))
-          ? !deepEqual(val1, val2, isErrorObject, visited)
+          ? !deepEqual(val1, val2, isErrorObject, visited, ignoreUndefined)
           : !Object.is(val1, val2)
       ) {
         return false;
@@ -91,3 +101,6 @@ export default function deepEqual(
 
   return true;
 }
+
+export const deepEqualIgnoreUndefined = (object1: unknown, object2: unknown) =>
+  deepEqual(object1, object2, false, undefined, true);

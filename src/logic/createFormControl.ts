@@ -65,7 +65,7 @@ import type {
 import cloneObject from '../utils/cloneObject';
 import convertToArrayPayload from '../utils/convertToArrayPayload';
 import createSubject from '../utils/createSubject';
-import deepEqual from '../utils/deepEqual';
+import deepEqual, { deepEqualIgnoreUndefined } from '../utils/deepEqual';
 import extractFormValues from '../utils/extractFormValues';
 import get from '../utils/get';
 import has from '../utils/has';
@@ -656,7 +656,7 @@ export function createFormControl<
 
     if (!_options.disabled || shouldDirty === true) {
       if (!isBlurEvent || shouldDirty) {
-        const isCurrentFieldPristine = deepEqual(
+        const isCurrentFieldPristine = deepEqualIgnoreUndefined(
           get(_defaultValues, name),
           fieldValue,
         );
@@ -1081,7 +1081,10 @@ export function createFormControl<
 
   const _getDirty: GetIsDirty = (name, data) => (
     name && !isUndefined(data) && set(_formValues, name, data),
-    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues)
+    !deepEqualIgnoreUndefined(
+      _state.mount ? _formValues : _defaultValues,
+      _defaultValues,
+    )
   );
 
   const _getWatch: WatchInternal<TFieldValues> = (
@@ -1307,7 +1310,8 @@ export function createFormControl<
     const isFieldArray = _names.array.has(name);
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
-    const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    const isValueUnchanged =
+      has(_formValues, name) && deepEqual(previousValue, cloneValue);
 
     if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
@@ -2405,9 +2409,9 @@ export function createFormControl<
             FieldPath<TFieldValues>
           > = get(values, fieldName);
 
-          if (isDirty && !isUndefined(existingValue)) {
+          if (isDirty && has(_formValues, fieldName)) {
             set(values, fieldName, existingValue);
-          } else if (!isDirty && !isUndefined(newValue)) {
+          } else if (!isDirty && has(values, fieldName)) {
             setValue(fieldName as FieldPath<TFieldValues>, newValue);
           }
         }
@@ -2437,10 +2441,11 @@ export function createFormControl<
 
         if (keepStateOptions.keepFieldsRef) {
           for (const fieldName of _names.mount) {
-            setValue(
-              fieldName as FieldPath<TFieldValues>,
-              get(values, fieldName),
-            );
+            (has(values, fieldName) || has(_formValues, fieldName)) &&
+              setValue(
+                fieldName as FieldPath<TFieldValues>,
+                get(values, fieldName),
+              );
           }
         } else {
           _fields = {};
@@ -2522,7 +2527,7 @@ export function createFormControl<
             : !!(
                 keepStateOptions.keepDefaultValues &&
                 formValues &&
-                !deepEqual(formValues, _defaultValues)
+                !deepEqualIgnoreUndefined(formValues, _defaultValues)
               ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
