@@ -560,7 +560,6 @@ export function createFormControl<
     shouldSkipSetValueAs: boolean,
     value?: unknown,
     ref?: Ref,
-    hasValue = !isUndefined(value),
   ) => {
     const field: Field = get(_fields, name);
 
@@ -569,18 +568,17 @@ export function createFormControl<
         return;
       }
 
-      const wasUnsetInFormValues = !has(_formValues, name);
+      const wasUnsetInFormValues = isUndefined(get(_formValues, name));
       const defaultValue: SetFieldValue<TFieldValues> = get(
         _formValues,
         name,
-        hasValue ? value : get(_defaultValues, name),
+        isUndefined(value) ? get(_defaultValues, name) : value,
       );
-      const hasDefaultValue = !isUndefined(defaultValue) || hasValue;
 
       const isEditedBeforeReady = !!ref && !_formState.isReady && isEdited(ref);
 
       if (
-        !hasDefaultValue ||
+        isUndefined(defaultValue) ||
         (ref && (ref as HTMLInputElement).defaultChecked) ||
         isEditedBeforeReady ||
         shouldSkipSetValueAs
@@ -632,7 +630,7 @@ export function createFormControl<
         if (
           _options.shouldUnregister &&
           wasUnsetInFormValues &&
-          has(_formValues, name) &&
+          !isUndefined(get(_formValues, name)) &&
           isWatched(name, _names)
         ) {
           _state.watch = true;
@@ -2336,13 +2334,10 @@ export function createFormControl<
 
       _updateValidatingFields([name]);
 
-      if (!has(options, 'defaultValue')) {
+      if (isUndefined(options.defaultValue)) {
         setValue(name, cloneObject(get(_defaultValues, name)));
       } else {
-        setValue(
-          name,
-          options.defaultValue as FieldPathValue<TFieldValues, typeof name>,
-        );
+        setValue(name, options.defaultValue);
         _defaultValues = cloneObject(_defaultValues);
         set(_defaultValues, name, cloneObject(options.defaultValue));
       }
@@ -2353,7 +2348,7 @@ export function createFormControl<
 
       if (!options.keepDirty) {
         unset(_formState.dirtyFields, name);
-        _formState.isDirty = has(options, 'defaultValue')
+        _formState.isDirty = !isUndefined(options.defaultValue)
           ? _getDirty(name, cloneObject(get(_defaultValues, name)))
           : _getDirty();
       }

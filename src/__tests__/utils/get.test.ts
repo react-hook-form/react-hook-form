@@ -49,19 +49,19 @@ describe('get', () => {
     expect(get(value, 'a.b.a.b', 'fallback')).toBe(value);
   });
 
-  it('return undefined for an explicitly undefined array element', () => {
+  it('return the default for undefined array elements', () => {
     const value = { a: [undefined, { b: undefined }] };
 
-    expect(get(value, 'a.0', 'fallback')).toBeUndefined();
-    expect(get(value, 'a.1.b', 'fallback')).toBeUndefined();
+    expect(get(value, 'a.0', 'fallback')).toBe('fallback');
+    expect(get(value, 'a.1.b', 'fallback')).toBe('fallback');
     expect(get(value, 'a.2', 'fallback')).toBe('fallback');
   });
 
-  it('return the default for an inherited undefined property', () => {
+  it('return the default for an undefined property', () => {
     const value = Object.create({ a: undefined });
 
     expect(get(value, 'a', 'fallback')).toBe('fallback');
-    expect(get({ a: undefined }, 'a', 'fallback')).toBeUndefined();
+    expect(get({ a: undefined }, 'a', 'fallback')).toBe('fallback');
   });
 
   it('retrieve values from path containing quotes', () => {

@@ -5,7 +5,6 @@ import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
-import has from './utils/has';
 import isBoolean from './utils/isBoolean';
 import isUndefined from './utils/isUndefined';
 import set from './utils/set';
@@ -61,6 +60,10 @@ export function useController<
   const isArrayField = isNameInFieldArray(control._names.array, name);
 
   const defaultValueMemo = React.useMemo(() => {
+    if (!isUndefined(get(control._formValues, name))) {
+      return undefined;
+    }
+
     const resolved = get(
       control._formValues,
       name,
@@ -228,14 +231,14 @@ export function useController<
         ),
       );
       set(control._defaultValues, name, value);
-      if (!has(control._formValues, name)) {
+      if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
         control._subjects.state.next({ isDirty: control._getDirty() });
       }
     } else if (
       !isArrayField &&
       !isUndefined(_props.current.defaultValue) &&
-      !has(control._defaultValues, name)
+      isUndefined(get(control._defaultValues, name))
     ) {
       set(
         control._defaultValues,

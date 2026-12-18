@@ -17,12 +17,12 @@ import get from '../utils/get';
 type FormValues = { a?: string; b?: string };
 
 describe('explicit undefined values', () => {
-  it('should fall back to the default only when the path is missing', () => {
+  it('should fall back to the default when the value is missing or undefined', () => {
     expect(get({}, 'a', 'x')).toBe('x');
-    expect(get({ a: undefined }, 'a', 'x')).toBeUndefined();
-    expect(get({ a: { b: undefined } }, 'a.b', 'x')).toBeUndefined();
+    expect(get({ a: undefined }, 'a', 'x')).toBe('x');
+    expect(get({ a: { b: undefined } }, 'a.b', 'x')).toBe('x');
     expect(get({ a: {} }, 'a.b', 'x')).toBe('x');
-    expect(get({ a: [undefined] }, 'a.0', 'x')).toBeUndefined();
+    expect(get({ a: [undefined] }, 'a.0', 'x')).toBe('x');
     expect(get({ a: [, 'y'] }, 'a.0', 'x')).toBe('x');
   });
 
@@ -60,7 +60,7 @@ describe('explicit undefined values', () => {
     expect(screen.getByText('value: undefined')).toBeVisible();
   });
 
-  it('should return undefined from useWatch with a defaultValue after setValue', () => {
+  it('should return the useWatch defaultValue for an undefined value', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Form = () => {
@@ -77,15 +77,15 @@ describe('explicit undefined values', () => {
 
     act(() => methods.setValue('b', undefined));
 
-    expect(screen.getByText('value: undefined')).toBeVisible();
+    expect(screen.getByText('value: fallback')).toBeVisible();
   });
 
-  it('should return undefined from watch with a defaultValue after setValue', () => {
+  it('should return the watch defaultValue for an undefined value', () => {
     const { result } = renderHook(() => useForm<FormValues>());
 
     act(() => result.current.setValue('a', undefined));
 
-    expect(result.current.watch('a', 'fallback')).toBeUndefined();
+    expect(result.current.watch('a', 'fallback')).toBe('fallback');
   });
 
   it('should mark the field dirty when set to undefined', () => {
@@ -265,7 +265,7 @@ describe('explicit undefined values', () => {
     expect(methods.getValues('a')).toBe('');
   });
 
-  it('should reset a field to an explicit undefined defaultValue', () => {
+  it('should keep the default when resetField gets an undefined defaultValue', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Form = () => {
@@ -277,9 +277,9 @@ describe('explicit undefined values', () => {
 
     act(() => methods.resetField('a', { defaultValue: undefined }));
 
-    expect(methods.getValues('a')).toBeUndefined();
-    expect(methods.formState.defaultValues).toEqual({ a: undefined });
-    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(methods.getValues('a')).toBe('init');
+    expect(methods.formState.defaultValues).toEqual({ a: 'init' });
+    expect(screen.getByRole('textbox')).toHaveValue('init');
   });
 
   it('should keep a dirty undefined value with keepDirtyValues', () => {
@@ -299,7 +299,7 @@ describe('explicit undefined values', () => {
     expect(methods.getValues('a')).toBeUndefined();
   });
 
-  it('should not replace an explicit undefined with the useController defaultValue', () => {
+  it('should fill an undefined value with the useController defaultValue', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Input = () => {
@@ -319,8 +319,8 @@ describe('explicit undefined values', () => {
 
     render(<Form />);
 
-    expect(methods.getValues('a')).toBeUndefined();
-    expect(screen.getByText('value: undefined')).toBeVisible();
+    expect(methods.getValues('a')).toBe('prop');
+    expect(screen.getByText('value: prop')).toBeVisible();
   });
 
   it('should add a missing key with setValues', () => {
@@ -329,7 +329,7 @@ describe('explicit undefined values', () => {
     act(() => result.current.setValues({ a: undefined }));
 
     expect('a' in result.current.getValues()).toBe(true);
-    expect(result.current.watch('a', 'fallback')).toBeUndefined();
+    expect(result.current.watch('a', 'fallback')).toBe('fallback');
   });
 
   it('should add a missing nested key with setValues', () => {

@@ -1,6 +1,5 @@
 import { PROTOTYPE_KEYWORDS } from '../constants';
 
-import has from './has';
 import isKey from './isKey';
 import isNullOrUndefined from './isNullOrUndefined';
 import isObject from './isObject';
@@ -31,11 +30,9 @@ export default <T, TResult = unknown>(
     return result as TResult;
   }
 
-  if (!isUndefined(object[path as keyof T])) {
-    return object[path as keyof T] as TResult;
-  }
-
   return (
-    isUndefined(defaultValue) || has(object, path) ? undefined : defaultValue
+    isUndefined(object[path as keyof T])
+      ? defaultValue
+      : object[path as keyof T]
   ) as TResult;
 };
