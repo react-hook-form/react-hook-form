@@ -258,7 +258,10 @@ export function useForm<
 
     if (control._state.watch) {
       control._state.watch = false;
-      control._subjects.state.next({ ...control._formState });
+      control._subjects.state.next({
+        ...control._formState,
+        values: { ...control._formValues } as TFieldValues,
+      });
     }
 
     control._removeUnmounted();

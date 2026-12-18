@@ -635,7 +635,7 @@ export function createFormControl<
           _options.shouldUnregister &&
           wasUnsetInFormValues &&
           !isUndefined(get(_formValues, name)) &&
-          isWatched(name, _names)
+          (isWatched(name, _names) || _hasValuesSubscriber(name))
         ) {
           _state.watch = true;
         }
