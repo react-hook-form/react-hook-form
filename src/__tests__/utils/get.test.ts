@@ -37,6 +37,31 @@ describe('get', () => {
     expect(get(test, null)).toEqual(undefined);
   });
 
+  it('return a nested value that is the object itself', () => {
+    const value: Record<string, unknown> = {};
+    value.self = value;
+    value.a = { b: value };
+
+    expect(get(value, 'self', 'fallback')).toBe(value);
+    expect(get(value, 'a.b', 'fallback')).toBe(value);
+    expect(get(value, 'a.b.a.b', 'fallback')).toBe(value);
+  });
+
+  it('return undefined for an explicitly undefined array element', () => {
+    const value = { a: [undefined, { b: undefined }] };
+
+    expect(get(value, 'a.0', 'fallback')).toBeUndefined();
+    expect(get(value, 'a.1.b', 'fallback')).toBeUndefined();
+    expect(get(value, 'a.2', 'fallback')).toBe('fallback');
+  });
+
+  it('return the default for an inherited undefined property', () => {
+    const value = Object.create({ a: undefined });
+
+    expect(get(value, 'a', 'fallback')).toBe('fallback');
+    expect(get({ a: undefined }, 'a', 'fallback')).toBeUndefined();
+  });
+
   it('retrieve values from path containing quotes', () => {
     const object = {
       'Im with single quote!': {

@@ -178,6 +178,41 @@ describe('explicit undefined values', () => {
     expect(result.current.formState.dirtyFields).toEqual({});
   });
 
+  it.each([
+    ['missing', {}],
+    ['undefined', { a: undefined }],
+  ])(
+    'should update dirty state when a %s default toggles between values',
+    (_, defaultValues: FormValues) => {
+      const { result } = renderHook(() => {
+        const methods = useForm<FormValues>({ defaultValues });
+        methods.formState.isDirty;
+        methods.formState.dirtyFields;
+        return methods;
+      });
+      const steps: [string | null | undefined, boolean][] = [
+        [undefined, false],
+        [null, true],
+        ['x', true],
+        [undefined, false],
+        ['x', true],
+        [null, true],
+        [undefined, false],
+      ];
+
+      for (const [value, isDirty] of steps) {
+        act(() =>
+          result.current.setValue('a', value as string, { shouldDirty: true }),
+        );
+
+        expect(result.current.formState.isDirty).toBe(isDirty);
+        expect(result.current.formState.dirtyFields).toEqual(
+          isDirty ? { a: true } : {},
+        );
+      }
+    },
+  );
+
   it('should keep undefined for a registered input', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 

@@ -27,7 +27,7 @@ export default <T, TResult = unknown>(
       : (result as Record<string, unknown>)[key];
   }, object);
 
-  if (!isUndefined(result) && result !== object) {
+  if (paths.length && !isUndefined(result)) {
     return result as TResult;
   }
 
