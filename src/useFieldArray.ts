@@ -76,6 +76,9 @@ export function useFieldArray<
     rules,
     disabled,
   } = props;
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const getCurrentFieldArray = () => control._getFieldArray(name);
 
   const [fields, setFields] = React.useState(getCurrentFieldArray);

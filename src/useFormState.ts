@@ -35,6 +35,9 @@ export function useFormState<
     TTransformedValues
   >();
   const { control = formControl, disabled, name, exact } = props || {};
+  if (!control) {
+    throw new Error('Missing control');
+  }
 
   const getCurrentFormState = () => ({
     ...control._formState,

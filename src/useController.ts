@@ -57,6 +57,9 @@ export function useController<
     defaultValue,
     exact = true,
   } = props;
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const isArrayField = isNameInFieldArray(control._names.array, name);
 
   const defaultValueMemo = React.useMemo(() => {

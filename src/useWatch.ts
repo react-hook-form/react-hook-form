@@ -130,6 +130,9 @@ export function useWatch<TFieldValues extends FieldValues>(
     exact,
     compute,
   } = props || {};
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const _defaultValue = React.useRef(defaultValue);
   const _compute = React.useRef(compute);
 
