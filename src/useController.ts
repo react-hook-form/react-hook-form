@@ -60,15 +60,7 @@ export function useController<
   const isArrayField = isNameInFieldArray(control._names.array, name);
 
   const defaultValueMemo = React.useMemo(() => {
-    if (!isUndefined(get(control._formValues, name))) {
-      return undefined;
-    }
-
-    const resolved = get(
-      control._formValues,
-      name,
-      get(control._defaultValues, name, defaultValue),
-    );
+    const resolved = get(control._defaultValues, name, defaultValue);
 
     return (
       isUndefined(resolved) ? getNullAncestorValue(control, name) : resolved

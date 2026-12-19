@@ -39,7 +39,7 @@ describe('explicit undefined values', () => {
     expect(values).toEqual({ a: undefined, b: { c: undefined } });
   });
 
-  it('should render undefined in useController after setValue', () => {
+  it('should show the default in useController after setValue to undefined', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Input = () => {
@@ -57,7 +57,7 @@ describe('explicit undefined values', () => {
     act(() => methods.setValue('a', undefined));
 
     expect(methods.getValues('a')).toBeUndefined();
-    expect(screen.getByText('value: undefined')).toBeVisible();
+    expect(screen.getByText('value: init')).toBeVisible();
   });
 
   it('should return the useWatch defaultValue for an undefined value', () => {
@@ -324,7 +324,7 @@ describe('explicit undefined values', () => {
     expect(screen.getByText('value: prop')).toBeVisible();
   });
 
-  it('should show undefined after setValue when the form had a value before the useController defaultValue', () => {
+  it('should prefer the form default over the useController defaultValue after setValue to undefined', () => {
     let methods: ReturnType<typeof useForm<FormValues>>;
 
     const Input = () => {
@@ -346,7 +346,7 @@ describe('explicit undefined values', () => {
     act(() => methods.setValue('a', undefined));
 
     expect(methods.getValues('a')).toBeUndefined();
-    expect(screen.getByText('value: undefined')).toBeVisible();
+    expect(screen.getByText('value: init')).toBeVisible();
   });
 
   it('should show the default after setValue to undefined with shouldUnregister', () => {
