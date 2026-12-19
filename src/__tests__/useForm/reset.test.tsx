@@ -4439,7 +4439,7 @@ describe('reset', () => {
       return (
         <form onSubmit={handleSubmit(() => {})}>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 type="radio"
                 value="a"
@@ -4920,7 +4920,7 @@ describe('reset', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <div key={field.id}>
+              <div key={field.key}>
                 <input {...register(`items.${index}.subject`)} />
                 <p>{errors.items?.[index]?.subject?.message ?? 'no-error'}</p>
               </div>
@@ -5080,7 +5080,7 @@ describe('reset', () => {
       // Render separately so a form state update cannot re-register the array.
       const Items = () => {
         const { fields } = useFieldArray({ control, name: 'items', rules });
-        return <p>{fields.map((field) => field.name).join(', ')}</p>;
+        return <p>{fields.map((field) => field.value.name).join(', ')}</p>;
       };
       render(<Items />);
       return result;
@@ -5150,7 +5150,7 @@ describe('reset', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <input key={field.id} {...register(`items.${index}.name`)} />
+              <input key={field.key} {...register(`items.${index}.name`)} />
             ))}
           </form>
         );

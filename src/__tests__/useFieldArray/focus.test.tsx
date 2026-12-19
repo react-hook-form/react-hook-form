@@ -238,7 +238,7 @@ describe('useFieldArray focus', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               type="checkbox"
               {...register(`test.${i}.checked` as const)}
             />
@@ -311,7 +311,7 @@ describe('useFieldArray focus', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <Item key={field.id} control={control} index={index} />
+            <Item key={field.key} control={control} index={index} />
           ))}
           <button type="button" onClick={() => append({ value: '' })}>
             append

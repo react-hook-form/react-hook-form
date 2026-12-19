@@ -51,9 +51,9 @@ describe('insert', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '0', test: '1' },
-      { key: '4', test: '3' },
-      { key: '1', test: '2' },
+      { key: '0', value: { test: '1' } },
+      { key: '4', value: { test: '3' } },
+      { key: '1', value: { test: '2' } },
     ]);
   });
 
@@ -76,10 +76,10 @@ describe('insert', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '0', test: '1' },
-      { key: '4', test: '3' },
-      { key: '5', test: '4' },
-      { key: '1', test: '2' },
+      { key: '0', value: { test: '1' } },
+      { key: '4', value: { test: '3' } },
+      { key: '5', value: { test: '4' } },
+      { key: '1', value: { test: '2' } },
     ]);
   });
 
@@ -97,7 +97,7 @@ describe('insert', () => {
       result.current.insert(-1, { test: '3' });
     });
 
-    expect(result.current.fields.map(({ test }) => test)).toEqual([
+    expect(result.current.fields.map(({ value }) => value.test)).toEqual([
       '1',
       '3',
       '2',
@@ -118,7 +118,7 @@ describe('insert', () => {
       result.current.insert(10, { test: '3' });
     });
 
-    expect(result.current.fields.map(({ test }) => test)).toEqual([
+    expect(result.current.fields.map(({ value }) => value.test)).toEqual([
       '1',
       '2',
       '3',

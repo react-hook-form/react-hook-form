@@ -34,7 +34,7 @@ type Expect<T extends true> = T;
     type _fields1 = Expect<
       Equal<
         typeof fields1,
-        (string[][] & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string[][] } & { disabled?: boolean })[]
       >
     >;
 
@@ -58,7 +58,7 @@ type Expect<T extends true> = T;
     type _fields2 = Expect<
       Equal<
         typeof fields2,
-        (string[] & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string[] } & { disabled?: boolean })[]
       >
     >;
 
@@ -81,7 +81,7 @@ type Expect<T extends true> = T;
     type _fields3 = Expect<
       Equal<
         typeof fields3,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -117,8 +117,9 @@ type Expect<T extends true> = T;
     type _itemFields = Expect<
       Equal<
         typeof itemFields,
-        ({ name: string; tags: string[]; categories: number[] } & {
+        ({
           key: string;
+          value: { name: string; tags: string[]; categories: number[] };
         } & { disabled?: boolean })[]
       >
     >;
@@ -159,7 +160,7 @@ type Expect<T extends true> = T;
     type _tagFields = Expect<
       Equal<
         typeof tagFields,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -182,7 +183,7 @@ type Expect<T extends true> = T;
     type _categoryFields = Expect<
       Equal<
         typeof categoryFields,
-        ({ value: number } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: number } & { disabled?: boolean })[]
       >
     >;
 
@@ -217,9 +218,12 @@ type Expect<T extends true> = T;
       Equal<
         typeof groupFields,
         ({
-          name: string;
-          users: { username: string; permissions: string[] }[];
-        } & { key: string } & { disabled?: boolean })[]
+          key: string;
+          value: {
+            name: string;
+            users: { username: string; permissions: string[] }[];
+          };
+        } & { disabled?: boolean })[]
       >
     >;
 
@@ -242,7 +246,7 @@ type Expect<T extends true> = T;
     type _userFields = Expect<
       Equal<
         typeof userFields,
-        ({ username: string; permissions: string[] } & { key: string } & {
+        ({ key: string; value: { username: string; permissions: string[] } } & {
           disabled?: boolean;
         })[]
       >
@@ -275,7 +279,7 @@ type Expect<T extends true> = T;
     type _permissionFields = Expect<
       Equal<
         typeof permissionFields,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -371,7 +375,7 @@ type Expect<T extends true> = T;
     type _items = Expect<
       Equal<
         typeof items,
-        ({ name: string; tags: string[] } & { key: string } & {
+        ({ key: string; value: { name: string; tags: string[] } } & {
           disabled?: boolean;
         })[]
       >
@@ -391,7 +395,7 @@ type Expect<T extends true> = T;
     type _tagFields = Expect<
       Equal<
         typeof tagFields,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -424,9 +428,12 @@ type Expect<T extends true> = T;
       Equal<
         typeof groups,
         ({
-          name: string;
-          users: { username: string; roles: string[] }[];
-        } & { key: string } & { disabled?: boolean })[]
+          key: string;
+          value: {
+            name: string;
+            users: { username: string; roles: string[] }[];
+          };
+        } & { disabled?: boolean })[]
       >
     >;
 
@@ -443,7 +450,7 @@ type Expect<T extends true> = T;
     type _userFields = Expect<
       Equal<
         typeof userFields,
-        ({ username: string; roles: string[] } & { key: string } & {
+        ({ key: string; value: { username: string; roles: string[] } } & {
           disabled?: boolean;
         })[]
       >
@@ -459,7 +466,7 @@ type Expect<T extends true> = T;
     type _roleFields = Expect<
       Equal<
         typeof roleFields,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -491,9 +498,12 @@ type Expect<T extends true> = T;
       Equal<
         typeof projects,
         ({
-          title: string;
-          tasks: { description: string; tags: string[] }[];
-        } & { key: string } & { disabled?: boolean })[]
+          key: string;
+          value: {
+            title: string;
+            tasks: { description: string; tags: string[] }[];
+          };
+        } & { disabled?: boolean })[]
       >
     >;
 
@@ -510,7 +520,7 @@ type Expect<T extends true> = T;
     type _taskFields = Expect<
       Equal<
         typeof taskFields,
-        ({ description: string; tags: string[] } & { key: string } & {
+        ({ key: string; value: { description: string; tags: string[] } } & {
           disabled?: boolean;
         })[]
       >
@@ -526,7 +536,7 @@ type Expect<T extends true> = T;
     type _tagFields1 = Expect<
       Equal<
         typeof tagFields1,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -540,7 +550,7 @@ type Expect<T extends true> = T;
     type _tagFields2 = Expect<
       Equal<
         typeof tagFields2,
-        ({ value: string } & { key: string } & { disabled?: boolean })[]
+        ({ key: string; value: string } & { disabled?: boolean })[]
       >
     >;
 
@@ -549,16 +559,17 @@ type Expect<T extends true> = T;
 }
 
 /** {@link useFieldArray} primitive rows */ {
-  /** it should wrap primitive rows in { value } */ {
+  /** it should put every row under value */ {
     /* eslint-disable react-hooks/rules-of-hooks */
 
     const { control } = useForm<{
       strings: string[];
       numbers: number[];
       booleans: boolean[];
-      objects: { name: string }[];
+      objects: { name: string; key: number }[];
       values: { value: number; name: string }[];
       mixed: (string | { name: string })[];
+      nullable: ({ name: string } | null | undefined)[];
     }>();
     const { fields: strings } = useFieldArray({ control, name: 'strings' });
     const { fields: numbers } = useFieldArray({ control, name: 'numbers' });
@@ -566,88 +577,44 @@ type Expect<T extends true> = T;
     const { fields: objects } = useFieldArray({ control, name: 'objects' });
     const { fields: values } = useFieldArray({ control, name: 'values' });
     const { fields: mixed } = useFieldArray({ control, name: 'mixed' });
+    const { fields: nullable } = useFieldArray({ control, name: 'nullable' });
 
     type _string = Expect<Equal<(typeof strings)[number]['value'], string>>;
     type _number = Expect<Equal<(typeof numbers)[number]['value'], number>>;
     type _boolean = Expect<Equal<(typeof booleans)[number]['value'], boolean>>;
-    type _key = Expect<Equal<(typeof booleans)[number]['key'], string>>;
+    type _key = Expect<Equal<(typeof objects)[number]['key'], string>>;
     type _disabled = Expect<
       Equal<(typeof strings)[number]['disabled'], boolean | undefined>
     >;
-    type _object = Expect<Equal<(typeof objects)[number]['name'], string>>;
-    type _value = Expect<Equal<(typeof values)[number]['value'], number>>;
+    type _object = Expect<
+      Equal<(typeof objects)[number]['value'], { name: string; key: number }>
+    >;
+    type _value = Expect<
+      Equal<(typeof values)[number]['value']['value'], number>
+    >;
     type _mixed = Expect<
+      Equal<(typeof mixed)[number]['value'], string | { name: string }>
+    >;
+    type _nullable = Expect<
       Equal<
-        typeof mixed,
-        (({ value: string } | { name: string }) & { key: string } & {
-          disabled?: boolean;
-        })[]
+        (typeof nullable)[number]['value'],
+        { name: string } | null | undefined
       >
     >;
 
     strings[0].value.toUpperCase();
-    // @ts-expect-error Primitive rows are wrappers, not strings.
+    // @ts-expect-error Rows are wrappers, not values.
     strings[0].toUpperCase();
-    // @ts-expect-error Primitive wrappers do not have string indices.
-    type _index = (typeof strings)[number][0];
-    // @ts-expect-error Object rows do not gain a value property.
-    type _objectValue = (typeof objects)[number]['value'];
+    // @ts-expect-error Row properties live under value.
+    objects[0].name.toUpperCase();
     // @ts-expect-error The wrapper value preserves the primitive type.
     numbers[0].value.toUpperCase();
-    // @ts-expect-error Union rows must be narrowed before reading value.
-    type _mixedValue = (typeof mixed)[number]['value'];
 
-    const row = mixed[0];
-    if ('value' in row) {
-      row.value.toUpperCase();
+    const row = mixed[0].value;
+    if (typeof row === 'string') {
+      row.toUpperCase();
     } else {
       row.name.toUpperCase();
     }
-  }
-
-  /** it should wrap null and undefined rows in { value } */ {
-    /* eslint-disable react-hooks/rules-of-hooks */
-
-    const { control } = useForm<{
-      items: ({ name: string } | null | undefined)[];
-    }>();
-    const { fields } = useFieldArray({ control, name: 'items' });
-
-    type _fields = Expect<
-      Equal<
-        typeof fields,
-        (({ name: string } | { value: null } | { value: undefined }) & {
-          key: string;
-        } & { disabled?: boolean })[]
-      >
-    >;
-
-    const row = fields[0];
-    if ('name' in row) {
-      row.name.toUpperCase();
-    }
-  }
-
-  /** it should spread structurally Blob-compatible object rows */ {
-    /* eslint-disable react-hooks/rules-of-hooks */
-
-    const blob = new Blob();
-    const blobLike = {
-      size: blob.size,
-      type: blob.type,
-      arrayBuffer: () => blob.arrayBuffer(),
-      bytes: () => blob.bytes(),
-      slice: () => blob.slice(),
-      stream: () => blob.stream(),
-      text: () => blob.text(),
-    } satisfies Blob;
-    const { control } = useForm({ defaultValues: { items: [blobLike] } });
-    const { fields } = useFieldArray({ control, name: 'items' });
-
-    type _type = Expect<Equal<(typeof fields)[number]['type'], string>>;
-    fields[0].type.toUpperCase();
-    fields[0].text().then((text) => text.toUpperCase());
-    // @ts-expect-error Structurally Blob-compatible objects are spread rows.
-    type _blobValue = (typeof fields)[number]['value'];
   }
 }

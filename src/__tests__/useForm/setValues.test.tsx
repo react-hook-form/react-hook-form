@@ -834,7 +834,7 @@ describe('setValues', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"
@@ -911,7 +911,7 @@ describe('setValues', () => {
       return (
         <form onSubmit={handleSubmit(onSubmit)}>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"
@@ -960,7 +960,7 @@ describe('setValues', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"

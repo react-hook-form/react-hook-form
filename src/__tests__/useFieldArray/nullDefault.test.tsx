@@ -33,7 +33,7 @@ describe('useFieldArray with a null default value', () => {
         <form>
           <input {...register('name')} />
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`listField.${i}.a` as const)} />
+            <input key={field.key} {...register(`listField.${i}.a` as const)} />
           ))}
         </form>
       );

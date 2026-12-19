@@ -527,7 +527,7 @@ describe('move', () => {
         return (
           <div>
             {fields.map((field, i) => (
-              <Step key={field.id} index={i} control={methods.control} />
+              <Step key={field.key} index={i} control={methods.control} />
             ))}
             <button
               type="button"

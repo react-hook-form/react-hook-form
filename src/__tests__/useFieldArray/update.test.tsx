@@ -310,8 +310,10 @@ describe('update', () => {
       {
         key: '0',
         value: {
-          firstName: 'bill',
-          lastName: 'luo',
+          value: {
+            firstName: 'bill',
+            lastName: 'luo',
+          },
         },
       },
     ]);
@@ -331,8 +333,10 @@ describe('update', () => {
         {
           key: '0',
           value: {
-            firstName: 'bill',
-            lastName: 'luo',
+            value: {
+              firstName: 'bill',
+              lastName: 'luo',
+            },
           },
         },
       ],
@@ -340,8 +344,10 @@ describe('update', () => {
         {
           key: '0',
           value: {
-            firstName: 'bill',
-            lastName: 'luo',
+            value: {
+              firstName: 'bill',
+              lastName: 'luo',
+            },
           },
         },
       ],
@@ -349,8 +355,10 @@ describe('update', () => {
         {
           key: '2',
           value: {
-            firstName: 'firstName',
-            lastName: 'lastName',
+            value: {
+              firstName: 'firstName',
+              lastName: 'lastName',
+            },
           },
         },
       ],
@@ -398,7 +406,7 @@ describe('update', () => {
       'test',
     );
 
-    expect(fieldArrayValues[0].value).toEqual('test');
+    expect(fieldArrayValues[0].value.value).toEqual('test');
   });
 
   it('update field array with multiple values', () => {
@@ -451,16 +459,8 @@ describe('update', () => {
     render(<App />);
 
     expect(fieldArrayValues).toEqual([
-      {
-        firstName: 'bill',
-        key: '0',
-        lastName: 'luo',
-      },
-      {
-        firstName: 'bill1',
-        key: '1',
-        lastName: 'luo1',
-      },
+      { key: '0', value: { firstName: 'bill', lastName: 'luo' } },
+      { key: '1', value: { firstName: 'bill1', lastName: 'luo1' } },
     ]);
 
     fireEvent.click(screen.getByRole('button'));
@@ -479,16 +479,8 @@ describe('update', () => {
     ).toEqual('test4');
 
     expect(fieldArrayValues).toEqual([
-      {
-        firstName: 'test1',
-        key: '4',
-        lastName: 'test2',
-      },
-      {
-        firstName: 'test3',
-        key: '5',
-        lastName: 'test4',
-      },
+      { key: '4', value: { firstName: 'test1', lastName: 'test2' } },
+      { key: '5', value: { firstName: 'test3', lastName: 'test4' } },
     ]);
   });
 
@@ -797,7 +789,7 @@ describe('update', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.firstName` as const, {
                 required: true,
               })}
@@ -854,7 +846,7 @@ describe('update', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.firstName` as const)}
             />
           ))}

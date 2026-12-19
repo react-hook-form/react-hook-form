@@ -65,7 +65,7 @@ const Component = () => {
           <button
             type={'button'}
             onClick={() => remove(i)}
-            data-testid={item.value}
+            data-testid={item.value.value}
           >
             remove
           </button>

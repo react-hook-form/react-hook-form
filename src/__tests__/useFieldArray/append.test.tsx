@@ -173,22 +173,22 @@ describe('append', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'append' }));
 
-    expect(currentFields).toEqual([{ key: '0', test: 'test' }]);
+    expect(currentFields).toEqual([{ key: '0', value: { test: 'test' } }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'append' }));
 
     expect(currentFields).toEqual([
-      { key: '0', test: 'test' },
-      { key: '2', test: 'test' },
+      { key: '0', value: { test: 'test' } },
+      { key: '2', value: { test: 'test' } },
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'appendBatch' }));
 
     expect(currentFields).toEqual([
-      { key: '0', test: 'test' },
-      { key: '2', test: 'test' },
-      { key: '5', test: 'test-batch' },
-      { key: '6', test: 'test-batch1' },
+      { key: '0', value: { test: 'test' } },
+      { key: '2', value: { test: 'test' } },
+      { key: '5', value: { test: 'test-batch' } },
+      { key: '6', value: { test: 'test-batch1' } },
     ]);
   });
 
@@ -331,7 +331,7 @@ describe('append', () => {
         return (
           <form>
             {fields.map((field, i) => (
-              <div key={field.id}>
+              <div key={field.key}>
                 <input {...inputProps} {...register(`test.${i}.id`, options)} />
                 <input
                   aria-label={`value ${i}`}

@@ -1,7 +1,6 @@
 import type { FieldValues } from './fields';
 import type { Control } from './form';
 import type { FieldArrayPath, FieldArrayPathValue } from './path';
-import type { Primitive } from './utils';
 import type { RegisterOptions, Validate } from './validator';
 
 export type UseFieldArrayProps<
@@ -28,18 +27,17 @@ export type UseFieldArrayProps<
 };
 
 /**
- * `useFieldArray` returned `fields` with unique keys. Primitive rows are
- * wrapped in `value`; object and function rows keep their spread properties.
+ * `useFieldArray` returned `fields`: a generated `key` and the row's `value`.
+ * `value` is the row as of the last array action, not a live value: use `useWatch` or `getValues` for that.
  */
 export type FieldArrayWithKey<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-> = (FieldArray<TFieldValues, TFieldArrayName> extends infer TRow
-  ? TRow extends Primitive
-    ? { value: TRow }
-    : TRow
-  : never) & { key: string };
+> = {
+  key: string;
+  value: FieldArray<TFieldValues, TFieldArrayName>;
+};
 
 export type FieldArray<
   TFieldValues extends FieldValues = FieldValues,
@@ -297,7 +295,7 @@ export type UseFieldArrayReturn<
  * <FieldArray
  *   render={({ fields }) =>
  *     fields.map((field, index) => (
- *       <input key={field.id} {...register(`test.${index}.value`)} />
+ *       <input key={field.key} {...register(`test.${index}.value`)} />
  *     ))
  *   }
  * />

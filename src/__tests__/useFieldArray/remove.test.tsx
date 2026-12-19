@@ -68,7 +68,7 @@ describe('remove', () => {
         <>
           {items.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={methods.control}
               name={
                 item.description
@@ -294,7 +294,9 @@ describe('remove', () => {
       result.current.remove(1);
     });
 
-    expect(result.current.fields).toEqual([{ key: '0', value: 'default' }]);
+    expect(result.current.fields).toEqual([
+      { key: '0', value: { value: 'default' } },
+    ]);
 
     await act(async () => {
       result.current.remove(0);
@@ -1029,7 +1031,7 @@ describe('remove', () => {
         <form>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={methods.control}
               name={`items.${index}.value` as const}
               render={({ field: { ...rest } }) => <input {...rest} />}
@@ -1496,7 +1498,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((item, index) => (
-            <div key={item.id}>
+            <div key={item.key}>
               <Controller
                 control={control}
                 name={`items.${index}.name`}
@@ -1820,7 +1822,7 @@ describe('remove', () => {
         <div>
           {fields.map((field, i) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={methods.control}
               name={`test.${i}.value` as const}
               render={({ field }) => <input {...field} />}
@@ -1872,7 +1874,7 @@ describe('remove', () => {
         <div>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const)}
               placeholder={`test-${i}`}
             />
@@ -2020,7 +2022,7 @@ describe('remove', () => {
         return (
           <form onSubmit={handleSubmit(onSubmit)}>
             {fields.map((field, index) => (
-              <Row key={field.id} index={index} register={register} />
+              <Row key={field.key} index={index} register={register} />
             ))}
             <button type="button" onClick={() => remove(1)}>
               remove
@@ -2093,7 +2095,7 @@ describe('remove', () => {
           return (
             <form onSubmit={handleSubmit(onSubmit)}>
               {fields.map((field, index) => (
-                <Variants key={field.id} control={control} index={index} />
+                <Variants key={field.key} control={control} index={index} />
               ))}
               <button type="button" onClick={() => remove(2)}>
                 remove

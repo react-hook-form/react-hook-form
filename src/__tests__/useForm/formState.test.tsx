@@ -1195,7 +1195,7 @@ describe('formState', () => {
             <form>
               {fieldArray.fields.map((field, index) => (
                 <input
-                  key={field.id}
+                  key={field.key}
                   {...register(`items.${index}.value`, { required: true })}
                 />
               ))}

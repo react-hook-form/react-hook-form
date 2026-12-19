@@ -68,7 +68,7 @@ describe('stale field array validation', () => {
           <>
             {fields.map((field, index) => (
               <input
-                key={field.id}
+                key={field.key}
                 aria-label={`row${index}`}
                 {...methods.register(`rows.${index}.value`)}
               />
