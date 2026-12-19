@@ -9,6 +9,10 @@ export default <T>(
     return [];
   }
 
+  if (from === to) {
+    return data;
+  }
+
   if (isUndefined(data[to])) {
     data[to] = undefined;
   }

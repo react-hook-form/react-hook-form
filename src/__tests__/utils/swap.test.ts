@@ -58,4 +58,14 @@ describe('swap', () => {
     swap(data, 1, 1);
     expect(data).toEqual([1, 2, 3]);
   });
+
+  it('not extend an array when swapping an out-of-range index with itself', () => {
+    const empty: number[] = [];
+    swap(empty, 0, 0);
+    expect(empty).toEqual([]);
+
+    const data = [1, 2];
+    swap(data, 5, 5);
+    expect(data).toEqual([1, 2]);
+  });
 });

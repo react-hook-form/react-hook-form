@@ -51,6 +51,16 @@ describe('move', () => {
     expect(data).toEqual(['a', 'b', 'c']);
   });
 
+  it('not extend an array when moving an out-of-range index to itself', () => {
+    const empty: string[] = [];
+    move(empty, 0, 0);
+    expect(empty).toEqual([]);
+
+    const data = ['a', 'b'];
+    move(data, 5, 5);
+    expect(data).toEqual(['a', 'b']);
+  });
+
   it('return empty array when data passed was not an array', () => {
     // @ts-expect-error we want to test function on non-array input
     expect(move({}, 0, 3)).toEqual([]);
