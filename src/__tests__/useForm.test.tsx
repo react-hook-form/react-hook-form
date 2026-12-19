@@ -4638,4 +4638,25 @@ describe('useForm', () => {
       expect(validate).not.toHaveBeenCalled();
     });
   });
+
+  it('reset the form when the values prop is re-added after being removed', () => {
+    const App = ({ values }: { values?: { firstName: string } }) => {
+      const { register } = useForm({ values });
+
+      return <input {...register('firstName')} aria-label="firstName" />;
+    };
+
+    const { rerender } = render(<App values={{ firstName: 'foo' }} />);
+
+    expect(screen.getByLabelText('firstName')).toHaveValue('foo');
+
+    rerender(<App />);
+    fireEvent.change(screen.getByLabelText('firstName'), {
+      target: { value: 'bar' },
+    });
+    expect(screen.getByLabelText('firstName')).toHaveValue('bar');
+
+    rerender(<App values={{ firstName: 'foo' }} />);
+    expect(screen.getByLabelText('firstName')).toHaveValue('foo');
+  });
 });
