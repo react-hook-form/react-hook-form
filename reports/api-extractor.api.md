@@ -392,15 +392,6 @@ export type GetValuesConfig = EitherOption<{
 }>;
 
 // @public (undocumented)
-export type GetValuesFilter = {
-    dirtyFields: true;
-    touchedFields?: never;
-} | {
-    dirtyFields?: never;
-    touchedFields: true;
-};
-
-// @public (undocumented)
 export type GlobalError = Partial<{
     type: string | number;
     message: Message;
@@ -751,14 +742,14 @@ export type UseFormGetFieldState<TFieldValues extends FieldValues> = <TFieldName
 
 // @public (undocumented)
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
-    (name: undefined, config: GetValuesFilter): DeepPartial<TFieldValues>;
-    (name?: undefined, config?: GetValuesConfig): TFieldValues;
-    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesFilter): FieldPathValue<TFieldValues, TFieldName> | undefined;
-    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesConfig): FieldPathValue<TFieldValues, TFieldName>;
-    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesFilter): {
-        [K in keyof TFieldNames]: FieldPathValues<TFieldValues, TFieldNames>[K] | undefined;
+    (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
+    (name: undefined, config: GetValuesConfig): DeepPartial<TFieldValues>;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesUnfiltered): FieldPathValue<TFieldValues, TFieldName>;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesConfig): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesUnfiltered): [...FieldPathValues<TFieldValues, TFieldNames>];
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesConfig): {
+        [K in keyof TFieldNames]: DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]> | undefined;
     };
-    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesConfig): [...FieldPathValues<TFieldValues, TFieldNames>];
 };
 
 // @public
@@ -1040,6 +1031,10 @@ export type WatchRenderValue<TFieldName, TFieldValues extends FieldValues, TComp
 
 // @public (undocumented)
 export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValues> = TFieldName extends readonly FieldPath<TFieldValues>[] ? FieldPathValues<TFieldValues, TFieldName> : TFieldName extends FieldPath<TFieldValues> ? FieldPathValue<TFieldValues, TFieldName> : TFieldValues;
+
+// Warnings were encountered during analysis:
+//
+// src/types/form.ts:308:3 - (ae-forgotten-export) The symbol "GetValuesUnfiltered" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

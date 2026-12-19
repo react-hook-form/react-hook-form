@@ -137,7 +137,11 @@ const schema = z.object({
   }
 
   /** it should return partial values when filtering by dirty or touched fields */ {
-    type FormValues = { name: string; nested: { age: number } };
+    type FormValues = {
+      name: string;
+      nested: { age: number };
+      user: { name: string; email: string };
+    };
     const { getValues } = useForm<FormValues>();
 
     const all = getValues();
@@ -146,17 +150,59 @@ const schema = z.object({
     const unfiltered = getValues(undefined, { dirtyFields: false });
     const name = getValues('name', { dirtyFields: true });
     const names = getValues(['name', 'nested.age'], { touchedFields: true });
-    void [all, dirty, touched, unfiltered, name, names];
+    const user = getValues('user', { dirtyFields: true });
+    const users = getValues(['user'], { touchedFields: true });
+    void [all, dirty, touched, unfiltered, name, names, user, users];
 
     void (_ as Expect<Equal<typeof all, FormValues>>);
     void (_ as Expect<
-      Equal<typeof dirty, { name?: string; nested?: { age?: number } }>
+      Equal<
+        typeof dirty,
+        {
+          name?: string;
+          nested?: { age?: number };
+          user?: { name?: string; email?: string };
+        }
+      >
     >);
     void (_ as Expect<Equal<typeof touched, typeof dirty>>);
     void (_ as Expect<Equal<typeof unfiltered, FormValues>>);
     void (_ as Expect<Equal<typeof name, string | undefined>>);
     void (_ as Expect<
       Equal<typeof names, [string | undefined, number | undefined]>
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<
+      Equal<typeof users, [{ name?: string; email?: string } | undefined]>
+    >);
+  }
+
+  /** it should return partial values for a dynamic filter flag */ {
+    type FormValues = { name: string; user: { name: string; email: string } };
+    const { getValues } = useForm<FormValues>();
+    const flag = Math.random() > 0.5;
+
+    const all = getValues(undefined, { dirtyFields: flag });
+    const user = getValues('user', { touchedFields: flag });
+    const names = getValues(['name', 'user'], { dirtyFields: flag });
+    void [all, user, names];
+
+    void (_ as Expect<
+      Equal<
+        typeof all,
+        { name?: string; user?: { name?: string; email?: string } }
+      >
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<
+      Equal<
+        typeof names,
+        [string | undefined, { name?: string; email?: string } | undefined]
+      >
     >);
   }
 }

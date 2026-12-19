@@ -282,12 +282,12 @@ export type GetValuesConfig = EitherOption<{
   touchedFields: boolean;
 }>;
 
-export type GetValuesFilter =
-  | { dirtyFields: true; touchedFields?: never }
-  | { dirtyFields?: never; touchedFields: true };
+type GetValuesUnfiltered = EitherOption<{
+  dirtyFields: false;
+  touchedFields: false;
+}>;
 
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
-  (name: undefined, config: GetValuesFilter): DeepPartial<TFieldValues>;
   /**
    * Get the entire form values when no argument is supplied to this function.
    *
@@ -305,7 +305,8 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * })} />
    * ```
    */
-  (name?: undefined, config?: GetValuesConfig): TFieldValues;
+  (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
+  (name: undefined, config: GetValuesConfig): DeepPartial<TFieldValues>;
   /**
    * Get a single field value.
    *
@@ -328,12 +329,12 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    */
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
-    config: GetValuesFilter,
-  ): FieldPathValue<TFieldValues, TFieldName> | undefined;
+    config?: GetValuesUnfiltered,
+  ): FieldPathValue<TFieldValues, TFieldName>;
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
-    config?: GetValuesConfig,
-  ): FieldPathValue<TFieldValues, TFieldName>;
+    config: GetValuesConfig,
+  ): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
   /**
    * Get an array of field values.
    *
@@ -356,16 +357,16 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    */
   <TFieldNames extends FieldPath<TFieldValues>[]>(
     names: readonly [...TFieldNames],
-    config: GetValuesFilter,
-  ): {
-    [K in keyof TFieldNames]:
-      | FieldPathValues<TFieldValues, TFieldNames>[K]
-      | undefined;
-  };
+    config?: GetValuesUnfiltered,
+  ): [...FieldPathValues<TFieldValues, TFieldNames>];
   <TFieldNames extends FieldPath<TFieldValues>[]>(
     names: readonly [...TFieldNames],
-    config?: GetValuesConfig,
-  ): [...FieldPathValues<TFieldValues, TFieldNames>];
+    config: GetValuesConfig,
+  ): {
+    [K in keyof TFieldNames]:
+      | DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]>
+      | undefined;
+  };
 };
 
 export type ErrorNamespacePath =
