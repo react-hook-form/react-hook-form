@@ -244,6 +244,7 @@ export function createFormControl<
   let _setValidCallId = 0;
   let _validateFormCallId = 0;
   let _validateFormValidCallId = 0;
+  let _pendingDefaultValues: { resetCallId: number } | undefined;
   let _resetCallId = 0;
   let _fieldInvalidationId = 0;
   const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
@@ -2423,6 +2424,14 @@ export function createFormControl<
     formValues,
     keepStateOptions = {},
   ) => {
+    if (
+      keepStateOptions.keepValues &&
+      keepStateOptions.keepDefaultValues &&
+      _pendingDefaultValues?.resetCallId === _resetCallId
+    ) {
+      _pendingDefaultValues.resetCallId++;
+    }
+
     _resetCallId++;
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
@@ -2697,14 +2706,28 @@ export function createFormControl<
 
   _subjects.state.subscribe({ next: _setFormState });
 
-  const _resetDefaultValues = () =>
-    isFunction(_options.defaultValues) &&
-    _options.defaultValues().then((values: TFieldValues) => {
-      reset(values, _options.resetOptions);
-      _subjects.state.next({
-        isLoading: false,
-      });
+  const _resetDefaultValues = () => {
+    if (!isFunction(_options.defaultValues)) {
+      return false;
+    }
+
+    const request = { resetCallId: _resetCallId };
+    _pendingDefaultValues = request;
+
+    return _options.defaultValues().then((values: TFieldValues) => {
+      if (_pendingDefaultValues !== request) {
+        return;
+      }
+
+      _pendingDefaultValues = undefined;
+
+      if (request.resetCallId === _resetCallId) {
+        reset(values, _options.resetOptions);
+      }
+
+      _subjects.state.next({ isLoading: false });
     });
+  };
 
   const resetDefaultValues: UseFormResetDefaultValues<TFieldValues> = (
     values,

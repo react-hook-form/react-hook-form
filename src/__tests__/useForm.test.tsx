@@ -2445,6 +2445,87 @@ describe('useForm', () => {
     });
   });
 
+  it('keeps a reset and subsequent edits when async default values arrive late', async () => {
+    const saved = { name: 'Jane' };
+    let resolveDefaults!: (values: typeof saved) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof saved>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+    act(() => result.current.reset(saved));
+    act(() => result.current.setValue('name', 'Janet'));
+
+    await act(async () => resolveDefaults({ name: 'Bill' }));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual({ name: 'Janet' });
+    expect(result.current.formState.defaultValues).toEqual(saved);
+  });
+
+  it('loads async default values after a state-only reset', async () => {
+    const values = { name: 'Bill' };
+    let resolveDefaults!: (data: typeof values) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof values>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+
+    act(() =>
+      result.current.reset(undefined, {
+        keepValues: true,
+        keepDefaultValues: true,
+      }),
+    );
+
+    await act(async () => resolveDefaults(values));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual(values);
+    expect(result.current.formState.defaultValues).toEqual(values);
+  });
+
+  it('does not revive invalidated async defaults after a state-only reset', async () => {
+    const saved = { name: 'Jane' };
+    let resolveDefaults!: (data: typeof saved) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof saved>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+
+    act(() => result.current.reset(saved));
+    act(() =>
+      result.current.reset(undefined, {
+        keepValues: true,
+        keepDefaultValues: true,
+      }),
+    );
+    act(() => result.current.setValue('name', 'Janet'));
+
+    await act(async () => resolveDefaults({ name: 'Bill' }));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual({ name: 'Janet' });
+    expect(result.current.formState.defaultValues).toEqual(saved);
+  });
+
   it('update async default values for controlled components', async () => {
     const App = () => {
       const { control } = useForm<{
@@ -3460,6 +3541,70 @@ describe('useForm', () => {
       }: FormState<T>) {
         return { isLoading, defaultValues };
       }
+
+      function remountWhileLoading() {
+        type Values = { name: string };
+        const resolvers: ((values: Values) => void)[] = [];
+        const { formControl } = createFormControl({
+          defaultValues: () =>
+            new Promise<Values>((resolve) => {
+              resolvers.push(resolve);
+            }),
+        });
+
+        renderForm({ formControl }).unmount();
+        const onRender = jest.fn();
+        const { result } = renderHook(() => {
+          onRender();
+          return useForm({ formControl });
+        });
+        expect(result.current.formState.isLoading).toBe(true);
+
+        return { result, first: resolvers[0], latest: resolvers[1], onRender };
+      }
+
+      it('keeps loading when an earlier request resolves before the latest', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+        expect(result.current.getValues()).toEqual({});
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('ignores async defaults from a previous mount that finish last', async () => {
+        const { result, first, latest, onRender } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+
+        onRender.mockClear();
+        await act(async () => first({ name: 'Bill' }));
+        expect(onRender).not.toHaveBeenCalled();
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('keeps a reset while overlapping async defaults are pending', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const saved = { name: 'Janet' };
+
+        act(() => result.current.reset(saved));
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+
+        await act(async () => latest({ name: 'Jane' }));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(saved);
+        expect(result.current.formState.defaultValues).toEqual(saved);
+      });
 
       it('keeps resolved async default values on remount', async () => {
         const values = { firstName: 'Bill' };
