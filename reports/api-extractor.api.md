@@ -628,7 +628,7 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
     // (undocumented)
     shouldUseNativeValidation: boolean | undefined;
     // (undocumented)
-    signal: AbortSignal;
+    signal?: AbortSignal;
 }
 
 // @public (undocumented)

@@ -239,7 +239,6 @@ export function createFormControl<
     state: createSubject(),
   };
 
-  let _setValidCallId = 0;
   let _setValidController: AbortController | undefined;
   let _validateFormCallId = 0;
   let _validateFormValidCallId = 0;
@@ -278,12 +277,11 @@ export function createFormControl<
       return;
     }
     if (!_options.disabled && (_isTracked('isValid') || shouldUpdateValid)) {
-      const callId = ++_setValidCallId;
+      _setValidController && _setValidController.abort();
+      const controller = (_setValidController = new AbortController());
       const resetCallId = _resetCallId;
       let isValid: boolean;
       if (_options.resolver) {
-        _setValidController && _setValidController.abort();
-        const controller = (_setValidController = new AbortController());
         try {
           isValid = isEmptyObject(
             (await _runSchema(undefined, true, controller)).errors,
@@ -294,7 +292,7 @@ export function createFormControl<
           }
           throw error;
         }
-        callId === _setValidCallId && _updateIsValidating();
+        !controller.signal.aborted && _updateIsValidating();
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -302,7 +300,7 @@ export function createFormControl<
           eventType: EVENTS.VALID,
         });
       }
-      if (callId !== _setValidCallId) {
+      if (controller.signal.aborted) {
         return;
       }
       if (resetCallId !== _resetCallId) {
@@ -1623,7 +1621,9 @@ export function createFormControl<
         isValid = isEmptyObject(errors);
       } else {
         const resetCallId = _resetCallId;
-        const setValidCallId = ++_setValidCallId;
+        _setValidController && _setValidController.abort();
+        const setValidController = (_setValidController =
+          new AbortController());
         _updateIsValidating([name], true);
         error = (
           await validateField(
@@ -1660,7 +1660,7 @@ export function createFormControl<
 
             _updateIsFieldValueUpdated(fieldValue);
 
-            if (setValidCallId !== _setValidCallId) {
+            if (setValidController.signal.aborted) {
               isValid = undefined;
             }
           }

@@ -885,10 +885,10 @@ describe('resolver', () => {
     const setup = (
       onCall: (
         values: FormValues,
-        signal: AbortSignal,
+        signal: AbortSignal | undefined,
       ) => Promise<ResolverResult<FormValues>>,
     ) => {
-      const signals: AbortSignal[] = [];
+      const signals: (AbortSignal | undefined)[] = [];
       const App = () => {
         const {
           register,
@@ -942,8 +942,8 @@ describe('resolver', () => {
       });
 
       await waitFor(() => expect(signals).toHaveLength(2));
-      expect(signals[0].aborted).toBe(true);
-      expect(signals[1].aborted).toBe(false);
+      expect(signals[0]).toHaveProperty('aborted', true);
+      expect(signals[1]).toHaveProperty('aborted', false);
 
       await act(async () => pending.forEach((resolve) => resolve()));
 
@@ -955,9 +955,10 @@ describe('resolver', () => {
       const signals = setup(
         (values, signal) =>
           new Promise((resolve, reject) => {
-            signal.addEventListener('abort', () =>
-              reject(new Error('aborted')),
-            );
+            signal &&
+              signal.addEventListener('abort', () =>
+                reject(new Error('aborted')),
+              );
             pending.push(() => resolve(result(values)));
           }),
       );
@@ -983,7 +984,7 @@ describe('resolver', () => {
 
       await waitFor(() => expect(signals).toHaveLength(2));
       expect(signals[1]).toBeInstanceOf(AbortSignal);
-      expect(signals[1].aborted).toBe(false);
+      expect(signals[1]).toHaveProperty('aborted', false);
     });
   });
 });

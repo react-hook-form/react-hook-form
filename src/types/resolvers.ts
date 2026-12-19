@@ -27,7 +27,7 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
   fields: Record<InternalFieldName, Field['_f']>;
   names?: FieldName<TFieldValues>[];
   shouldUseNativeValidation: boolean | undefined;
-  signal: AbortSignal;
+  signal?: AbortSignal;
 }
 
 export type Resolver<
