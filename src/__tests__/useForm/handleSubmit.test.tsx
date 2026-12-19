@@ -1019,6 +1019,48 @@ describe('handleSubmit', () => {
     unsubscribe();
   });
 
+  it('should exclude a field unmounted in a child before submit with shouldUnregister', async () => {
+    const onSubmit = jest.fn();
+
+    const Conditional = ({
+      register,
+    }: {
+      register: ReturnType<typeof useForm>['register'];
+    }) => {
+      const [show, setShow] = React.useState(true);
+
+      return (
+        <>
+          <button type="button" onClick={() => setShow(false)}>
+            hide
+          </button>
+          {show && <input {...register('conditional')} defaultValue="x" />}
+        </>
+      );
+    };
+
+    const App = () => {
+      const { register, handleSubmit } = useForm({ shouldUnregister: true });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <input {...register('kept')} defaultValue="k" />
+          <Conditional register={register} />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ kept: 'k' }, expect.anything()),
+    );
+  });
+
   describe('with validationSchema', () => {
     it('invoke callback when error not found', async () => {
       const resolver = async (data: any) => {

@@ -2274,6 +2274,7 @@ export function createFormControl<
         e.preventDefault && e.preventDefault();
         e.persist && e.persist();
       }
+      _removeUnmounted();
       let fieldValues:
         | TFieldValues
         | TTransformedValues
