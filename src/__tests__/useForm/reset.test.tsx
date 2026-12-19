@@ -2113,6 +2113,36 @@ describe('reset', () => {
     });
   });
 
+  it('keep an appended field array row after reset with keepDirtyValues without subscribing to dirtyFields', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { items: [{ name: 'a' }] },
+      });
+      const { append } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+      });
+      methods.register('items.0.name');
+      return { ...methods, append };
+    });
+
+    act(() => {
+      result.current.append({ name: 'b' });
+    });
+
+    act(() => {
+      result.current.reset(
+        { items: [{ name: 'a' }] },
+        { keepDirtyValues: true },
+      );
+    });
+
+    expect(result.current.getValues('items')).toEqual([
+      { name: 'a' },
+      { name: 'b' },
+    ]);
+  });
+
   it('keep a dirty undefined value after reset with keepDirtyValues', () => {
     type FormValues = {
       name?: string;

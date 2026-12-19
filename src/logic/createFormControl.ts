@@ -435,11 +435,7 @@ export function createFormControl<
         shouldSetValues && set(_formState.dirtyFields, name, dirtyFields);
       }
 
-      if (_isTracked('dirtyFields')) {
-        _updateDirtyFields();
-      } else {
-        _dirtyFieldsStale = true;
-      }
+      _updateDirtyFields();
 
       _subjects.state.next({
         name,
@@ -1345,7 +1341,7 @@ export function createFormControl<
         });
       }
 
-      if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
+      if (options.shouldDirty) {
         _updateDirtyFields();
         _formState.isDirty = _getDirty(name, cloneValue);
 
@@ -1455,7 +1451,7 @@ export function createFormControl<
         }
       }
 
-      if (options.shouldDirty && _isTracked('isDirty', 'dirtyFields')) {
+      if (options.shouldDirty) {
         for (const name of Object.keys(updatedFormValues)) {
           updateTouchAndDirty(name, _formValues[name], false, true);
         }

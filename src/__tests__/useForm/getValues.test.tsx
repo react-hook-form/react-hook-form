@@ -464,6 +464,61 @@ describe('getValues', () => {
       records: [undefined, { name: 'changed' }],
     });
   });
+
+  it('return an appended field array row as dirty without subscribing to dirtyFields', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { records: [{ name: 'test' }] },
+      });
+      const { append } = useFieldArray({
+        control: methods.control,
+        name: 'records',
+      });
+      return { ...methods, append };
+    });
+
+    act(() => {
+      result.current.append({ name: 'test1' });
+    });
+
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      records: [undefined, { name: 'test1' }],
+    });
+  });
+
+  it('return dirty field array values after setValue and setValues without subscribing to dirtyFields', () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { records: [{ name: 'test' }] },
+      });
+      useFieldArray({ control: methods.control, name: 'records' });
+      methods.register('records.0.name');
+      return methods;
+    });
+
+    act(() => {
+      result.current.setValue(
+        'records',
+        [{ name: 'changed' }, { name: 'added' }],
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      records: [{ name: 'changed' }, { name: 'added' }],
+    });
+
+    act(() => {
+      result.current.setValues(
+        { records: [{ name: 'changed' }] },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      records: [{ name: 'changed' }],
+    });
+  });
 });
 
 describe('getValues with an own hasOwnProperty field', () => {
