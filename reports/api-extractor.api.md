@@ -743,11 +743,11 @@ export type UseFormGetFieldState<TFieldValues extends FieldValues> = <TFieldName
 // @public (undocumented)
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
     (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
-    (name: undefined, config: GetValuesConfig): DeepPartial<TFieldValues>;
+    (name: undefined, config: GetValuesConfig | undefined): DeepPartial<TFieldValues>;
     <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesUnfiltered): FieldPathValue<TFieldValues, TFieldName>;
-    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesConfig): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesConfig | undefined): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
     <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesUnfiltered): [...FieldPathValues<TFieldValues, TFieldNames>];
-    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesConfig): {
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesConfig | undefined): {
         [K in keyof TFieldNames]: DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]> | undefined;
     };
 };

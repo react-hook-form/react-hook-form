@@ -306,7 +306,10 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * ```
    */
   (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
-  (name: undefined, config: GetValuesConfig): DeepPartial<TFieldValues>;
+  (
+    name: undefined,
+    config: GetValuesConfig | undefined,
+  ): DeepPartial<TFieldValues>;
   /**
    * Get a single field value.
    *
@@ -333,7 +336,7 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
   ): FieldPathValue<TFieldValues, TFieldName>;
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
-    config: GetValuesConfig,
+    config: GetValuesConfig | undefined,
   ): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
   /**
    * Get an array of field values.
@@ -361,7 +364,7 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
   ): [...FieldPathValues<TFieldValues, TFieldNames>];
   <TFieldNames extends FieldPath<TFieldValues>[]>(
     names: readonly [...TFieldNames],
-    config: GetValuesConfig,
+    config: GetValuesConfig | undefined,
   ): {
     [K in keyof TFieldNames]:
       | DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]>

@@ -588,7 +588,7 @@ export function useFieldArray<
       () =>
         fields.map((field, index) => ({
           key: ids.current[index] || generateId(),
-          value: field,
+          value: cloneObject(field),
           ...(isBoolean(disabled) ? { disabled } : {}),
         })) as UseFieldArrayReturn<TFieldValues, TFieldArrayName>['fields'],
       [fields, disabled],

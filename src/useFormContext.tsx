@@ -1,5 +1,7 @@
 import React from 'react';
 
+import shouldRenderFormState from './logic/shouldRenderFormState';
+import { updateMethodsReference } from './utils/updateMethodsReference';
 import type {
   Control,
   FieldValues,
@@ -8,6 +10,7 @@ import type {
 } from './types';
 import { HookFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 const HookFormContext = React.createContext<UseFormReturn | null>(null);
 HookFormContext.displayName = 'HookFormContext';
@@ -61,10 +64,26 @@ export const FormProvider = <
     TTransformedValues
   >;
   const formState = useFormState({ control: form.control });
+  const [version, rerender] = React.useReducer((count: number) => count + 1, 0);
+
+  useIsomorphicLayoutEffect(
+    () =>
+      form.control._subjects.state.subscribe({
+        next: (state) =>
+          shouldRenderFormState(state, form.control._proxyFormState, true) &&
+          rerender(),
+      }).unsubscribe,
+    [form.control],
+  );
+
   const memoizedValue = React.useMemo(
-    () => ({ ...form, formState }),
+    () => {
+      const value = { ...form, formState };
+      updateMethodsReference(value, form);
+      return value;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form.control, formState],
+    [form.control, formState, version],
   );
 
   return (

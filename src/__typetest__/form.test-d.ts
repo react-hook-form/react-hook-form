@@ -5,6 +5,7 @@ import type {
   FieldErrors,
   FieldPath,
   FieldValues,
+  GetValuesConfig,
   Resolver,
   UseFormGetFieldState,
   ValidateForm,
@@ -177,6 +178,29 @@ const schema = z.object({
     void (_ as Expect<
       Equal<typeof users, [{ name?: string; email?: string } | undefined]>
     >);
+  }
+
+  /** it should accept an optional filter config */ {
+    type FormValues = { name: string; user: { name: string; email: string } };
+    const { getValues } = useForm<FormValues>();
+    const read = (config?: GetValuesConfig) => ({
+      all: getValues(undefined, config),
+      user: getValues('user', config),
+      names: getValues(['name'], config),
+    });
+    const { all, user, names } = read();
+    void [all, user, names];
+
+    void (_ as Expect<
+      Equal<
+        typeof all,
+        { name?: string; user?: { name?: string; email?: string } }
+      >
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<Equal<typeof names, [string | undefined]>>);
   }
 
   /** it should return partial values for a dynamic filter flag */ {

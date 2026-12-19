@@ -276,6 +276,46 @@ describe('FormProvider', () => {
     await waitFor(() => screen.getByText('This is required'));
   });
 
+  it.each(['spread', 'form'] as const)(
+    'update a memoized consumer that only uses watch with the %s prop',
+    (mode) => {
+      const Child = React.memo(function Child() {
+        const { watch } = useFormContext<{ name: string }>();
+
+        return <p>name: {watch('name')}</p>;
+      });
+
+      const App = () => {
+        const methods = useForm<{ name: string }>({
+          defaultValues: { name: 'a' },
+        });
+
+        return (
+          <>
+            {mode === 'form' ? (
+              <FormProvider form={methods}>
+                <Child />
+              </FormProvider>
+            ) : (
+              <FormProvider {...methods}>
+                <Child />
+              </FormProvider>
+            )}
+            <button onClick={() => methods.setValue('name', 'b')}>set</button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('name: a')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(screen.getByText('name: b')).toBeVisible();
+    },
+  );
+
   it('report errors correctly with useFieldArray Controller', async () => {
     let arrayErrors: (string | undefined)[] = [];
     const Form = () => {
