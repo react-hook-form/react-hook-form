@@ -2538,6 +2538,64 @@ describe('useFieldArray', () => {
       },
     );
 
+    it.each([
+      ['setValue', 'null'],
+      ['setValue', 'an object without the array'],
+      ['setValues', 'null'],
+    ])(
+      'clear the displayed rows when %s sets the parent of a field array to %s',
+      async (method, parent) => {
+        let methods: UseFormReturn<{
+          group: { title: string; items?: { name: string }[] } | null;
+        }>;
+
+        const App = () => {
+          methods = useForm<{
+            group: { title: string; items?: { name: string }[] } | null;
+          }>({
+            defaultValues: {
+              group: { title: 'title', items: [{ name: 'old' }] },
+            },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+
+          return (
+            <form>
+              <input {...methods.register('group.title')} />
+              {fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...methods.register(`group.items.${index}.name`)}
+                />
+              ))}
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        expect(screen.getByDisplayValue('old')).toBeVisible();
+
+        const group = parent === 'null' ? null : { title: 'new title' };
+
+        act(() => {
+          if (method === 'setValue') {
+            methods.setValue('group', group);
+          } else {
+            methods.setValues({ group });
+          }
+        });
+
+        expect(methods.getValues('group.items')).toBeUndefined();
+        await waitFor(() =>
+          expect(screen.queryByDisplayValue('old')).not.toBeInTheDocument(),
+        );
+      },
+    );
+
     it.each(['isDirty', 'dirtyFields'])(
       'should set name to dirtyFieldRef if array field values are different with default value when formState.%s is defined',
       async (property) => {

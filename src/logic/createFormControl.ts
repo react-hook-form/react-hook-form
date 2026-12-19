@@ -1316,6 +1316,32 @@ export function createFormControl<
     }
   };
 
+  // A field array whose value stops being an array because a parent value
+  // was replaced (e.g. `setValue('group', null)`) never receives its own
+  // update, so tell it to clear its rows.
+  const _clearRemovedFieldArrays = (
+    previousValues: unknown,
+    name?: InternalFieldName,
+  ) => {
+    for (const arrayName of _names.array) {
+      if (name && !arrayName.startsWith(name + '.')) {
+        continue;
+      }
+
+      if (
+        Array.isArray(
+          get(
+            previousValues,
+            name ? arrayName.slice(name.length + 1) : arrayName,
+          ),
+        ) &&
+        !Array.isArray(get(_formValues, arrayName))
+      ) {
+        _subjects.array.next({ name: arrayName, values: _formValues });
+      }
+    }
+  };
+
   const _setValue = <
     TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   >(
@@ -1390,6 +1416,10 @@ export function createFormControl<
           skipValueRender,
         );
       }
+
+      if (!isValueUnchanged) {
+        _clearRemovedFieldArrays(previousValue, name);
+      }
     }
 
     if (!isValueUnchanged && !skipStateEmit) {
@@ -1457,6 +1487,8 @@ export function createFormControl<
           );
         }
       }
+
+      _clearRemovedFieldArrays(previousFormValues);
 
       if (options.shouldDirty && _isTracked('isDirty', 'dirtyFields')) {
         for (const name of Object.keys(updatedFormValues)) {
