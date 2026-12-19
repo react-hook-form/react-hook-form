@@ -138,19 +138,19 @@ export type CustomElement<TFieldValues extends FieldValues> = Partial<HTMLElemen
 };
 
 // @public (undocumented)
-export type DeepMap<T, TValue> = IsAny<T> extends true ? unknown : T extends BrowserNativeObject | NestedValue | OpaqueType ? TValue : T extends ReadonlyArray<infer U> ? Array<DeepMap<NonUndefined<U>, TValue> | undefined> : T extends object ? {
+export type DeepMap<T, TValue> = IsAny<T> extends true ? unknown : T extends BrowserNativeObject | OpaqueType ? TValue : T extends ReadonlyArray<infer U> ? Array<DeepMap<NonUndefined<U>, TValue> | undefined> : T extends object ? {
     [K in keyof T]: DeepMap<NonUndefined<T[K]>, TValue>;
 } : TValue;
 
 // Warning: (ae-forgotten-export) The symbol "IsPrimitiveLike" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type DeepPartial<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | NestedValue | OpaqueType ? T : {
+export type DeepPartial<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | OpaqueType ? T : {
     [K in keyof T]?: ExtractObjects<T[K]> extends never ? T[K] : DeepPartial<T[K]>;
 };
 
 // @public (undocumented)
-export type DeepPartialSkipArrayKey<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | NestedValue | OpaqueType ? T : T extends ReadonlyArray<unknown> ? {
+export type DeepPartialSkipArrayKey<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | OpaqueType ? T : T extends ReadonlyArray<unknown> ? {
     [K in keyof T]: DeepPartialSkipArrayKey<T[K]>;
 } : {
     [K in keyof T]?: DeepPartialSkipArrayKey<T[K]>;
@@ -245,9 +245,11 @@ export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFie
 } & UseFieldArrayProps<TFieldValues, TFieldArrayName>;
 
 // @public
-export type FieldArrayWithId<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'key'> = (FieldArray_2<TFieldValues, TFieldArrayName> extends infer TRow ? TRow extends Primitive ? {
+export type FieldArrayWithKey<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (FieldArray_2<TFieldValues, TFieldArrayName> extends infer TRow ? TRow extends Primitive ? {
     value: TRow;
-} : TRow : never) & Record<TKeyName, string>;
+} : TRow : never) & {
+    key: string;
+};
 
 // @public (undocumented)
 export type FieldElement<TFieldValues extends FieldValues = FieldValues> = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | CustomElement<TFieldValues>;
@@ -428,6 +430,15 @@ export type GetValuesConfig = EitherOption<{
 }>;
 
 // @public (undocumented)
+export type GetValuesFilter = {
+    dirtyFields: true;
+    touchedFields?: never;
+} | {
+    dirtyFields?: never;
+    touchedFields: true;
+};
+
+// @public (undocumented)
 export type GlobalError = Partial<{
     type: string | number;
     message: Message;
@@ -454,7 +465,7 @@ export type IsAny<T> = 0 extends 1 & T ? true : false;
 export type IsEqual<T1, T2> = T1 extends T2 ? (<G>() => G extends T1 ? 1 : 2) extends <G>() => G extends T2 ? 1 : 2 ? true : false : false;
 
 // @public (undocumented)
-export type IsFlatObject<T extends object> = Extract<Exclude<T[keyof T], NestedValue | Date | FileList_2 | OpaqueType>, unknown[] | object> extends never ? true : false;
+export type IsFlatObject<T extends object> = Extract<Exclude<T[keyof T], Date | FileList_2 | OpaqueType>, unknown[] | object> extends never ? true : false;
 
 // @public
 export type IsNever<T> = [T] extends [never] ? true : false;
@@ -518,11 +529,6 @@ export type Names = {
 
 // @public (undocumented)
 export type NativeFieldValue = string | number | boolean | null | undefined | unknown[];
-
-// @public @deprecated (undocumented)
-export type NestedValue<TValue extends object = object> = {
-    [$NestedValue]: never;
-} & TValue;
 
 // @public (undocumented)
 export type NonUndefined<T> = T extends undefined ? never : T;
@@ -734,7 +740,7 @@ export type UseFieldArrayRemove = (index?: number | number[]) => void;
 export type UseFieldArrayReplace<TFieldValues extends FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (value: FieldArray_2<TFieldValues, TFieldArrayName> | FieldArray_2<TFieldValues, TFieldArrayName>[]) => void;
 
 // @public (undocumented)
-export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'key'> = {
+export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = {
     swap: UseFieldArraySwap;
     move: UseFieldArrayMove;
     prepend: UseFieldArrayPrepend<TFieldValues, TFieldArrayName>;
@@ -743,7 +749,7 @@ export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, 
     insert: UseFieldArrayInsert<TFieldValues, TFieldArrayName>;
     update: UseFieldArrayUpdate<TFieldValues, TFieldArrayName>;
     replace: UseFieldArrayReplace<TFieldValues, TFieldArrayName>;
-    fields: (FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName> & {
+    fields: (FieldArrayWithKey<TFieldValues, TFieldArrayName> & {
         disabled?: boolean;
     })[];
 };
@@ -783,8 +789,13 @@ export type UseFormGetFieldState<TFieldValues extends FieldValues> = <TFieldName
 
 // @public (undocumented)
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
+    (name: undefined, config: GetValuesFilter): DeepPartial<TFieldValues>;
     (name?: undefined, config?: GetValuesConfig): TFieldValues;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesFilter): FieldPathValue<TFieldValues, TFieldName> | undefined;
     <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesConfig): FieldPathValue<TFieldValues, TFieldName>;
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesFilter): {
+        [K in keyof TFieldNames]: FieldPathValues<TFieldValues, TFieldNames>[K] | undefined;
+    };
     <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesConfig): [...FieldPathValues<TFieldValues, TFieldNames>];
 };
 
@@ -1070,7 +1081,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 
 // Warnings were encountered during analysis:
 //
-// src/types/form.ts:928:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:936:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

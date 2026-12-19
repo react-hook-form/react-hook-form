@@ -31,17 +31,15 @@ export type UseFieldArrayProps<
  * `useFieldArray` returned `fields` with unique keys. Primitive rows are
  * wrapped in `value`; object and function rows keep their spread properties.
  */
-export type FieldArrayWithId<
+export type FieldArrayWithKey<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'key',
 > = (FieldArray<TFieldValues, TFieldArrayName> extends infer TRow
   ? TRow extends Primitive
     ? { value: TRow }
     : TRow
-  : never) &
-  Record<TKeyName, string>;
+  : never) & { key: string };
 
 export type FieldArray<
   TFieldValues extends FieldValues = FieldValues,
@@ -273,7 +271,6 @@ export type UseFieldArrayReturn<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'key',
 > = {
   swap: UseFieldArraySwap;
   move: UseFieldArrayMove;
@@ -283,7 +280,7 @@ export type UseFieldArrayReturn<
   insert: UseFieldArrayInsert<TFieldValues, TFieldArrayName>;
   update: UseFieldArrayUpdate<TFieldValues, TFieldArrayName>;
   replace: UseFieldArrayReplace<TFieldValues, TFieldArrayName>;
-  fields: (FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName> & {
+  fields: (FieldArrayWithKey<TFieldValues, TFieldArrayName> & {
     disabled?: boolean;
   })[];
 };

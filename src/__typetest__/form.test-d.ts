@@ -135,6 +135,30 @@ const schema = z.object({
     void value;
     void (_ as Expect<Equal<typeof value, string | undefined>>);
   }
+
+  /** it should return partial values when filtering by dirty or touched fields */ {
+    type FormValues = { name: string; nested: { age: number } };
+    const { getValues } = useForm<FormValues>();
+
+    const all = getValues();
+    const dirty = getValues(undefined, { dirtyFields: true });
+    const touched = getValues(undefined, { touchedFields: true });
+    const unfiltered = getValues(undefined, { dirtyFields: false });
+    const name = getValues('name', { dirtyFields: true });
+    const names = getValues(['name', 'nested.age'], { touchedFields: true });
+    void [all, dirty, touched, unfiltered, name, names];
+
+    void (_ as Expect<Equal<typeof all, FormValues>>);
+    void (_ as Expect<
+      Equal<typeof dirty, { name?: string; nested?: { age?: number } }>
+    >);
+    void (_ as Expect<Equal<typeof touched, typeof dirty>>);
+    void (_ as Expect<Equal<typeof unfiltered, FormValues>>);
+    void (_ as Expect<Equal<typeof name, string | undefined>>);
+    void (_ as Expect<
+      Equal<typeof names, [string | undefined, number | undefined]>
+    >);
+  }
 }
 
 /** {@link UseFormGetFieldState} */ {
