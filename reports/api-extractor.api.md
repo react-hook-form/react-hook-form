@@ -774,15 +774,7 @@ export type SelectionSelect<T, TContext> = {
 export type SelectionShared<T, TContext> = {
     readonly name: string;
     select: SelectionSelect<T, TContext>;
-    narrow: {
-        <R extends T>(): FormSelection<R, TContext>;
-        <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(key: K, value: V): FormSelection<Extract<NonNullable<T>, Record<K, V>>, TContext>;
-    };
-    assert: {
-        <R extends T>(): asserts this is FormSelection<R, TContext>;
-        <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(key: K, value: V): asserts this is FormSelection<Extract<NonNullable<T>, Record<K, V>>, TContext>;
-    };
-    defined: () => FormSelection<NonNullable<T>, TContext>;
+    narrow: <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(key: K, value: V) => FormSelection<Extract<NonNullable<T>, Record<K, V>>, TContext>;
     cast: <R>() => FormSelection<R, TContext>;
 };
 
@@ -1288,7 +1280,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 //
 // src/types/form.ts:584:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
 // src/types/form.ts:959:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:206:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:192:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -2239,11 +2239,9 @@ describe('select', () => {
       );
       const user = result.current.select('user');
 
-      expect(user.narrow()).toBe(user);
-      expect(user.defined()).toBe(user);
+      expect(user.narrow('firstName', 'bill')).toBe(user);
       expect(user.cast()).toBe(user);
       expect(user.select()).toBe(user);
-      expect(() => user.assert()).not.toThrow();
     });
   });
 

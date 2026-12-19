@@ -173,24 +173,10 @@ export type SelectionShared<T, TContext> = {
    * ```
    */
   select: SelectionSelect<T, TContext>;
-  narrow: {
-    <R extends T>(): FormSelection<R, TContext>;
-    <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(
-      key: K,
-      value: V,
-    ): FormSelection<Extract<NonNullable<T>, Record<K, V>>, TContext>;
-  };
-  assert: {
-    <R extends T>(): asserts this is FormSelection<R, TContext>;
-    <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(
-      key: K,
-      value: V,
-    ): asserts this is FormSelection<
-      Extract<NonNullable<T>, Record<K, V>>,
-      TContext
-    >;
-  };
-  defined: () => FormSelection<NonNullable<T>, TContext>;
+  narrow: <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(
+    key: K,
+    value: V,
+  ) => FormSelection<Extract<NonNullable<T>, Record<K, V>>, TContext>;
   cast: <R>() => FormSelection<R, TContext>;
 };
 

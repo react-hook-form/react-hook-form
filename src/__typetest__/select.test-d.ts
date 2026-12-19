@@ -330,30 +330,17 @@ type FormValues = {
     form.select('user').map;
   }
 
-  /** it should narrow, assert, define and cast selections */ {
+  /** it should narrow and cast selections */ {
     const pet = form.select('pet');
     const dog = pet.narrow('type', 'dog');
-    const cat = pet.narrow<{ type: 'cat'; meow: boolean }>();
-    const optional = form.select('optional').defined();
     const cast = form.select('title').cast<number>();
 
     type _t1 = Expect<
       Equal<typeof dog, FormSelection<{ type: 'dog'; bark: boolean }>>
     >;
-    type _t2 = Expect<
-      Equal<typeof cat, FormSelection<{ type: 'cat'; meow: boolean }>>
-    >;
-    type _t3 = Expect<Equal<typeof optional, FormSelection<string>>>;
-    type _t4 = Expect<Equal<typeof cast, FormSelection<number>>>;
+    type _t2 = Expect<Equal<typeof cast, FormSelection<number>>>;
 
     dog.register('bark');
-
-    const assertPet = (selection: FormSelection<FormValues['pet']>) => {
-      selection.assert('type', 'cat');
-      selection.register('meow');
-    };
-
-    assertPet(pet);
 
     // @ts-expect-error not a variant of the union
     pet.narrow('type', 'bird');

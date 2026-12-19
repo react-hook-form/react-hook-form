@@ -562,8 +562,6 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           callback(field, selectName(String(index)), index, fields, selection),
         ),
       narrow: self,
-      assert: self,
-      defined: self,
       cast: self,
     };
 
