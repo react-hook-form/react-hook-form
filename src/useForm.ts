@@ -8,6 +8,7 @@ import deepEqual from './utils/deepEqual';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFunction from './utils/isFunction';
+import isUndefined from './utils/isUndefined';
 import { FORM_ERROR_TYPE } from './constants';
 import { createFormControl } from './logic';
 import type {
@@ -245,6 +246,9 @@ export function useForm<
       _values.current = props.values;
       updateFormState((state) => ({ ...state }));
     } else {
+      if (isUndefined(props.values)) {
+        _values.current = undefined;
+      }
       control._resetDefaultValues();
     }
   }, [control, props.values]);
