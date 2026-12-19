@@ -244,7 +244,7 @@ export function createFormControl<
   let _setValidCallId = 0;
   let _validateFormCallId = 0;
   let _validateFormValidCallId = 0;
-  let _resetDefaultValuesCallId = 0;
+  let _pendingDefaultValues: { resetCallId: number } | undefined;
   let _resetCallId = 0;
   let _fieldInvalidationId = 0;
   const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
@@ -2703,15 +2703,17 @@ export function createFormControl<
       return false;
     }
 
-    const callId = ++_resetDefaultValuesCallId;
-    const resetCallId = _resetCallId;
+    const request = { resetCallId: _resetCallId };
+    _pendingDefaultValues = request;
 
     return _options.defaultValues().then((values: TFieldValues) => {
-      if (callId !== _resetDefaultValuesCallId) {
+      if (_pendingDefaultValues !== request) {
         return;
       }
 
-      if (resetCallId === _resetCallId) {
+      _pendingDefaultValues = undefined;
+
+      if (request.resetCallId === _resetCallId) {
         reset(values, _options.resetOptions);
       }
 
