@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../controller';
-import { FormStateSubscribe } from '../formState';
+import { FormState } from '../formState';
 import type { Control } from '../types';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
@@ -21,7 +21,7 @@ describe('FormStateSubscribe', () => {
     let count = 0;
 
     const Test = ({ control }: { control: Control<{ test: string }> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={({ isDirty, dirtyFields, touchedFields }) => (
           <>
@@ -66,7 +66,7 @@ describe('FormStateSubscribe', () => {
     let count = 0;
 
     const Test = ({ control }: { control: Control }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={({ errors, isValid }) => (
           <>
@@ -114,7 +114,7 @@ describe('FormStateSubscribe', () => {
   it('update isValidating correctly', async () => {
     function Child() {
       return (
-        <FormStateSubscribe
+        <FormState
           render={({ isDirty, isValid, isValidating }) => {
             const enabled = !isValidating && isDirty && isValid;
             return (
@@ -162,7 +162,7 @@ describe('FormStateSubscribe', () => {
     let test1Count = 0;
 
     const Test1 = ({ control }: { control: Control }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={({ isDirty, dirtyFields }) => {
           testCount++;
@@ -179,7 +179,7 @@ describe('FormStateSubscribe', () => {
     );
 
     const Test = ({ control }: { control: Control }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={({ touchedFields }) => {
           test1Count++;
@@ -233,7 +233,7 @@ describe('FormStateSubscribe', () => {
     let count = 0;
 
     const Test = ({ control }: { control: Control }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={({ isSubmitted, submitCount }) => (
           <>
@@ -269,7 +269,7 @@ describe('FormStateSubscribe', () => {
     type FormValues = { firstName: string; lastName: string };
 
     const Test = ({ control }: { control: Control<FormValues> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         name="firstName"
         render={({ errors }) => {
@@ -312,7 +312,7 @@ describe('FormStateSubscribe', () => {
     type FormValues = { firstName: string; lastName: string };
 
     const Test = ({ control }: { control: Control<FormValues> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         name="lastName"
         render={({ errors }) => {
@@ -355,7 +355,7 @@ describe('FormStateSubscribe', () => {
     type FormValues = { firstName: string; lastName: string; age: number };
 
     const Test = ({ control }: { control: Control<FormValues> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         name={['firstName', 'lastName']}
         render={({ errors }) => {
@@ -408,7 +408,7 @@ describe('FormStateSubscribe', () => {
     type FormValues = { firstName: string; lastName: string; age: number };
 
     const Test = ({ control }: { control: Control<FormValues> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         name={['age', 'lastName']}
         render={() => {
@@ -456,7 +456,7 @@ describe('FormStateSubscribe', () => {
       const [disabled, setDisabled] = React.useState(true);
       return (
         <div>
-          <FormStateSubscribe
+          <FormState
             control={control}
             name="test"
             disabled={disabled}
@@ -501,7 +501,7 @@ describe('FormStateSubscribe', () => {
       return (
         <div>
           {/* We include FormState to ensure it doesn't cause early subscribe */}
-          <FormStateSubscribe control={control} render={() => null} />
+          <FormState control={control} render={() => null} />
           {fields.map((field, index) => (
             <div key={field.key}>
               <Controller
@@ -534,7 +534,7 @@ describe('FormStateSubscribe', () => {
       return (
         <div>
           <input {...register('testData')} />
-          <FormStateSubscribe
+          <FormState
             name="test"
             control={control}
             exact={exact}
@@ -564,7 +564,7 @@ describe('FormStateSubscribe', () => {
     const defaultValues = { firstName: 'a', lastName: 'b' };
 
     const Test = ({ control }: { control: Control<FormValues> }) => (
-      <FormStateSubscribe
+      <FormState
         control={control}
         render={(formState) => (
           <p>
@@ -586,7 +586,7 @@ describe('FormStateSubscribe', () => {
   it('conditionally update formState after mount', async () => {
     function DirtyState() {
       return (
-        <FormStateSubscribe
+        <FormState
           render={({ isDirty, isValid }) => (
             <div>
               <p>{isDirty ? 'dirty' : 'pristine'}</p>
@@ -632,7 +632,7 @@ describe('FormStateSubscribe', () => {
       return (
         <form onSubmit={handleSubmit(noop)}>
           <input {...register('firstName', { required: 'Required' })} />
-          <FormStateSubscribe
+          <FormState
             control={control}
             render={({ errors }) => <p>{errors.firstName?.message}</p>}
           />
@@ -659,7 +659,7 @@ describe('FormStateSubscribe', () => {
 
     function Input({ control }: { control: Control<FormValues> }) {
       return (
-        <FormStateSubscribe
+        <FormState
           control={control}
           render={({ isValid }) => <p>{String(isValid)}</p>}
         />
@@ -695,7 +695,7 @@ describe('FormStateSubscribe', () => {
   it('reflect disabled state from useForm', async () => {
     function Form({ control }: { control: Control }) {
       return (
-        <FormStateSubscribe
+        <FormState
           control={control}
           render={({ disabled }) => <p>{disabled ? 'disabled' : ''}</p>}
         />

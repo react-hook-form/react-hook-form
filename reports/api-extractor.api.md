@@ -379,12 +379,6 @@ export type FormStateSubjectRef<TFieldValues extends FieldValues> = Subject<Part
     type?: EventType;
 }>;
 
-// @public @deprecated (undocumented)
-export const FormStateSubscribe: <TFieldValues extends FieldValues, TTransformedValues = TFieldValues>(input: FormStateProps<TFieldValues, TTransformedValues>) => ReactNode;
-
-// @public @deprecated (undocumented)
-export type FormStateSubscribeProps<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = FormStateProps<TFieldValues, TTransformedValues>;
-
 // @public (undocumented)
 export type FormSubmitHandler<TTransformedValues> = (payload: {
     data: TTransformedValues;
