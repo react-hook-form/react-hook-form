@@ -1,6 +1,5 @@
 import React from 'react';
 
-import assertControl from './utils/assertControl';
 import { jsonToFormData } from './utils/formData';
 import isFunction from './utils/isFunction';
 import isString from './utils/isString';
@@ -53,7 +52,9 @@ export function Form<
     validateStatus = defaultValidateStatus,
     ...rest
   } = props;
-  assertControl(control);
+  if (!control) {
+    throw new Error('Missing control');
+  }
 
   const handleSubmit = React.useMemo(() => {
     return control.handleSubmit(async (data, event) => {

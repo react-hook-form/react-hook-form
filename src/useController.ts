@@ -3,7 +3,6 @@ import React from 'react';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
-import assertControl from './utils/assertControl';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
@@ -59,7 +58,9 @@ export function useController<
     defaultValue,
     exact = true,
   } = props;
-  assertControl(control);
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const isArrayField = isNameInFieldArray(control._names.array, name);
 
   const defaultValueMemo = React.useMemo(() => {
