@@ -1419,6 +1419,7 @@ describe('useForm', () => {
             },
             names: ['test'],
             shouldUseNativeValidation: undefined,
+            signal: expect.any(AbortSignal),
           },
         );
 

@@ -240,6 +240,7 @@ export function createFormControl<
   };
 
   let _setValidCallId = 0;
+  let _setValidController: AbortController | undefined;
   let _validateFormCallId = 0;
   let _validateFormValidCallId = 0;
   let _resetCallId = 0;
@@ -272,7 +273,7 @@ export function createFormControl<
     }
   };
 
-  const _setValid = async (shouldUpdateValid?: boolean) => {
+  const _setValid = async (shouldUpdateValid?: boolean): Promise<void> => {
     if (_state.keepIsValid) {
       return;
     }
@@ -281,8 +282,36 @@ export function createFormControl<
       const resetCallId = _resetCallId;
       let isValid: boolean;
       if (_options.resolver) {
-        isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
-        callId === _setValidCallId && _updateIsValidating();
+        _setValidController && _setValidController.abort();
+        const controller = (_setValidController =
+          typeof AbortController !== 'undefined'
+            ? new AbortController()
+            : undefined);
+        let result: { errors: FieldErrors } | undefined;
+        let hasError = false;
+        let resolverError: unknown;
+        try {
+          result = await _runSchema(
+            undefined,
+            true,
+            controller && controller.signal,
+          );
+        } catch (error) {
+          hasError = true;
+          resolverError = error;
+        }
+        callId === _setValidCallId &&
+          resetCallId === _resetCallId &&
+          _updateIsValidating();
+        if (hasError) {
+          if (!controller || !controller.signal.aborted) {
+            throw resolverError;
+          }
+          return callId === _setValidCallId
+            ? _setValid(shouldUpdateValid)
+            : undefined;
+        }
+        isValid = isEmptyObject(result!.errors);
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -796,18 +825,18 @@ export function createFormControl<
   const _runSchema = async (
     name?: InternalFieldName[],
     onlyCheckValid?: boolean,
+    signal?: AbortSignal,
   ) => {
     _updateIsValidating(name, true);
-    return await _options.resolver!(
-      _formValues,
-      _options.context,
-      getResolverOptions(
+    return await _options.resolver!(_formValues, _options.context, {
+      ...getResolverOptions(
         name || _names.mount,
         _fields,
         _options.criteriaMode,
         _options.shouldUseNativeValidation && !onlyCheckValid,
       ),
-    );
+      ...(signal ? { signal } : {}),
+    });
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
@@ -2400,6 +2429,7 @@ export function createFormControl<
     keepStateOptions = {},
   ) => {
     _resetCallId++;
+    _setValidController && _setValidController.abort();
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
