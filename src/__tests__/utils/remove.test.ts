@@ -10,6 +10,10 @@ describe('remove', () => {
     ]);
   });
 
+  it('keep remaining nullish values', () => {
+    expect(remove([null, 'hello'], 1)).toEqual([null]);
+  });
+
   it('remove item accordingly', () => {
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], 1),
@@ -17,7 +21,7 @@ describe('remove', () => {
 
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], [1, 2]),
-    ).toEqual([]);
+    ).toEqual([undefined]);
 
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], [0, 1]),
@@ -35,7 +39,7 @@ describe('remove', () => {
         ],
         [3, 2],
       ),
-    ).toEqual([]);
+    ).toEqual([undefined, undefined, null, undefined]);
 
     expect(
       remove(

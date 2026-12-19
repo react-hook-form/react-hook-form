@@ -17,7 +17,6 @@ import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFocusable from './utils/isFocusable';
-import isNullOrUndefined from './utils/isNullOrUndefined';
 import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
@@ -337,8 +336,8 @@ export function useFieldArray<
       index,
       updateValue,
     );
-    ids.current = [...updatedFieldArrayValues].map((item, i) =>
-      isNullOrUndefined(item) || i === index ? generateId() : ids.current[i],
+    ids.current = [...updatedFieldArrayValues].map((_, i) =>
+      i === index || !ids.current[i] ? generateId() : ids.current[i],
     );
     updateValues(updatedFieldArrayValues);
     setFields([...updatedFieldArrayValues]);

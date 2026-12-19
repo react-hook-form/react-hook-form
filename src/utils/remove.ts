@@ -1,5 +1,4 @@
 import convertToArrayPayload from './convertToArrayPayload';
-import isNullOrUndefined from './isNullOrUndefined';
 import isUndefined from './isUndefined';
 
 function removeAtIndexes<T>(data: T[], indexes: number[]): T[] {
@@ -11,7 +10,7 @@ function removeAtIndexes<T>(data: T[], indexes: number[]): T[] {
     i++;
   }
 
-  return temp.some((value) => !isNullOrUndefined(value)) ? temp : [];
+  return temp;
 }
 
 export default <T>(data: T[], index?: number | number[]): T[] =>

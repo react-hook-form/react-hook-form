@@ -69,6 +69,34 @@ describe('useFieldArray row values', () => {
     },
   );
 
+  it('should keep null rows and their keys through update and remove', () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ items: (string | null)[] }>({
+        defaultValues: { items: [null, 'a', null, 'b'] },
+      });
+
+      return {
+        ...useFieldArray({ control: form.control, name: 'items' }),
+        getValues: form.getValues,
+      };
+    });
+
+    const keys = result.current.fields.map((field) => field.key);
+
+    act(() => result.current.update(1, 'c'));
+
+    expect(result.current.fields[0].key).toBe(keys[0]);
+    expect(result.current.fields[2].key).toBe(keys[2]);
+
+    act(() => result.current.remove([1, 3]));
+
+    expect(result.current.getValues('items')).toEqual([null, null]);
+    expect(result.current.fields.map((field) => field.key)).toEqual([
+      keys[0],
+      keys[2],
+    ]);
+  });
+
   it('should keep object rows and their own key, value and disabled under value', () => {
     class Row {
       constructor(public name: string) {}
