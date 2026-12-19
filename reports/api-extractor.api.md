@@ -306,12 +306,14 @@ export type FormProps<TFieldValues extends FieldValues, TTransformedValues = TFi
 }>;
 
 // @public
-export const FormProvider: <TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues>(input: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => React_2.JSX.Element;
+export const FormProvider: <TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues>(props: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => React_2.JSX.Element;
 
 // @public (undocumented)
 export type FormProviderProps<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
     children: React_2.ReactNode | React_2.ReactNode[];
-} & UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} & ({
+    form: UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} | UseFormReturn<TFieldValues, TContext, TTransformedValues>);
 
 // Warning: (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 //

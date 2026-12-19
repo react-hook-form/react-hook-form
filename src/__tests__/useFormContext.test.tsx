@@ -240,6 +240,42 @@ describe('FormProvider', () => {
     await waitFor(() => screen.getByText('This is required'));
   });
 
+  it('provide methods and form state with the form prop', async () => {
+    const Child = () => {
+      const {
+        formState: { errors },
+        register,
+        handleSubmit,
+      } = useFormContext<{
+        test: string;
+      }>();
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input {...register('test', { required: 'This is required' })} />
+          <p>{errors.test?.message}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    const App = () => {
+      const form = useForm<{ test: string }>();
+
+      return (
+        <FormProvider form={form}>
+          <Child />
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => screen.getByText('This is required'));
+  });
+
   it('report errors correctly with useFieldArray Controller', async () => {
     let arrayErrors: (string | undefined)[] = [];
     const Form = () => {

@@ -1036,7 +1036,10 @@ export type FormProviderProps<
   TTransformedValues = TFieldValues,
 > = {
   children: React.ReactNode | React.ReactNode[];
-} & UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} & (
+  | { form: UseFormReturn<TFieldValues, TContext, TTransformedValues> }
+  | UseFormReturn<TFieldValues, TContext, TTransformedValues>
+);
 
 export type FormProps<
   TFieldValues extends FieldValues,
