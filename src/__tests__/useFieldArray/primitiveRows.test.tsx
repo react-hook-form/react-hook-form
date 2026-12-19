@@ -99,6 +99,24 @@ describe('useFieldArray row values', () => {
     expect(result.current.fields[1].key).not.toBe('stored');
   });
 
+  it('should keep an earlier fields snapshot unchanged after setValue on a row', () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ items: { name: string }[] }>({
+        defaultValues: { items: [{ name: 'a' }] },
+      });
+
+      return {
+        setValue: form.setValue,
+        ...useFieldArray({ control: form.control, name: 'items' }),
+      };
+    });
+    const snapshot = result.current.fields;
+
+    act(() => result.current.setValue('items.0.name', 'b'));
+
+    expect(snapshot[0].value).toEqual({ name: 'a' });
+  });
+
   it('should switch between primitive and object rows through update', () => {
     const { result } = renderHook(() => {
       const { control } = useForm<{

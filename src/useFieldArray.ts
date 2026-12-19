@@ -47,15 +47,14 @@ import { useResyncOnReconnect } from './useResyncOnReconnect';
 /**
  * Hook for dynamic field arrays. Provides `fields` and mutation methods:
  * `append`, `prepend`, `remove`, `insert`, `swap`, `move`, `update`, `replace`.
- * Primitive rows are exposed as `{ value, key }`; object and function rows
- * keep their spread properties with an added `key`.
+ * Each row is exposed as `{ key, value }`, where `value` is the row's data.
  *
  * @see [API](https://react-hook-form.com/docs/usefieldarray)
  *
  * @example
  * ```tsx
  * const { fields, append } = useFieldArray({ control, name: "items" });
- * return fields.map((f, i) => <input key={f.id} {...register(`items.${i}.name`)} />);
+ * return fields.map(({ key }, i) => <input key={key} {...register(`items.${i}.name`)} />);
  * ```
  */
 export function useFieldArray<
