@@ -628,7 +628,9 @@ export function createFormControl<
           const isDirty = _getDirty();
           if (!isDirty) {
             _formState.isDirty = false;
-            _subjects.state.next({ ..._formState });
+            Promise.resolve().then(() =>
+              _subjects.state.next({ ..._formState }),
+            );
           }
         }
 
