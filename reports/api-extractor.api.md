@@ -44,41 +44,6 @@ export type ChangeHandler = (event: {
 
 // @public (undocumented)
 export type Control<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
-    _subjects: Subjects<TFieldValues>;
-    _removeUnmounted: Noop;
-    _names: Names;
-    _state: {
-        mount: boolean;
-        action: boolean;
-        actionArrayLengths: Map<InternalFieldName, number>;
-        fieldArrayVersion: number;
-        watch: boolean;
-    };
-    _reset: UseFormReset<TFieldValues>;
-    _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
-    _getDirty: GetIsDirty;
-    _resetDefaultValues: Noop;
-    _formState: FormState_2<TFieldValues>;
-    _setValid: (shouldUpdateValid?: boolean) => void;
-    _fields: FieldRefs;
-    _formValues: FieldValues;
-    _proxyFormState: ReadFormState;
-    _defaultValues: Partial<DefaultValues<TFieldValues>>;
-    _getWatch: WatchInternal<TFieldValues>;
-    _setFieldArray: BatchFieldArrayUpdate;
-    _getFieldArray: <TFieldArrayValues>(name: InternalFieldName) => Partial<TFieldArrayValues>[];
-    _setErrors: (errors: FieldErrors<TFieldValues>) => void;
-    _setDisabledField: (props: {
-        disabled?: boolean;
-        name: InternalFieldName;
-    }) => void;
-    _runSchema: (names: InternalFieldName[]) => Promise<{
-        errors: FieldErrors;
-    }>;
-    _updateIsValidating: (names?: InternalFieldName[], isValidating?: boolean) => void;
-    _focusError: () => boolean | undefined;
-    _disableForm: (disabled?: boolean) => void;
-    _subscribe: FromSubscribe<TFieldValues>;
     register: UseFormRegister<TFieldValues>;
     handleSubmit: UseFormHandleSubmit<TFieldValues, TTransformedValues>;
     unregister: UseFormUnregister<TFieldValues>;
@@ -348,6 +313,8 @@ export type FormProviderProps<TFieldValues extends FieldValues = FieldValues, TC
     children: React_2.ReactNode | React_2.ReactNode[];
 } & UseFormReturn<TFieldValues, TContext, TTransformedValues>;
 
+// Warning: (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
 export type FormState<TFieldValues extends FieldValues> = FormState_2<TFieldValues>;
 
@@ -1071,10 +1038,6 @@ export type WatchRenderValue<TFieldName, TFieldValues extends FieldValues, TComp
 
 // @public (undocumented)
 export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValues> = TFieldName extends readonly FieldPath<TFieldValues>[] ? FieldPathValues<TFieldValues, TFieldName> : TFieldName extends FieldPath<TFieldValues> ? FieldPathValue<TFieldValues, TFieldName> : TFieldValues;
-
-// Warnings were encountered during analysis:
-//
-// src/types/form.ts:936:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

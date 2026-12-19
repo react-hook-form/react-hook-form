@@ -919,9 +919,13 @@ export type Control<
   TContext = unknown,
   TTransformedValues = TFieldValues,
 > = {
+  /** @internal */
   _subjects: Subjects<TFieldValues>;
+  /** @internal */
   _removeUnmounted: Noop;
+  /** @internal */
   _names: Names;
+  /** @internal */
   _state: {
     mount: boolean;
     action: boolean;
@@ -929,33 +933,53 @@ export type Control<
     fieldArrayVersion: number;
     watch: boolean;
   };
+  /** @internal */
   _reset: UseFormReset<TFieldValues>;
+  /** @internal */
   _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
+  /** @internal */
   _getDirty: GetIsDirty;
+  /** @internal */
   _resetDefaultValues: Noop;
+  /** @internal */
   _formState: FormState<TFieldValues>;
+  /** @internal */
   _setValid: (shouldUpdateValid?: boolean) => void;
+  /** @internal */
   _fields: FieldRefs;
+  /** @internal */
   _formValues: FieldValues;
+  /** @internal */
   _proxyFormState: ReadFormState;
+  /** @internal */
   _defaultValues: Partial<DefaultValues<TFieldValues>>;
+  /** @internal */
   _getWatch: WatchInternal<TFieldValues>;
+  /** @internal */
   _setFieldArray: BatchFieldArrayUpdate;
+  /** @internal */
   _getFieldArray: <TFieldArrayValues>(
     name: InternalFieldName,
   ) => Partial<TFieldArrayValues>[];
+  /** @internal */
   _setErrors: (errors: FieldErrors<TFieldValues>) => void;
+  /** @internal */
   _setDisabledField: (props: {
     disabled?: boolean;
     name: InternalFieldName;
   }) => void;
+  /** @internal */
   _runSchema: (names: InternalFieldName[]) => Promise<{ errors: FieldErrors }>;
+  /** @internal */
   _updateIsValidating: (
     names?: InternalFieldName[],
     isValidating?: boolean,
   ) => void;
+  /** @internal */
   _focusError: () => boolean | undefined;
+  /** @internal */
   _disableForm: (disabled?: boolean) => void;
+  /** @internal */
   _subscribe: FromSubscribe<TFieldValues>;
   register: UseFormRegister<TFieldValues>;
   handleSubmit: UseFormHandleSubmit<TFieldValues, TTransformedValues>;
