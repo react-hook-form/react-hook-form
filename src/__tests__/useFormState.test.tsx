@@ -1191,4 +1191,100 @@ describe('useFormState', () => {
 
     expect(screen.getByText('ready')).toBeVisible();
   });
+
+  it('should resync state when the subscribed name changes', () => {
+    const Display = ({
+      control,
+      name,
+    }: {
+      control: Control<{ first: string; second: string }>;
+      name: 'first' | 'second';
+    }) => {
+      const { isDirty } = useFormState({ control, name });
+
+      return <p>{isDirty ? 'dirty' : 'pristine'}</p>;
+    };
+
+    const App = () => {
+      const { control, setValue } = useForm<{ first: string; second: string }>({
+        defaultValues: { first: '', second: '' },
+      });
+      const [name, setName] = React.useState<'first' | 'second'>('first');
+
+      return (
+        <>
+          <Display control={control} name={name} />
+          <button
+            type="button"
+            onClick={() => setValue('second', 'x', { shouldDirty: true })}
+          >
+            change second
+          </button>
+          <button type="button" onClick={() => setName('second')}>
+            watch second
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    expect(screen.getByText('pristine')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'change second' }));
+    expect(screen.getByText('pristine')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'watch second' }));
+    expect(screen.getByText('dirty')).toBeVisible();
+  });
+
+  it('should resync state when the exact subscription option changes', () => {
+    const Display = ({
+      control,
+      exact,
+    }: {
+      control: Control<{ first: string; second: string }>;
+      exact: boolean;
+    }) => {
+      const { isDirty } = useFormState({
+        control,
+        name: 'first',
+        exact,
+      });
+
+      return <p>{isDirty ? 'dirty' : 'pristine'}</p>;
+    };
+
+    const App = () => {
+      const { control, setValue } = useForm<{ first: string; second: string }>({
+        defaultValues: { first: '', second: '' },
+      });
+      const [exact, setExact] = React.useState(true);
+
+      return (
+        <>
+          <Display control={control} exact={exact} />
+          <button
+            type="button"
+            onClick={() => setValue('first.deep', 'x', { shouldDirty: true })}
+          >
+            change nested
+          </button>
+          <button type="button" onClick={() => setExact(false)}>
+            watch parent
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    expect(screen.getByText('pristine')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'change nested' }));
+    expect(screen.getByText('pristine')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'watch parent' }));
+    expect(screen.getByText('dirty')).toBeVisible();
+  });
 });

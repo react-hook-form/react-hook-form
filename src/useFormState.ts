@@ -1,6 +1,7 @@
 import React from 'react';
 
 import getProxyFormState from './logic/getProxyFormState';
+import deepEqual from './utils/deepEqual';
 import type {
   FieldValues,
   FormState,
@@ -61,6 +62,9 @@ export function useFormState<
     FormState<TFieldValues>
   >(getCurrentFormState, cloneFormState);
 
+  const _deps = React.useRef({ control, name, disabled, exact });
+  _deps.current = { control, name, disabled, exact };
+
   useIsomorphicLayoutEffect(() => {
     resyncIfNeeded(!disabled, getCurrentFormState, updateFormState);
 
@@ -81,7 +85,12 @@ export function useFormState<
 
     return () => {
       unsubscribe();
-      snapshot(!disabled, getCurrentFormState);
+      const next = _deps.current;
+      next.control === control &&
+        next.disabled === disabled &&
+        next.exact === exact &&
+        deepEqual(next.name, name) &&
+        snapshot(!disabled, getCurrentFormState);
     };
   }, [control, name, disabled, exact, resyncIfNeeded, snapshot]);
 
