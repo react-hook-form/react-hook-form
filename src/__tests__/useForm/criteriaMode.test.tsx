@@ -4,6 +4,46 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useForm } from '../../useForm';
 
 describe('criteriaMode', () => {
+  it('update validate message arrays on change when collecting all criteria', async () => {
+    const validate = (value: string) =>
+      [
+        value.length < 3 && 'too short',
+        !/\d/.test(value) && 'needs a digit',
+      ].filter((message): message is string => !!message);
+
+    const App = () => {
+      const { register, formState } = useForm<{ test: string }>({
+        criteriaMode: 'all',
+        mode: 'onChange',
+      });
+      const error = formState.errors.test;
+      const messages = error?.types?.validate;
+
+      return (
+        <>
+          <input {...register('test', { validate })} />
+          {error && (
+            <span role="alert">
+              {Array.isArray(messages) && messages.join(', ')}
+            </span>
+          )}
+        </>
+      );
+    };
+
+    render(<App />);
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    expect(await screen.findByText('too short, needs a digit')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: 'a1' } });
+    expect(await screen.findByText('too short')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: 'ab1' } });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('report every error after switching criteriaMode to all at runtime', async () => {
     let types: string[] = [];
     let message: unknown = undefined;

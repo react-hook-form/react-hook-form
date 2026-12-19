@@ -1984,6 +1984,20 @@ describe('validateField', () => {
     });
   });
 
+  it('preserve validate message arrays in types only when collecting all criteria', async () => {
+    const ref = { name: 'test' };
+    const validate = () => ['too short', 'needs a digit'];
+    const field = { _f: { mount: true, name: 'test', ref, validate } };
+    const error = { type: 'validate', message: '', ref };
+
+    expect(await validateField(field, new Set(), { test: 'a' }, false)).toEqual(
+      { test: error },
+    );
+    expect(await validateField(field, new Set(), { test: 'a' }, true)).toEqual({
+      test: { ...error, types: { validate: ['too short', 'needs a digit'] } },
+    });
+  });
+
   it('do nothing when validate is not an object nor function', async () => {
     expect(
       await validateField(
@@ -2279,6 +2293,9 @@ describe('validateField', () => {
               test: (value) => value === 'test',
               test1: (value) => value == 'test' || 'Luo',
               test2: (value) => value == 'test' || 'Bill',
+              empty: () => '',
+              format: () => ['needs a digit', 'needs a symbol'],
+              available: async () => ['already taken'],
             },
           },
         },
@@ -2302,6 +2319,9 @@ describe('validateField', () => {
           test: true,
           test1: 'Luo',
           test2: 'Bill',
+          empty: true,
+          format: ['needs a digit', 'needs a symbol'],
+          available: ['already taken'],
         },
       },
     });

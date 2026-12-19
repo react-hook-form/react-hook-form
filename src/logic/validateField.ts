@@ -262,10 +262,7 @@ export default async <T extends FieldValues>(
       if (validateError) {
         error[name] = {
           ...validateError,
-          ...appendErrorsCurry(
-            INPUT_VALIDATION_RULES.validate,
-            validateError.message,
-          ),
+          ...appendErrorsCurry(INPUT_VALIDATION_RULES.validate, result),
         };
         if (!validateAllFieldCriteria) {
           setCustomValidity(validateError.message);
@@ -280,16 +277,13 @@ export default async <T extends FieldValues>(
           break;
         }
 
-        const validateError = getValidateError(
-          await validate[key](inputValue, formValues),
-          inputRef,
-          key,
-        );
+        const result = await validate[key](inputValue, formValues);
+        const validateError = getValidateError(result, inputRef, key);
 
         if (validateError) {
           validationResult = {
             ...validateError,
-            ...appendErrorsCurry(key, validateError.message),
+            ...appendErrorsCurry(key, result),
           };
 
           if (!validateAllFieldCriteria) {
