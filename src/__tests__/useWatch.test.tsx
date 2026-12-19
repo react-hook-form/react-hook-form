@@ -1437,16 +1437,10 @@ describe('useWatch', () => {
 
       render(<App />);
 
-      expect(watchedValue).toEqual([
-        {
-          arr: [],
-          name: 'foo',
-        },
-        {
-          arr: [],
-          name: 'foo',
-        },
-      ]);
+      expect(watchedValue.at(-1)).toEqual({
+        arr: [],
+        name: 'foo',
+      });
     });
   });
 

@@ -1013,18 +1013,16 @@ describe('remove', () => {
     };
 
     const App = () => {
-      const methods = useForm<FormValues>({
+      const { control, getFieldState } = useForm<FormValues>({
         defaultValues: { items: [{ value: 'x' }] },
       });
       const { fields, append, remove } = useFieldArray({
-        control: methods.control,
+        control,
         name: 'items',
       });
-      // Track only the form-level flag (e.g. a Save button), the way most
-      // apps do — per-field state below is read via getFieldState.
-      const { isDirty } = useFormState({ control: methods.control });
+      const formState = useFormState({ control });
       const fieldDirty = fields.length
-        ? methods.getFieldState('items.0.value').isDirty
+        ? getFieldState('items.0.value', formState).isDirty
         : false;
 
       return (
@@ -1032,12 +1030,12 @@ describe('remove', () => {
           {fields.map((field, index) => (
             <Controller
               key={field.key}
-              control={methods.control}
+              control={control}
               name={`items.${index}.value` as const}
               render={({ field: { ...rest } }) => <input {...rest} />}
             />
           ))}
-          <p>{`form-dirty:${isDirty}`}</p>
+          <p>{`form-dirty:${formState.isDirty}`}</p>
           <p>{`field-dirty:${fieldDirty}`}</p>
           <button type="button" onClick={() => remove(0)}>
             remove

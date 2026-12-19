@@ -6,8 +6,6 @@ const knownFailures = [
   'DevTool should list fields registered and unregistered after mount',
   'React Compiler compatibility should refresh read methods called on the useForm return value',
   'React Compiler compatibility should refresh formState read from a spread copy of the useForm return value',
-  'remove drop dirty state for removed rows so a re-added row matching defaults is pristine',
-  'useWatch fieldArray return shallow merged watch values',
 ];
 
 const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
