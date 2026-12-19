@@ -1089,7 +1089,12 @@ describe('remove', () => {
           test: [],
         },
         undefined,
-        { criteriaMode: undefined, fields: {}, names: [] },
+        {
+          criteriaMode: undefined,
+          fields: {},
+          names: [],
+          signal: expect.any(AbortSignal),
+        },
       );
     });
 

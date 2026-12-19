@@ -331,6 +331,7 @@ describe('swap', () => {
         undefined,
         {
           criteriaMode: undefined,
+          signal: expect.any(AbortSignal),
           fields: {},
           names: [],
         },

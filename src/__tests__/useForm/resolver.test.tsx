@@ -878,4 +878,112 @@ describe('resolver', () => {
       consoleError.mockRestore();
     });
   });
+
+  describe('abort signal', () => {
+    type FormValues = { name: string };
+
+    const setup = (
+      onCall: (
+        values: FormValues,
+        signal: AbortSignal,
+      ) => Promise<ResolverResult<FormValues>>,
+    ) => {
+      const signals: AbortSignal[] = [];
+      const App = () => {
+        const {
+          register,
+          trigger,
+          formState: { isValid },
+        } = useForm<FormValues>({
+          defaultValues: { name: '' },
+          resolver: (values, _context, { signal }) => {
+            signals.push(signal);
+            return onCall(values, signal);
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('name')} />
+            <button type="button" onClick={() => trigger()}>
+              trigger
+            </button>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      return signals;
+    };
+
+    const result = (values: FormValues): ResolverResult<FormValues> =>
+      values.name
+        ? { values, errors: {} }
+        : {
+            values: {},
+            errors: { name: { type: 'required', message: 'required' } },
+          };
+
+    it('abort an isValid check when a newer one starts', async () => {
+      const pending: (() => void)[] = [];
+      const signals = setup(
+        (values) =>
+          new Promise((resolve) => {
+            pending.push(() => resolve(result(values)));
+          }),
+      );
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      expect(signals[0].aborted).toBe(true);
+      expect(signals[1].aborted).toBe(false);
+
+      await act(async () => pending.forEach((resolve) => resolve()));
+
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('ignore a resolver that rejects when its isValid check is aborted', async () => {
+      const pending: (() => void)[] = [];
+      const signals = setup(
+        (values, signal) =>
+          new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            );
+            pending.push(() => resolve(result(values)));
+          }),
+      );
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      await act(async () => pending.forEach((resolve) => resolve()));
+
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('pass a signal that is not aborted to trigger', async () => {
+      const signals = setup(async (values) => result(values));
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      expect(signals[1]).toBeInstanceOf(AbortSignal);
+      expect(signals[1].aborted).toBe(false);
+    });
+  });
 });

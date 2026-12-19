@@ -482,6 +482,7 @@ describe('prepend', () => {
         undefined,
         {
           criteriaMode: undefined,
+          signal: expect.any(AbortSignal),
           fields: {},
           names: [],
         },
