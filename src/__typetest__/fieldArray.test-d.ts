@@ -1,4 +1,4 @@
-import { FieldArray, type FieldArrayWithId, useFieldArray } from '../index';
+import { FieldArray, type FieldArrayWithKey, useFieldArray } from '../index';
 
 import type { Equal, Expect, NotEqual } from './__fixtures__';
 
@@ -25,7 +25,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   const Component: typeof FieldArray = FieldArray;
 }
 
-/** {@link FieldArrayWithId} row shapes */ {
+/** {@link FieldArrayWithKey} row shapes */ {
   type Row = string | number | boolean;
   type FormValues = {
     items: (Row | { a: string })[];
@@ -34,7 +34,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
 
   type _mixed = Expect<
     Equal<
-      FieldArrayWithId<FormValues, 'items'>,
+      FieldArrayWithKey<FormValues, 'items'>,
       (
         | { value: string }
         | { value: number }
@@ -46,32 +46,26 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   >;
   type _nullable = Expect<
     Equal<
-      FieldArrayWithId<{ items: (string | null)[] }>,
+      FieldArrayWithKey<{ items: (string | null)[] }>,
       ({ value: string } | { value: null }) & { key: string }
-    >
-  >;
-  type _customKey = Expect<
-    Equal<
-      FieldArrayWithId<{ items: string[] }, 'items', 'id'>,
-      { value: string } & { id: string }
     >
   >;
   type BrandedString = string & { readonly brand: 'id' };
   type _branded = Expect<
     Equal<
-      FieldArrayWithId<{ items: BrandedString[] }>,
+      FieldArrayWithKey<{ items: BrandedString[] }>,
       { value: BrandedString } & { key: string }
     >
   >;
   type _unknown = Expect<
-    Equal<FieldArrayWithId<{ items: unknown[] }>, { key: string }>
+    Equal<FieldArrayWithKey<{ items: unknown[] }>, { key: string }>
   >;
-  type _any = Expect<Equal<FieldArrayWithId<{ items: any[] }>, any>>;
-  type _default = Expect<Equal<FieldArrayWithId, { key: string }>>;
+  type _any = Expect<Equal<FieldArrayWithKey<{ items: any[] }>, any>>;
+  type _default = Expect<Equal<FieldArrayWithKey, { key: string }>>;
   type _object = Expect<
     Equal<
-      FieldArrayWithId<FormValues, 'objects', 'id'>,
-      { a: string; value?: number } & { id: string }
+      FieldArrayWithKey<FormValues, 'objects'>,
+      { a: string; value?: number } & { key: string }
     >
   >;
 }

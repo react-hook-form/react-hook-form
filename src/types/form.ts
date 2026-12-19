@@ -27,15 +27,6 @@ import type { Resolver } from './resolvers';
 import type { BivariantCallback, DeepMap, DeepPartial, Noop } from './utils';
 import type { RegisterOptions, ValidateForm } from './validator';
 
-declare const $NestedValue: unique symbol;
-
-/**
- * @deprecated to be removed in the next major version
- */
-export type NestedValue<TValue extends object = object> = {
-  [$NestedValue]: never;
-} & TValue;
-
 export type DefaultValues<TFieldValues> =
   TFieldValues extends AsyncDefaultValues<TFieldValues>
     ? DeepPartial<Awaited<TFieldValues>>
@@ -291,7 +282,12 @@ export type GetValuesConfig = EitherOption<{
   touchedFields: boolean;
 }>;
 
+export type GetValuesFilter =
+  | { dirtyFields: true; touchedFields?: never }
+  | { dirtyFields?: never; touchedFields: true };
+
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
+  (name: undefined, config: GetValuesFilter): DeepPartial<TFieldValues>;
   /**
    * Get the entire form values when no argument is supplied to this function.
    *
@@ -332,6 +328,10 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    */
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
+    config: GetValuesFilter,
+  ): FieldPathValue<TFieldValues, TFieldName> | undefined;
+  <TFieldName extends FieldPath<TFieldValues>>(
+    name: TFieldName,
     config?: GetValuesConfig,
   ): FieldPathValue<TFieldValues, TFieldName>;
   /**
@@ -354,6 +354,14 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * })} />
    * ```
    */
+  <TFieldNames extends FieldPath<TFieldValues>[]>(
+    names: readonly [...TFieldNames],
+    config: GetValuesFilter,
+  ): {
+    [K in keyof TFieldNames]:
+      | FieldPathValues<TFieldValues, TFieldNames>[K]
+      | undefined;
+  };
   <TFieldNames extends FieldPath<TFieldValues>[]>(
     names: readonly [...TFieldNames],
     config?: GetValuesConfig,
