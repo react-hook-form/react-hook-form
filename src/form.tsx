@@ -52,6 +52,9 @@ export function Form<
     validateStatus = defaultValidateStatus,
     ...rest
   } = props;
+  if (!control) {
+    throw new Error('Missing control');
+  }
 
   const handleSubmit = React.useMemo(() => {
     return control.handleSubmit(async (data, event) => {
