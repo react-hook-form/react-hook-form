@@ -8,14 +8,7 @@ import type {
 } from './types';
 import { useController } from './useController';
 
-/**
- * Controller for a leaf selection, `name` is optional.
- *
- * @example
- * ```tsx
- * <Controller control={email.control} render={({ field }) => <input {...field} />} />
- * ```
- */
+/** Controller for a leaf selection, `name` is optional. */
 export function Controller<T>(
   props: SelectionLeafControllerRenderProps<T>,
 ): React.ReactElement;

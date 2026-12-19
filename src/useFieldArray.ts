@@ -48,15 +48,7 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
-/**
- * Field array for an array selection, `name` is optional.
- *
- * @example
- * ```tsx
- * const items = form.select('items');
- * const { fields } = useFieldArray({ control: items.control });
- * ```
- */
+/** Field array for an array selection, `name` is optional. */
 export function useFieldArray<T, TKeyName extends string = 'id'>(
   props: SelectionLeafFieldArrayProps<T, TKeyName>,
 ): SelectionLeafFieldArrayReturn<T, TKeyName>;

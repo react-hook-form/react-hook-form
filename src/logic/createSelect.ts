@@ -454,6 +454,17 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
 
     scope.sub = (name) => isVirtual(name) && selectName(name).control;
 
+    const read =
+      (key: 'getValues' | 'getErrors') =>
+      (name?: unknown, config?: GetValuesConfig): unknown =>
+        isVirtual(name)
+          ? selectName(name)[key](undefined, config)
+          : Array.isArray(name)
+            ? name.map((name) => selection[key](name, config))
+            : isName(name)
+              ? (methods[key] as Method)(resolve(name), config)
+              : pick(scope, (methods[key] as Method)(undefined, config));
+
     const selection = {
       name: path,
       select: (name?: unknown) =>
@@ -475,22 +486,8 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       unregister,
       setError,
       getFieldState,
-      getValues: (name?: unknown, config?: GetValuesConfig): unknown =>
-        isVirtual(name)
-          ? selectName(name).getValues(undefined, config)
-          : Array.isArray(name)
-            ? name.map((name) => selection.getValues(name, config))
-            : isName(name)
-              ? (methods.getValues as Method)(resolve(name), config)
-              : pick(scope, methods.getValues(undefined, config)),
-      getErrors: (name?: unknown): unknown =>
-        isVirtual(name)
-          ? selectName(name).getErrors()
-          : Array.isArray(name)
-            ? name.map((name) => selection.getErrors(name))
-            : isName(name)
-              ? (methods.getErrors as Method)(resolve(name))
-              : pick(scope, methods.getErrors()),
+      getValues: read('getValues'),
+      getErrors: read('getErrors'),
       clearErrors: (name?: unknown) => methods.clearErrors(resolve(name)),
       trigger: (name?: unknown, options?: TriggerConfig) =>
         methods.trigger(
@@ -537,7 +534,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           return selectName(name).watch(undefined, defaultValue);
         }
 
-        if (Array.isArray(name) && name.some(isVirtual)) {
+        if (Array.isArray(name)) {
           return name.map((name) =>
             selection.watch(name, defaultValue && get(defaultValue, name)),
           );

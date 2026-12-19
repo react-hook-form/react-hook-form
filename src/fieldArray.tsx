@@ -15,14 +15,7 @@ type FieldArray<
     FieldArrayPath<TFieldValues>,
 > = FieldArrayType<TFieldValues, TFieldArrayName>;
 
-/**
- * Field array for an array selection, `name` is optional.
- *
- * @example
- * ```tsx
- * <FieldArray control={items.control} render={({ fields }) => null} />
- * ```
- */
+/** Field array for an array selection, `name` is optional. */
 function FieldArray<T, TKeyName extends string = 'id'>(
   props: SelectionLeafFieldArrayRenderProps<T, TKeyName>,
 ): React.ReactElement;

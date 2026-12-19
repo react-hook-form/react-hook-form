@@ -20,14 +20,7 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
-/**
- * Subscribe to the value of a leaf selection.
- *
- * @example
- * ```tsx
- * const email = useWatch({ control: email.control });
- * ```
- */
+/** Subscribe to the value of a leaf selection. */
 export function useWatch<T>(props: {
   control: SelectionLeafControl<T>;
   name?: '';
@@ -36,14 +29,7 @@ export function useWatch<T>(props: {
   exact?: boolean;
   compute?: undefined;
 }): T;
-/**
- * Subscribe to the computed value of a leaf selection.
- *
- * @example
- * ```tsx
- * const length = useWatch({ control: email.control, compute: (v) => v.length });
- * ```
- */
+/** Subscribe to the computed value of a leaf selection. */
 export function useWatch<T, TComputeValue>(props: {
   control: SelectionLeafControl<T>;
   name?: '';

@@ -30,15 +30,7 @@ import { useFormState } from './useFormState';
 import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
-/**
- * Controller for a leaf selection, `name` is optional.
- *
- * @example
- * ```tsx
- * const email = form.select('email');
- * const { field } = useController({ control: email.control });
- * ```
- */
+/** Controller for a leaf selection, `name` is optional. */
 export function useController<T>(
   props: SelectionLeafControllerProps<T>,
 ): SelectionLeafControllerReturn<T>;

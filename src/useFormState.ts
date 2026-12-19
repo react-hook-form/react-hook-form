@@ -16,15 +16,7 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { cloneFormState, useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
-/**
- * Form state of a leaf selection.
- *
- * @example
- * ```tsx
- * const email = form.select('email');
- * const { isDirty } = useFormState({ control: email.control });
- * ```
- */
+/** Form state of a leaf selection. */
 export function useFormState<T>(props: {
   control: SelectionLeafControl<T>;
   name?: '';

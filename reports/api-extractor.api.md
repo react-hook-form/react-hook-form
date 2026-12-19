@@ -459,7 +459,7 @@ export type IsFlatObject<T extends object> = Extract<Exclude<T[keyof T], NestedV
 // @public
 export type IsNever<T> = [T] extends [never] ? true : false;
 
-// @public
+// @public (undocumented)
 export type IsSelectionLeaf<T> = IsAny<T> extends true ? false : [NonNullable<T>] extends [BrowserNativeObject] ? true : [NonNullable<T>] extends [ReadonlyArray<any>] ? true : [NonNullable<T>] extends [FieldValues] ? false : true;
 
 // @public (undocumented)
@@ -478,7 +478,7 @@ export type KeepStateOptions = Partial<{
     keepFieldsRef: boolean;
 }>;
 
-// @public
+// @public (undocumented)
 export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
     control: SelectionLeafControl<T, TContext>;
     readonly formState: SelectionLeafFormState<T>;
@@ -560,7 +560,7 @@ export type NonUndefined<T> = T extends undefined ? never : T;
 // @public (undocumented)
 export type Noop = () => void;
 
-// @public
+// @public (undocumented)
 export type ObjectSelection<TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues> = SelectionShared<TFieldValues, TContext> & {
     control: Control<TFieldValues, TContext, TTransformedValues>;
     readonly formState: FormState_2<TFieldValues>;
@@ -698,7 +698,7 @@ export type SelectionFieldState = {
 // @public (undocumented)
 export type SelectionLeafArrayName<T> = Extract<'', FieldArrayPath<SelectionLeafValues<T>>>;
 
-// @public
+// @public (undocumented)
 export type SelectionLeafControl<T, TContext = any> = Control<SelectionLeafValues<T>, TContext> & {
     readonly [SELECTION_LEAF]: T;
 };
@@ -737,7 +737,7 @@ export type SelectionLeafFieldArrayRenderProps<T, TKeyName extends string = 'id'
 // @public (undocumented)
 export type SelectionLeafFieldArrayReturn<T, TKeyName extends string = 'id'> = UseFieldArrayReturn<SelectionLeafValues<T>, SelectionLeafArrayName<T>, TKeyName>;
 
-// @public
+// @public (undocumented)
 export type SelectionLeafFormState<T> = Omit<FormState_2<SelectionLeafValues<T>>, 'errors' | 'dirtyFields' | 'touchedFields' | 'validatingFields' | 'defaultValues'> & {
     defaultValues?: Readonly<T>;
 };
@@ -745,7 +745,7 @@ export type SelectionLeafFormState<T> = Omit<FormState_2<SelectionLeafValues<T>>
 // @public (undocumented)
 export type SelectionLeafName<T> = Extract<'', FieldPath<SelectionLeafValues<T>>>;
 
-// @public
+// @public (undocumented)
 export type SelectionLeafValues<T> = {
     '': T;
 };
@@ -791,7 +791,7 @@ export type SelectionTemplateValue<T, M> = M extends '' ? T : M extends Selectio
     [K in keyof M]: SelectionTemplateValue<T, M[K]>;
 };
 
-// @public
+// @public (undocumented)
 export type SelectionValues<T> = IsSelectionLeaf<T> extends true ? SelectionLeafValues<T> : Extract<NonNullable<T>, FieldValues>;
 
 // @public (undocumented)
@@ -1280,7 +1280,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 //
 // src/types/form.ts:584:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
 // src/types/form.ts:959:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:192:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:156:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

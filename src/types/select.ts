@@ -43,10 +43,6 @@ import type { RegisterOptions } from './validator';
 
 declare const SELECTION_LEAF: unique symbol;
 
-/**
- * Whether a selected value is a leaf: a primitive, a browser native object or
- * an array. Leaf selections have no relative field names of their own.
- */
 export type IsSelectionLeaf<T> =
   IsAny<T> extends true
     ? false
@@ -58,16 +54,8 @@ export type IsSelectionLeaf<T> =
           ? false
           : true;
 
-/**
- * Field values seen by a leaf selection's `control`. The selected value lives
- * under the empty name, so `name` can be omitted when the control is passed to
- * `useController`, `Controller`, `useWatch`, `useFormState` or `useFieldArray`.
- */
 export type SelectionLeafValues<T> = { '': T };
 
-/**
- * Field values seen by a selection's `control`.
- */
 export type SelectionValues<T> =
   IsSelectionLeaf<T> extends true
     ? SelectionLeafValues<T>
@@ -78,9 +66,6 @@ export type SelectionLeafName<T> = Extract<
   FieldPath<SelectionLeafValues<T>>
 >;
 
-/**
- * `control` of a leaf selection.
- */
 export type SelectionLeafControl<T, TContext = any> = Control<
   SelectionLeafValues<T>,
   TContext
@@ -88,11 +73,6 @@ export type SelectionLeafControl<T, TContext = any> = Control<
   readonly [SELECTION_LEAF]: T;
 };
 
-/**
- * Form state of a leaf selection. Field maps (`errors`, `dirtyFields`,
- * `touchedFields`, `validatingFields`) are only available on object
- * selections; use `getFieldState()` or `fieldState` for a leaf.
- */
 export type SelectionLeafFormState<T> = Omit<
   FormState<SelectionLeafValues<T>>,
   | 'errors'
@@ -160,18 +140,9 @@ export type SelectionSelect<T, TContext> = {
 };
 
 export type SelectionShared<T, TContext> = {
-  /**
-   * Full path of the selection. An empty string for the root selection.
-   */
+  /** Full path of the selection. */
   readonly name: string;
-  /**
-   * Select a nested path, or reshape the selection with a map of paths.
-   *
-   * @example
-   * ```tsx
-   * user.select({ name: 'firstName', surname: 'lastName' });
-   * ```
-   */
+  /** Select a nested path, or reshape the selection with a map of paths. */
   select: SelectionSelect<T, TContext>;
   narrow: <K extends keyof NonNullable<T>, V extends NonNullable<T>[K]>(
     key: K,
@@ -181,14 +152,7 @@ export type SelectionShared<T, TContext> = {
 };
 
 export type SelectionMap<T, TContext> = {
-  /**
-   * Map field array `fields` to item selections.
-   *
-   * @example
-   * ```tsx
-   * items.map(fields, (field, item) => <Item key={field.id} item={item} />);
-   * ```
-   */
+  /** Map field array `fields` to item selections. */
   map: <F, R>(
     fields: readonly F[],
     callback: (
@@ -201,10 +165,6 @@ export type SelectionMap<T, TContext> = {
   ) => R[];
 };
 
-/**
- * A selection of an object value. Its methods take field names relative to
- * the selection and share the state and subscriptions of the form.
- */
 export type ObjectSelection<
   TFieldValues extends FieldValues,
   TContext = any,
@@ -228,10 +188,6 @@ export type ObjectSelection<
   subscribe: UseFormSubscribe<TFieldValues>;
 };
 
-/**
- * A selection of a leaf value (primitive, browser native object or array).
- * Its methods act on the selected value itself.
- */
 export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
   control: SelectionLeafControl<T, TContext>;
   readonly formState: SelectionLeafFormState<T>;
@@ -259,15 +215,7 @@ export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
     ? SelectionMap<T, TContext>
     : unknown);
 
-/**
- * A selection returned by `form.select()`.
- *
- * @example
- * ```tsx
- * const user = form.select('user');
- * user.register('firstName');
- * ```
- */
+/** A selection returned by `form.select()`. */
 export type FormSelection<
   T,
   TContext = any,
@@ -282,20 +230,10 @@ export type UseFormSelect<
   TContext = any,
   TTransformedValues = TFieldValues,
 > = {
-  /**
-   * Select the whole form.
-   */
   (): ObjectSelection<TFieldValues, TContext, TTransformedValues>;
-  /**
-   * Select a path of the form. The same path always returns the same
-   * selection.
-   */
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
   ): FormSelection<FieldPathValue<TFieldValues, TFieldName>, TContext>;
-  /**
-   * Select a reshaped view of the form from a map of paths.
-   */
   <M extends { [key: string]: SelectionTemplate<TFieldValues> }>(
     template: M,
   ): FormSelection<SelectionTemplateValue<TFieldValues, M>, TContext>;
