@@ -168,11 +168,15 @@ export function useWatch<TFieldValues extends FieldValues>(
     exact,
     compute,
   } = props || {};
-  const [control, name, scope] = useScope(_control, _name);
+  const [control, name, scope, relativeName] = useScope(_control, _name);
   if (!control) {
     throw new Error('Missing control');
   }
-  const defaultValue = scopeDefaultValue(scope, _name, _defaultValueProp);
+  const defaultValue = scopeDefaultValue(
+    scope,
+    relativeName,
+    _defaultValueProp,
+  );
   const _defaultValue = React.useRef(defaultValue);
   const _compute = React.useRef<((value: any) => unknown) | undefined>(compute);
 
@@ -180,7 +184,7 @@ export function useWatch<TFieldValues extends FieldValues>(
   const _prevName = React.useRef(name);
 
   _compute.current =
-    scope && scope.entries && !_name
+    scope && scope.entries && !relativeName
       ? (value: unknown) => {
           const output = scope.isItem
             ? mapItems(scope, value)

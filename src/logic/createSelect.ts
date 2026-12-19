@@ -33,6 +33,7 @@ export type Scope = {
   template?: Template;
   entries?: Entries;
   isItem?: boolean;
+  sub?: (name: Names) => unknown;
 };
 
 type Names = string | readonly string[] | undefined;
@@ -208,12 +209,21 @@ export const scopeRules = <T>(
 export const resolveScope = <TControl, TName extends Names>(
   control: TControl,
   name: TName,
-): [TControl, TName, Scope?] => {
+): [TControl, TName, Scope?, TName?] => {
   const scope = control && scopes.get(control);
+  const relative = (name === '' ? undefined : name) as TName;
+  const sub = scope && scope.sub && scope.sub(relative);
 
-  return scope
-    ? [scope.control as TControl, scopeNames(scope, name), scope]
-    : [control, name];
+  return sub
+    ? resolveScope(sub as TControl, undefined as TName)
+    : scope
+      ? [
+          scope.control as TControl,
+          scopeNames(scope, relative),
+          scope,
+          relative,
+        ]
+      : [control, name, undefined, name];
 };
 
 export const scopeDefaultValue = (
@@ -359,8 +369,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
 
   const createSelection = (scope: Scope) => {
     const { path, template, entries, isItem } = scope;
-    const resolve = (name: unknown) =>
-      scopeNames(scope, isName(name) ? name : undefined);
+    const resolve = (name: unknown): Names =>
+      isVirtual(name)
+        ? getScopeNames(scopes.get(selectName(name).control)!)
+        : Array.isArray(name)
+          ? name.flatMap((name) => resolve(name) as string | string[])
+          : scopeNames(scope, isName(name) ? name : undefined);
     const withOptionalName =
       (method: Method) =>
       (name?: unknown, ...args: unknown[]) =>
@@ -436,6 +450,8 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           : getSelection(resolveName(scope, name));
     };
 
+    scope.sub = (name) => isVirtual(name) && selectName(name).control;
+
     const selection = {
       name: path,
       select: (name?: unknown) =>
@@ -465,10 +481,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
             : isName(name)
               ? (methods.getValues as Method)(resolve(name), config)
               : pick(scope, methods.getValues(undefined, config)),
-      getErrors: (name?: unknown) =>
-        isName(name)
-          ? (methods.getErrors as Method)(resolve(name))
-          : pick(scope, methods.getErrors()),
+      getErrors: (name?: unknown): unknown =>
+        isVirtual(name)
+          ? selectName(name).getErrors()
+          : isName(name)
+            ? (methods.getErrors as Method)(resolve(name))
+            : pick(scope, methods.getErrors()),
       clearErrors: (name?: unknown) => methods.clearErrors(resolve(name)),
       trigger: (name?: unknown, options?: TriggerConfig) =>
         methods.trigger(

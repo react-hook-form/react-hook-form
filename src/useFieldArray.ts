@@ -121,7 +121,7 @@ export function useFieldArray<
     shouldUnregister,
     rules,
   } = props;
-  const [control, name, scope] = useScope(_control, _name);
+  const [control, name, scope, relativeName] = useScope(_control, _name);
   if (!control) {
     throw new Error('Missing control');
   }
@@ -160,12 +160,12 @@ export function useFieldArray<
       ) {
         control.register(
           name as FieldPath<TFieldValues>,
-          scopeRules(scope, rules, !_name),
+          scopeRules(scope, rules, !relativeName),
         );
       }
       _rules.current = { control, name, rules };
     }
-  }, [control, name, fields, rules, disabled, scope, _name]);
+  }, [control, name, fields, rules, disabled, scope, relativeName]);
 
   useIsomorphicLayoutEffect(() => {
     if (disabled) {

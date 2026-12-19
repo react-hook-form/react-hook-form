@@ -2551,6 +2551,83 @@ describe('select', () => {
       );
     });
 
+    it('should register the original value for a reshaped array controller', () => {
+      type Values = { rows: { name: string; price: number }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          shouldUnregister: true,
+          defaultValues: { rows: [{ name: 'a', price: 5 }] },
+        });
+
+        useController({
+          control: form.select('rows').select([{ label: 'name' }]).control,
+        });
+
+        return form;
+      });
+
+      expect(result.current.getValues('rows')).toEqual([
+        { name: 'a', price: 5 },
+      ]);
+    });
+
+    it('should resolve a virtual parent across methods and hooks', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({
+          defaultValues: {
+            ...defaultValues,
+            user: { ...defaultValues.user, address: { city: '' } },
+          },
+        });
+        const person = form
+          .select('user')
+          .select({ location: { town: 'address.city' } });
+
+        form.register('user.address.city', { required: true });
+
+        return {
+          form,
+          person,
+          location: useWatch({ control: person.control, name: 'location' }),
+        };
+      });
+
+      expect(result.current.location).toEqual({ town: '' });
+
+      await act(async () => {
+        expect(await result.current.person.trigger('location')).toBe(false);
+      });
+
+      expect(result.current.person.getErrors('location')).toEqual({
+        town: expect.objectContaining({ type: 'required' }),
+      });
+
+      act(() => {
+        result.current.person.clearErrors('location');
+      });
+
+      expect(
+        result.current.form.getErrors('user.address.city'),
+      ).toBeUndefined();
+    });
+
+    it('should treat an empty name as no name on a leaf array control', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const names = form.select('items').select(['name']);
+
+        return [
+          useWatch({ control: names.control }),
+          useWatch({ control: names.control, name: '' }),
+        ];
+      });
+
+      expect(result.current[1]).toEqual(result.current[0]);
+      expect(result.current[1]).toEqual(
+        defaultValues.items.map(({ name }) => name),
+      );
+    });
+
     it('should not notify watch callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>

@@ -85,15 +85,18 @@ export function useController<
     disabled,
     control: _control = formControl,
     shouldUnregister,
-    defaultValue,
+    defaultValue: _defaultValue,
     exact = true,
   } = props;
-  const [control, name, scope] = useScope(_control, _name);
+  const [control, name, scope, relativeName] = useScope(_control, _name);
   if (!control) {
     throw new Error('Missing control');
   }
   const isArrayField = isNameInFieldArray(control._names.array, name);
-  const rules = scopeRules(scope, props.rules, !_name);
+  const rules = scopeRules(scope, props.rules, !relativeName);
+  const defaultValue = relativeName
+    ? _defaultValue
+    : mapItems(scope, _defaultValue, true);
 
   const defaultValueMemo = React.useMemo(() => {
     const resolved = get(
@@ -114,8 +117,8 @@ export function useController<
     exact,
   });
   const value = React.useMemo(
-    () => (_name ? watchedValue : mapItems(scope, watchedValue)),
-    [watchedValue, scope, _name],
+    () => (relativeName ? watchedValue : mapItems(scope, watchedValue)),
+    [watchedValue, scope, relativeName],
   );
 
   const formState = useFormState({
@@ -135,7 +138,7 @@ export function useController<
       value:
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
-          : value,
+          : watchedValue,
       ...(isBoolean(props.disabled) ? { disabled: props.disabled } : {}),
     }),
   );
@@ -176,7 +179,7 @@ export function useController<
   const onChange = React.useCallback(
     (event: unknown) => {
       const value = (
-        _name
+        relativeName
           ? getEventValue(event)
           : mapItems(
               scope,
@@ -201,7 +204,7 @@ export function useController<
         type: EVENTS.CHANGE,
       });
     },
-    [name, control, scope, _name],
+    [name, control, scope, relativeName],
   );
 
   const onBlur = React.useCallback(() => {
