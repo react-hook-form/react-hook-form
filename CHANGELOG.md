@@ -17,21 +17,30 @@
 
 - `useFieldArray` `keyName` prop removed: the row key is always `key`
 - `FieldArrayWithId` renamed to `FieldArrayWithKey`, and its `TKeyName` generic removed, along with the one on `UseFieldArrayReturn`
-- A key set to `undefined` is no longer treated as missing:
-  - `getValues`, `watch` and `useWatch` return `undefined` instead of the fallback or `defaultValue`
-  - `resetField(name, { defaultValue: undefined })` resets the field to `undefined`
-  - default values still fill in `undefined`, and native inputs read their own value when theirs is `undefined`
+- A key set to `undefined` is kept instead of dropped:
+  - `getValues` returns `undefined`, and the key stays in the values object
+  - `watch(name, fallback)`, `useWatch({ defaultValue })` and `useController`'s `field.value` show the default for `undefined`
+  - an `undefined` option, such as `resetField(name, { defaultValue: undefined })`, means "not provided"
+  - default values still fill in `undefined` when a field registers, and native inputs read their own value
+  - to clear a field, set `''` rather than `undefined`
 - `getValues` with `{ dirtyFields: true }` or `{ touchedFields: true }` returns `DeepPartial` values, and `undefined` for a single field
 - `valueAsDate` returns `null` for an empty input
 - `watch(callback)` removed: use `subscribe`
 - `Watch` `names` prop removed: use `name`
 - `NestedValue` removed
 - `FormStateSubscribe` and `FormStateSubscribeProps` removed: use `FormState` and `FormStateProps`
-- `Control` internals (properties starting with `_`) removed from the public type
+- `Control` internals (properties starting with `_`) removed from the public type, so code reading `control._formState`, `control._subjects` and so on no longer compiles
+- `TContext` defaults to `unknown` instead of `any` across `useForm`, `Control`, `Resolver`, `FormProvider` and related types: type `context` where you read it
+- `Controller`'s `field.ref` stores the element itself instead of a wrapper with only `focus`, `select`, `setCustomValidity` and `reportValidity`
+- Output targets ES2020, so `dist` contains `?.` and `??`: older toolchains such as webpack 4 need to transpile it
 
 ### Added
 
-- React Compiler support
+- React Compiler support. Read values in render with `useWatch`, `useFormState`, `useController` or `getFieldState(name, formState)`; these are not reactive under the compiler:
+  - `getValues(...)` and `getFieldState(name)` called in render
+  - `watch` taken from `useFormContext()` or passed as a prop (`useForm().watch` works, because the compiler skips components that use it)
+  - methods called through the whole `useForm()` object (`methods.getFieldState(...)`) or a copy of it (`{ ...methods }`), including when it is passed to a memoized child
+- `FormProvider` `form` prop: `<FormProvider form={methods}>`. Spreading (`{...methods}`) still works
 - `useFieldArray` support for arrays of primitives such as `string[]` and `number[]`, with `null` and `undefined` rows kept so indexes match the form values
 - `ResolverOptions.signal`: an `AbortSignal` passed to background `isValid` checks, aborted when a newer check starts or the form resets
 
