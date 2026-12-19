@@ -2233,8 +2233,8 @@ export function createFormControl<
             (_options.shouldUnregister || options.shouldUnregister) &&
             !(isNameInFieldArray(_names.array, name) && _state.action)
           ) {
+            _names.unMount.size || Promise.resolve().then(_removeUnmounted);
             _names.unMount.add(name);
-            Promise.resolve().then(_removeUnmounted);
           }
         }
       },
