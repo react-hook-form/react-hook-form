@@ -1327,7 +1327,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`items.${index}` as const}
               render={({ field: { value } }) => (
@@ -1380,7 +1380,7 @@ describe('setValue', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <Controller
                 control={control}
                 name={`rows.${index}.b` as const}
@@ -1465,7 +1465,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`rows.0.items.${index}.y` as const}
               render={({ field }) => <input aria-label="y" {...field} />}

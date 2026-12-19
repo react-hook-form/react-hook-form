@@ -228,7 +228,7 @@ describe('useFieldArray', () => {
     ).toEqual(['a', 'c', 'd']);
   });
 
-  it('keep null object rows as { value: null }', () => {
+  it('keep null rows as value null', () => {
     let rows: unknown[] = [];
     const Component = () => {
       const { control } = useForm<{ test: ({ name: string } | null)[] }>({
@@ -242,8 +242,8 @@ describe('useFieldArray', () => {
     render(<Component />);
 
     expect(rows).toEqual([
-      { name: 'a', key: expect.any(String) },
-      { value: null, key: expect.any(String) },
+      { key: expect.any(String), value: { name: 'a' } },
+      { key: expect.any(String), value: null },
     ]);
   });
 
@@ -272,8 +272,8 @@ describe('useFieldArray', () => {
       });
 
       expect(result.current.fields).toEqual([
-        { test: '1', key: '0' },
-        { test: '2', key: '1' },
+        { key: '0', value: { test: '1' } },
+        { key: '1', value: { test: '2' } },
       ]);
     });
 
@@ -290,9 +290,9 @@ describe('useFieldArray', () => {
       });
 
       expect(result.current.fields).toEqual([
-        { test: '1', key: '2' },
-        { test: '3', key: '3' },
-        { test: '55', key: '4' },
+        { key: '2', value: { test: '1' } },
+        { key: '3', value: { test: '3' } },
+        { key: '4', value: { test: '55' } },
       ]);
     });
 
@@ -381,7 +381,7 @@ describe('useFieldArray', () => {
           <>
             {fields.map((field, index) => (
               <input
-                key={field.id}
+                key={field.key}
                 {...methods.register(`test.${index}.value`)}
               />
             ))}
@@ -1191,7 +1191,7 @@ describe('useFieldArray', () => {
           <form>
             {errors.test?.type && <p>Array error: {errors.test.message}</p>}
             {fields.map((item, i) => (
-              <div key={item.id}>
+              <div key={item.key}>
                 <input {...register(`test.${i}.value` as const)} />
                 <button
                   type="button"
@@ -1318,7 +1318,7 @@ describe('useFieldArray', () => {
           <form onSubmit={handleSubmit(noop)}>
             {errors.test?.root && <p>{errors.test.root.message}</p>}
             {fields.map((item, i) => (
-              <div key={item.id}>
+              <div key={item.key}>
                 <input {...register(`test.${i}.value` as const)} />
                 <button type="button" onClick={() => remove(i)}>
                   remove {i}
@@ -1519,7 +1519,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((item, i) => (
-              <div key={item.id}>
+              <div key={item.key}>
                 <input {...register(`test.${i}.value` as const)} />
                 {errors.test?.[i]?.value && (
                   <span>{errors.test[i]?.value?.message}</span>
@@ -1698,27 +1698,21 @@ describe('useFieldArray', () => {
 
       const { unmount } = render(<App />);
 
-      expect(fieldsTemp).toEqual([{ key: '0', value: 'default' }]);
+      expect(fieldsTemp).toEqual([{ key: '0', value: { value: 'default' } }]);
 
       fireEvent.click(screen.getByRole('button'));
 
       expect(fieldsTemp).toEqual([
-        { key: '0', value: 'default' },
-        {
-          key: '2',
-          value: 'test',
-        },
+        { key: '0', value: { value: 'default' } },
+        { key: '2', value: { value: 'test' } },
       ]);
 
       unmount();
 
       expect(controlTemp._names.array).toEqual(new Set(['test']));
       expect(fieldsTemp).toEqual([
-        { key: '0', value: 'default' },
-        {
-          key: '2',
-          value: 'test',
-        },
+        { key: '0', value: { value: 'default' } },
+        { key: '2', value: { value: 'test' } },
       ]);
     });
 
@@ -1940,7 +1934,7 @@ describe('useFieldArray', () => {
           <>
             {fields.map((field, i) => (
               <input
-                key={field.id}
+                key={field.key}
                 aria-label={`nested-${index}-${i}`}
                 {...control.register(
                   `items.${index}.nested.${i}.value` as const,
@@ -1972,7 +1966,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <div key={field.id}>
+              <div key={field.key}>
                 <input
                   aria-label={`name-${index}`}
                   {...register(`items.${index}.name` as const)}
@@ -2351,7 +2345,7 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-      expect(fieldsTemp).toEqual([{ key: '5', value: 'default' }]);
+      expect(fieldsTemp).toEqual([{ key: '5', value: { value: 'default' } }]);
     });
 
     it('only notify a useWatch subscriber once when reset is called', () => {
@@ -2377,7 +2371,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <input key={field.id} {...register(`test.${index}.value`)} />
+              <input key={field.key} {...register(`test.${index}.value`)} />
             ))}
 
             <button
@@ -2424,7 +2418,9 @@ describe('useFieldArray', () => {
         result.current.reset();
       });
 
-      expect(result.current.fields).toEqual([{ key: '5', value: 'default' }]);
+      expect(result.current.fields).toEqual([
+        { key: '5', value: { value: 'default' } },
+      ]);
 
       act(() => {
         result.current.reset({
@@ -2432,7 +2428,9 @@ describe('useFieldArray', () => {
         });
       });
 
-      expect(result.current.fields).toEqual([{ key: '7', value: 'data' }]);
+      expect(result.current.fields).toEqual([
+        { key: '7', value: { value: 'data' } },
+      ]);
     });
 
     it('reset with async', async () => {
@@ -2569,7 +2567,7 @@ describe('useFieldArray', () => {
         expect(result.current.fields).toEqual([]);
 
         act(() => result.current.append({ name: 'new' }));
-        expect(result.current.fields[0].name).toBe('new');
+        expect(result.current.fields[0].value.name).toBe('new');
         expect(result.current.fields[0].key).not.toBe(oldKey);
       },
     );
@@ -2678,7 +2676,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((field, i) => (
-              <Row key={field.id} index={i} register={register} />
+              <Row key={field.key} index={i} register={register} />
             ))}
           </form>
         );
@@ -2734,7 +2732,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((field, i) => (
-              <input key={field.id} {...register(`test.${i}.name` as const)} />
+              <input key={field.key} {...register(`test.${i}.name` as const)} />
             ))}
           </form>
         );
@@ -2793,7 +2791,7 @@ describe('useFieldArray', () => {
           <form>
             {fields.map((field, i) => (
               <input
-                key={field.id}
+                key={field.key}
                 {...register(`myForm.userDetails.${i}.firstName` as const)}
               />
             ))}
@@ -3412,7 +3410,7 @@ describe('useFieldArray', () => {
                 <button
                   type={'button'}
                   onClick={() => remove(i)}
-                  data-testid={item.value}
+                  data-testid={item.value.value}
                 >
                   remove
                 </button>
@@ -5492,7 +5490,7 @@ describe('useFieldArray', () => {
         return (
           <>
             {fields.map((field, index) => (
-              <input key={field.id} {...register(`items.${index}.value`)} />
+              <input key={field.key} {...register(`items.${index}.value`)} />
             ))}
           </>
         );
@@ -6199,7 +6197,7 @@ describe('useFieldArray', () => {
         return (
           <div>
             {fields.map((field, index) => (
-              <div key={field.id}>
+              <div key={field.key}>
                 <input
                   {...register(`test.${index}.test` as const, {
                     required: 'Row value is required',
@@ -7091,7 +7089,7 @@ describe('useFieldArray with checkbox', () => {
           <form>
             {fields.map((field, index) => (
               <label key={field.key} data-testid={`checkbox-item-${index}`}>
-                <span>{field.label}</span>
+                <span>{field.value.label}</span>
                 <input
                   type="checkbox"
                   id={field.key}
@@ -7179,7 +7177,7 @@ describe('useFieldArray with checkbox', () => {
           <form>
             {fields.map((field, index) => (
               <label key={field.key} data-testid={`checkbox-item-${index}`}>
-                <span>{field.label}</span>
+                <span>{field.value.label}</span>
                 <input
                   type="checkbox"
                   {...register(`checkboxes.${index}.value`)}
@@ -7258,7 +7256,7 @@ describe('useFieldArray with checkbox', () => {
 
           {fields.map((field, index) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${index}.name` as const, {
                 required: 'Name is required',
               })}
@@ -7453,7 +7451,7 @@ it('not lose defaultValues when useFieldArray and watch are used together', asyn
     return (
       <ul>
         {fields.map((field, index) => (
-          <li key={field.id}>{index}</li>
+          <li key={field.key}>{index}</li>
         ))}
       </ul>
     );
@@ -7510,7 +7508,7 @@ it('not corrupt parent state when remove is called with values prop', async () =
     return (
       <div>
         {fields.map((item, index) => (
-          <div key={item.id}>
+          <div key={item.key}>
             <Controller
               control={control}
               name={`myfield.${index}.name` as const}
@@ -7613,7 +7611,7 @@ it('not restore defaultValues when appending null after remove in same action', 
     return (
       <>
         {fields.map((field, index) => (
-          <div key={field.id}>
+          <div key={field.key}>
             <label>
               A
               <input
@@ -7726,10 +7724,9 @@ it('not modify existing items when disabled remove, swap, move, update and repla
     result.current.fieldArray.replace([{ value: 'z' }]);
   });
 
-  expect(result.current.fieldArray.fields.map((field) => field.value)).toEqual([
-    'a',
-    'b',
-  ]);
+  expect(
+    result.current.fieldArray.fields.map((field) => field.value.value),
+  ).toEqual(['a', 'b']);
   expect(result.current.form.getValues('items')).toEqual([
     { value: 'a' },
     { value: 'b' },
@@ -7754,8 +7751,8 @@ it('propagate disabled to field objects when disabled is set', () => {
   expect(result.current.fieldArray.fields).toHaveLength(2);
   expect(result.current.fieldArray.fields[0].disabled).toBe(true);
   expect(result.current.fieldArray.fields[1].disabled).toBe(true);
-  expect(result.current.fieldArray.fields[0].value).toBe('a');
-  expect(result.current.fieldArray.fields[1].value).toBe('b');
+  expect(result.current.fieldArray.fields[0].value.value).toBe('a');
+  expect(result.current.fieldArray.fields[1].value.value).toBe('b');
 });
 
 describe('useFieldArray with Activity', () => {
@@ -7766,7 +7763,7 @@ describe('useFieldArray with Activity', () => {
 
     return (
       <span data-testid="field-array">
-        {fields.map((field) => field.value).join(',')}
+        {fields.map((field) => field.value.value).join(',')}
       </span>
     );
   };
@@ -7961,7 +7958,7 @@ it('should not add an array row when a frozen controlled row re-renders after re
         <Frozen open={open}>
           <FormProvider {...methods}>
             {fields.map((field, index) => (
-              <Input key={field.id} name={`cart.${index}.name`} />
+              <Input key={field.key} name={`cart.${index}.name`} />
             ))}
           </FormProvider>
           <button onClick={() => append({ name: '' })}>append</button>

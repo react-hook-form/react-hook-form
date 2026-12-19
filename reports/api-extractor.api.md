@@ -245,10 +245,9 @@ export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFie
 } & UseFieldArrayProps<TFieldValues, TFieldArrayName>;
 
 // @public
-export type FieldArrayWithKey<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (FieldArray_2<TFieldValues, TFieldArrayName> extends infer TRow ? TRow extends Primitive ? {
-    value: TRow;
-} : TRow : never) & {
+export type FieldArrayWithKey<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = {
     key: string;
+    value: FieldArray_2<TFieldValues, TFieldArrayName>;
 };
 
 // @public (undocumented)

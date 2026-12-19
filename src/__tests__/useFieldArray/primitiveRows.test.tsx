@@ -69,7 +69,7 @@ describe('useFieldArray row values', () => {
     },
   );
 
-  it('should keep object rows and their declared value properties spread', () => {
+  it('should keep object rows and their own key, value and disabled under value', () => {
     class Row {
       constructor(public name: string) {}
     }
@@ -91,12 +91,12 @@ describe('useFieldArray row values', () => {
 
     expect(result.current.fields).toEqual(
       items.map((item) => ({
-        ...item,
         key: expect.any(String),
+        value: item,
         disabled: false,
       })),
     );
-    expect(result.current.fields[0]).not.toHaveProperty('value');
+    expect(result.current.fields[1].key).not.toBe('stored');
   });
 
   it('should switch between primitive and object rows through update', () => {
@@ -110,12 +110,12 @@ describe('useFieldArray row values', () => {
 
     expect(result.current.fields).toEqual([
       { value: 'initial', key: expect.any(String) },
-      { name: 'object', key: expect.any(String) },
+      { value: { name: 'object' }, key: expect.any(String) },
     ]);
 
     act(() => result.current.update(0, { name: 'updated' }));
     expect(result.current.fields[0]).toEqual({
-      name: 'updated',
+      value: { name: 'updated' },
       key: expect.any(String),
     });
 
@@ -126,7 +126,7 @@ describe('useFieldArray row values', () => {
     });
   });
 
-  it('should keep enumerable function row properties spread', () => {
+  it('should keep function rows under value', () => {
     const row = Object.assign(() => 'result', { label: 'function row' });
     const { result } = renderHook(() => {
       const { control } = useForm({
@@ -137,8 +137,11 @@ describe('useFieldArray row values', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { label: 'function row', key: expect.any(String) },
+      { value: expect.any(Function), key: expect.any(String) },
     ]);
-    expect(result.current.fields[0]).not.toHaveProperty('value');
+    expect(result.current.fields[0].value).toHaveProperty(
+      'label',
+      'function row',
+    );
   });
 });

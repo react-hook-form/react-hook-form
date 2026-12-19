@@ -99,7 +99,7 @@ describe('useFieldArray dirtyFields isolation', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`items.${i}.value` as const)} />
+            <input key={field.key} {...register(`items.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => append({ value: 'new' })}>
             append

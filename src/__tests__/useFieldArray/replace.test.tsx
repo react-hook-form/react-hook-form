@@ -80,13 +80,13 @@ describe('replace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: labelSingle }));
 
-    expect(currentFields).toEqual([{ key: '6', x: '201' }]);
+    expect(currentFields).toEqual([{ key: '6', value: { x: '201' } }]);
 
     fireEvent.click(screen.getByRole('button', { name: labelBatch }));
 
     expect(currentFields).toEqual([
-      { key: '8', x: '301' },
-      { key: '9', x: '302' },
+      { key: '8', value: { x: '301' } },
+      { key: '9', value: { x: '302' } },
     ]);
   });
   it('not omit keyName when provided', async () => {
@@ -301,7 +301,7 @@ describe('replace', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 {...register(`test.${i}.value` as const, {
                   required: 'This is required',
@@ -347,7 +347,7 @@ describe('replace', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value`)} />
+            <input key={field.key} {...register(`test.${i}.value`)} />
           ))}
           <button type={'button'} onClick={() => replace([{ value: 'a' }])}>
             replace

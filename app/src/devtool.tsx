@@ -71,7 +71,7 @@ const DevToolPage = () => {
       />
       {fields.map((field, index) => (
         <input
-          key={field.id}
+          key={field.key}
           {...register(`items.${index}.name`)}
           placeholder={`items.${index}.name`}
         />

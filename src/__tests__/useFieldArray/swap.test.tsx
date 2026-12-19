@@ -44,8 +44,8 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '2', value: '2' },
-      { key: '0', value: '1' },
+      { key: '2', value: { value: '2' } },
+      { key: '0', value: { value: '1' } },
     ]);
   });
 
@@ -71,8 +71,8 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '2', value: '2' },
-      { key: '0', value: '1' },
+      { key: '2', value: { value: '2' } },
+      { key: '0', value: { value: '1' } },
     ]);
   });
 

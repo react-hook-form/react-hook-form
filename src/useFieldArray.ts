@@ -589,12 +589,9 @@ export function useFieldArray<
     fields: React.useMemo(
       () =>
         fields.map((field, index) => ({
-          ...((typeof field === 'object' && field !== null) ||
-          typeof field === 'function'
-            ? field
-            : { value: field }),
-          ...(isBoolean(disabled) ? { disabled } : {}),
           key: ids.current[index] || generateId(),
+          value: field,
+          ...(isBoolean(disabled) ? { disabled } : {}),
         })) as UseFieldArrayReturn<TFieldValues, TFieldArrayName>['fields'],
       [fields, disabled],
     ),
