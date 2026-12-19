@@ -441,12 +441,10 @@ describe('replace', () => {
           defaultValues: { test: [] },
         });
 
-        formState.isValid;
-
         const { fields, replace } = useFieldArray({ control, name: 'test' });
 
         return (
-          <form>
+          <form data-valid={String(formState.isValid)}>
             {fields.map((f, i) => (
               <input key={f.key} {...register(`test.${i}.value` as const)} />
             ))}

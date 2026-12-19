@@ -341,12 +341,13 @@ describe('FormStateSubscribe', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: { value: '' },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('only re-render when subscribed field names updated (array)', async () => {
@@ -441,12 +442,13 @@ describe('FormStateSubscribe', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: { value: '' },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('be able to stop the formState subscription (disabled toggle)', async () => {

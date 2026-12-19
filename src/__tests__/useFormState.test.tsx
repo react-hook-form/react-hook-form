@@ -409,6 +409,7 @@ describe('useFormState', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: {
@@ -416,7 +417,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('only re-render when subscribed field names updated', async () => {
@@ -530,6 +531,7 @@ describe('useFormState', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: {
@@ -537,7 +539,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('be able to stop the formState subscription', async () => {

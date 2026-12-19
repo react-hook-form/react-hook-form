@@ -893,11 +893,10 @@ describe('insert', () => {
         resolver,
         defaultValues: { test: [{ value: '1' }, { value: '2' }] },
       });
-      formState.isValid;
       const { fields, insert } = useFieldArray({ control, name: 'test' });
 
       return (
-        <form>
+        <form data-valid={String(formState.isValid)}>
           {fields.map((f, i) => (
             <input key={f.key} {...register(`test.${i}.value` as const)} />
           ))}

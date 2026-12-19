@@ -433,7 +433,6 @@ describe('formState', () => {
               pending.push(() => resolve({ values: {}, errors: {} }));
             }),
         });
-        void isValid;
 
         return (
           <div>
@@ -442,6 +441,7 @@ describe('formState', () => {
               reset
             </button>
             <p>{isValidating ? 'validating' : 'idle'}</p>
+            <p>{String(isValid)}</p>
           </div>
         );
       };

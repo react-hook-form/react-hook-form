@@ -522,12 +522,10 @@ describe('prepend', () => {
           defaultValues: { test: [] },
         });
 
-        formState.isValid;
-
         const { fields, prepend } = useFieldArray({ control, name: 'test' });
 
         return (
-          <form>
+          <form data-valid={String(formState.isValid)}>
             <input {...register('test' as const)} />
             {fields.map((f, i) => (
               <input key={f.key} {...register(`test.${i}.value` as const)} />

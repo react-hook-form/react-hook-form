@@ -627,27 +627,30 @@ describe('Watch', () => {
     };
 
     render(<Component />);
+    [outerCallback, fooCallback, barCallback, bazQuxCallback].forEach(
+      (callback) => callback.mockClear(),
+    );
 
     const fooInput = screen.getByTestId('foo');
     const barInput = screen.getByTestId('bar');
     const bazQuxInput = screen.getByTestId('baz_qux');
 
     fireEvent.input(fooInput, { target: { value: 'a' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(2);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(2);
+    expect(outerCallback).toHaveBeenCalledTimes(0);
+    expect(fooCallback).toHaveBeenCalledTimes(1);
+    expect(barCallback).toHaveBeenCalledTimes(0);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(0);
 
     fireEvent.input(barInput, { target: { value: 'b' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(3);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(2);
+    expect(outerCallback).toHaveBeenCalledTimes(0);
+    expect(fooCallback).toHaveBeenCalledTimes(1);
+    expect(barCallback).toHaveBeenCalledTimes(1);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(0);
 
     fireEvent.input(bazQuxInput, { target: { value: 'c' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(3);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(3);
+    expect(outerCallback).toHaveBeenCalledTimes(0);
+    expect(fooCallback).toHaveBeenCalledTimes(1);
+    expect(barCallback).toHaveBeenCalledTimes(1);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(1);
   });
 });
