@@ -1,6 +1,7 @@
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -21,9 +22,7 @@ import type {
   UseFormReturn,
 } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { FormProvider, useFormContext } from '../../useFormContext';
-import { useWatch } from '../../useWatch';
 import isFunction from '../../utils/isFunction';
 import isString from '../../utils/isString';
 import noop from '../../utils/noop';
@@ -2242,8 +2241,8 @@ describe('register', () => {
 
   it('not programmatically set input file value with FileList', async () => {
     function App() {
-      const { register, control } = useForm();
-      const moreDetail = useWatch({ control, name: 'toggle' });
+      const { register, watch } = useForm();
+      const moreDetail = watch('toggle');
 
       return (
         <form>

@@ -2229,9 +2229,13 @@ export function createFormControl<
             field._f.mount = false;
           }
 
-          (_options.shouldUnregister || options.shouldUnregister) &&
-            !(isNameInFieldArray(_names.array, name) && _state.action) &&
+          if (
+            (_options.shouldUnregister || options.shouldUnregister) &&
+            !(isNameInFieldArray(_names.array, name) && _state.action)
+          ) {
             _names.unMount.add(name);
+            Promise.resolve().then(_removeUnmounted);
+          }
         }
       },
     };

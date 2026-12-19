@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import noop from '../../utils/noop';
@@ -1472,6 +1472,7 @@ describe('remove', () => {
       const {
         formState: { isValid, isDirty },
         control,
+        watch,
       } = useForm<FormValues>({
         mode: 'onChange',
         defaultValues: { items: [] },
@@ -1483,7 +1484,7 @@ describe('remove', () => {
         name: 'items',
       });
 
-      const watchedValues = useWatch({ control });
+      const watchedValues = watch();
 
       React.useEffect(() => {
         if (isValid && isDirty) {

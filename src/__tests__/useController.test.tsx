@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -11,7 +12,6 @@ import {
 import { Controller } from '../controller';
 import type { Control, FieldPath, FieldValues, UseFormReturn } from '../types';
 import { useController } from '../useController';
-import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
 import isBoolean from '../utils/isBoolean';
@@ -2020,7 +2020,7 @@ describe('useController', () => {
     };
 
     const Component = () => {
-      const { control, setValue } = useForm<FormValues>({
+      const { control, watch, setValue } = useForm<FormValues>({
         defaultValues: {
           type: 'personal',
           personalName: '',
@@ -2028,8 +2028,7 @@ describe('useController', () => {
         },
       });
 
-      const type = useWatch({ control, name: 'type' });
-      const personalName = useWatch({ control, name: 'personalName' });
+      const type = watch('type');
 
       return (
         <div>
@@ -2053,7 +2052,7 @@ describe('useController', () => {
               render={({ field }) => <input {...field} />}
             />
           )}
-          <span data-testid="personal-name-value">{personalName}</span>
+          <span data-testid="personal-name-value">{watch('personalName')}</span>
         </div>
       );
     };

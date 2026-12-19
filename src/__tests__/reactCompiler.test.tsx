@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -8,7 +9,6 @@ import {
 } from '@testing-library/react';
 
 import type { Control, UseFormReturn } from '../types';
-import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
 

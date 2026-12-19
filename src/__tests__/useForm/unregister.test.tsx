@@ -14,6 +14,44 @@ import { useFormState } from '../../useFormState';
 import noop from '../../utils/noop';
 
 describe('unregister', () => {
+  it('remove a field unmounted by a child with shouldUnregister without a root render', async () => {
+    let methods: ReturnType<typeof useForm>;
+
+    const Conditional = ({
+      register,
+    }: {
+      register: ReturnType<typeof useForm>['register'];
+    }) => {
+      const [show, setShow] = React.useState(true);
+
+      return (
+        <>
+          <button type="button" onClick={() => setShow(false)}>
+            hide
+          </button>
+          {show && <input {...register('conditional')} defaultValue="x" />}
+        </>
+      );
+    };
+
+    const App = () => {
+      methods = useForm({ shouldUnregister: true });
+
+      return (
+        <>
+          <input {...methods.register('kept')} defaultValue="k" />
+          <Conditional register={methods.register} />
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+
+    await waitFor(() => expect(methods.getValues()).toEqual({ kept: 'k' }));
+  });
+
   afterEach(() => {
     jest.useRealTimers();
   });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -12,7 +13,6 @@ import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
 import type { Control } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
 import get from '../../utils/get';
 import isFunction from '../../utils/isFunction';
@@ -1743,7 +1743,7 @@ describe('setValue', () => {
 
   it('only be able to update value of array which is not registered', async () => {
     const App = () => {
-      const { setValue, control } = useForm({
+      const { setValue, watch } = useForm({
         defaultValues: {
           test: ['1', '2', '3'],
         },
@@ -1753,7 +1753,7 @@ describe('setValue', () => {
         setValue('test', ['2', '2']);
       }, [setValue]);
 
-      const result = useWatch({ control, name: 'test' });
+      const result = watch('test');
 
       return <p>{JSON.stringify(result)}</p>;
     };
@@ -1765,7 +1765,7 @@ describe('setValue', () => {
 
   it('only be able to update value of object which is not registered', async () => {
     const App = () => {
-      const { setValue, control } = useForm<{
+      const { setValue, watch } = useForm<{
         test: {
           data: string;
           data1: string;
@@ -1788,7 +1788,7 @@ describe('setValue', () => {
         });
       }, [setValue]);
 
-      const result = useWatch({ control, name: 'test' });
+      const result = watch('test');
 
       return <p>{JSON.stringify(result)}</p>;
     };

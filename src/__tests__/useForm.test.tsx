@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import {
+  Controller,
+  createFormControl,
+  useController,
+  useFieldArray,
+  useForm,
+  useFormState,
+} from 'react-hook-form';
+import {
   act,
   fireEvent,
   render,
@@ -29,15 +37,6 @@ import type {
 import isFunction from '../utils/isFunction';
 import noop from '../utils/noop';
 import sleep from '../utils/sleep';
-import {
-  Controller,
-  createFormControl,
-  useController,
-  useFieldArray,
-  useForm,
-  useFormState,
-  useWatch,
-} from '../';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -432,7 +431,7 @@ describe('useForm', () => {
         const {
           register,
           handleSubmit,
-          control,
+          watch,
           formState: { errors, submitCount },
         } = useForm<{
           firstName: string;
@@ -440,7 +439,7 @@ describe('useForm', () => {
         }>({
           shouldUnregister: true,
         });
-        const moreDetail = useWatch({ control, name: 'moreDetail' });
+        const moreDetail = watch('moreDetail');
 
         return (
           <>
@@ -2687,7 +2686,7 @@ describe('useForm', () => {
       const {
         register,
         formState: { isDirty },
-        control,
+        watch,
       } = useForm<FormValues>({
         defaultValues: {
           firstName: 'C',
@@ -2695,7 +2694,7 @@ describe('useForm', () => {
         values,
         resetOptions: { keepDefaultValues: true },
       });
-      const formValues = useWatch({ control });
+      const formValues = watch();
 
       return (
         <form>

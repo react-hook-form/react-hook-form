@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
 import isEmptyObject from '../../utils/isEmptyObject';
 import noop from '../../utils/noop';
@@ -333,10 +333,9 @@ describe('reset', () => {
     'resets when a form control shadows the native reset method (iframe: %s)',
     (insideFrame) => {
       const App = () => {
-        const { register, reset, control } = useForm({
+        const { register, reset, watch } = useForm({
           defaultValues: { reset: 'initial' },
         });
-        const value = useWatch({ control, name: 'reset' });
 
         return (
           <form>
@@ -344,7 +343,7 @@ describe('reset', () => {
             <button type="button" onClick={() => reset()}>
               Reset
             </button>
-            <output>{value}</output>
+            <output>{watch('reset')}</output>
           </form>
         );
       };

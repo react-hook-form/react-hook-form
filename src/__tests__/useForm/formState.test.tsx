@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -22,9 +23,7 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
-import { useWatch } from '../../useWatch';
 import noop from '../../utils/noop';
 
 // Activity is a React 19.2+ API. Only run Activity-dependent tests when the
@@ -227,12 +226,13 @@ describe('formState', () => {
       const App = () => {
         const {
           control,
+          watch,
           formState: { isValid },
         } = useForm({
           mode: 'onChange',
           shouldUnregister: true,
         });
-        const test = useWatch({ control, name: 'test' });
+        const test = watch('test');
 
         return (
           <div>

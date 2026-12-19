@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -11,7 +12,6 @@ import { Controller } from '../../controller';
 import { createFormControl } from '../../logic/createFormControl';
 import type { Control, FieldValues } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import isFunction from '../../utils/isFunction';

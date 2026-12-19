@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -21,7 +22,6 @@ import type {
 } from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
-import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
@@ -7858,11 +7858,10 @@ describe('useFieldArray with Activity', () => {
     'should not bring back a removed row when hidden controlled rows reconnect after reset',
     () => {
       const Component = () => {
-        const { control, reset } = useForm<FormValues>({
+        const { control, reset, watch } = useForm<FormValues>({
           defaultValues: { test: [] },
         });
         const { fields, append } = useFieldArray({ control, name: 'test' });
-        const test = useWatch({ control, name: 'test' });
         const [open, setOpen] = useState(false);
 
         React.useEffect(() => {
@@ -7873,7 +7872,7 @@ describe('useFieldArray with Activity', () => {
 
         return (
           <>
-            <p data-testid="values">{JSON.stringify(test)}</p>
+            <p data-testid="values">{JSON.stringify(watch('test'))}</p>
             <button type="button" onClick={() => setOpen(true)}>
               Open
             </button>
