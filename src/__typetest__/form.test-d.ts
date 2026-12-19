@@ -5,6 +5,7 @@ import type {
   FieldErrors,
   FieldPath,
   FieldValues,
+  GetValuesConfig,
   Resolver,
   UseFormGetFieldState,
   ValidateForm,
@@ -134,6 +135,99 @@ const schema = z.object({
     const value = getValues('rows.0.name');
     void value;
     void (_ as Expect<Equal<typeof value, string | undefined>>);
+  }
+
+  /** it should return partial values when filtering by dirty or touched fields */ {
+    type FormValues = {
+      name: string;
+      nested: { age: number };
+      user: { name: string; email: string };
+    };
+    const { getValues } = useForm<FormValues>();
+
+    const all = getValues();
+    const dirty = getValues(undefined, { dirtyFields: true });
+    const touched = getValues(undefined, { touchedFields: true });
+    const unfiltered = getValues(undefined, { dirtyFields: false });
+    const name = getValues('name', { dirtyFields: true });
+    const names = getValues(['name', 'nested.age'], { touchedFields: true });
+    const user = getValues('user', { dirtyFields: true });
+    const users = getValues(['user'], { touchedFields: true });
+    void [all, dirty, touched, unfiltered, name, names, user, users];
+
+    void (_ as Expect<Equal<typeof all, FormValues>>);
+    void (_ as Expect<
+      Equal<
+        typeof dirty,
+        {
+          name?: string;
+          nested?: { age?: number };
+          user?: { name?: string; email?: string };
+        }
+      >
+    >);
+    void (_ as Expect<Equal<typeof touched, typeof dirty>>);
+    void (_ as Expect<Equal<typeof unfiltered, FormValues>>);
+    void (_ as Expect<Equal<typeof name, string | undefined>>);
+    void (_ as Expect<
+      Equal<typeof names, [string | undefined, number | undefined]>
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<
+      Equal<typeof users, [{ name?: string; email?: string } | undefined]>
+    >);
+  }
+
+  /** it should accept an optional filter config */ {
+    type FormValues = { name: string; user: { name: string; email: string } };
+    const { getValues } = useForm<FormValues>();
+    const read = (config?: GetValuesConfig) => ({
+      all: getValues(undefined, config),
+      user: getValues('user', config),
+      names: getValues(['name'], config),
+    });
+    const { all, user, names } = read();
+    void [all, user, names];
+
+    void (_ as Expect<
+      Equal<
+        typeof all,
+        { name?: string; user?: { name?: string; email?: string } }
+      >
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<Equal<typeof names, [string | undefined]>>);
+  }
+
+  /** it should return partial values for a dynamic filter flag */ {
+    type FormValues = { name: string; user: { name: string; email: string } };
+    const { getValues } = useForm<FormValues>();
+    const flag = Math.random() > 0.5;
+
+    const all = getValues(undefined, { dirtyFields: flag });
+    const user = getValues('user', { touchedFields: flag });
+    const names = getValues(['name', 'user'], { dirtyFields: flag });
+    void [all, user, names];
+
+    void (_ as Expect<
+      Equal<
+        typeof all,
+        { name?: string; user?: { name?: string; email?: string } }
+      >
+    >);
+    void (_ as Expect<
+      Equal<typeof user, { name?: string; email?: string } | undefined>
+    >);
+    void (_ as Expect<
+      Equal<
+        typeof names,
+        [string | undefined, { name?: string; email?: string } | undefined]
+      >
+    >);
   }
 }
 

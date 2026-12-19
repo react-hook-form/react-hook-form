@@ -7,12 +7,10 @@ export type UseFieldArrayProps<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
   TTransformedValues = TFieldValues,
 > = {
   name: TFieldArrayName;
-  keyName?: TKeyName;
-  control?: Control<TFieldValues, any, TTransformedValues>;
+  control?: Control<TFieldValues, unknown, TTransformedValues>;
   rules?: {
     validate?:
       | Validate<FieldArray<TFieldValues, TFieldArrayName>[], TFieldValues>
@@ -29,14 +27,17 @@ export type UseFieldArrayProps<
 };
 
 /**
- * `useFieldArray` returned `fields` with unique id
+ * `useFieldArray` returned `fields`: a generated `key` and the row's `value`.
+ * `value` is the row as of the last array action, not a live value: use `useWatch` or `getValues` for that.
  */
-export type FieldArrayWithId<
+export type FieldArrayWithKey<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
-> = FieldArray<TFieldValues, TFieldArrayName> & Record<TKeyName, string>;
+> = {
+  key: string;
+  value: FieldArray<TFieldValues, TFieldArrayName>;
+};
 
 export type FieldArray<
   TFieldValues extends FieldValues = FieldValues,
@@ -268,7 +269,6 @@ export type UseFieldArrayReturn<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
 > = {
   swap: UseFieldArraySwap;
   move: UseFieldArrayMove;
@@ -278,7 +278,7 @@ export type UseFieldArrayReturn<
   insert: UseFieldArrayInsert<TFieldValues, TFieldArrayName>;
   update: UseFieldArrayUpdate<TFieldValues, TFieldArrayName>;
   replace: UseFieldArrayReplace<TFieldValues, TFieldArrayName>;
-  fields: (FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName> & {
+  fields: (FieldArrayWithKey<TFieldValues, TFieldArrayName> & {
     disabled?: boolean;
   })[];
 };
@@ -295,7 +295,7 @@ export type UseFieldArrayReturn<
  * <FieldArray
  *   render={({ fields }) =>
  *     fields.map((field, index) => (
- *       <input key={field.id} {...register(`test.${index}.value`)} />
+ *       <input key={field.key} {...register(`test.${index}.value`)} />
  *     ))
  *   }
  * />
@@ -305,9 +305,8 @@ export type FieldArrayProps<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
 > = {
   render: (
-    fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>,
+    fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName>,
   ) => React.ReactElement;
-} & UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName>;
+} & UseFieldArrayProps<TFieldValues, TFieldArrayName>;

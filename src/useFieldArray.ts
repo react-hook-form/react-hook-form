@@ -32,7 +32,6 @@ import type {
   FieldArray,
   FieldArrayMethodProps,
   FieldArrayPath,
-  FieldArrayWithId,
   FieldError,
   FieldPath,
   FieldValues,
@@ -47,29 +46,24 @@ import { useResyncOnReconnect } from './useResyncOnReconnect';
 /**
  * Hook for dynamic field arrays. Provides `fields` and mutation methods:
  * `append`, `prepend`, `remove`, `insert`, `swap`, `move`, `update`, `replace`.
+ * Each row is exposed as `{ key, value }`, where `value` is the row's data.
  *
  * @see [API](https://react-hook-form.com/docs/usefieldarray)
  *
  * @example
  * ```tsx
  * const { fields, append } = useFieldArray({ control, name: "items" });
- * return fields.map((f, i) => <input key={f.id} {...register(`items.${i}.name`)} />);
+ * return fields.map(({ key }, i) => <input key={key} {...register(`items.${i}.name`)} />);
  * ```
  */
 export function useFieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
   TTransformedValues = TFieldValues,
 >(
-  props: UseFieldArrayProps<
-    TFieldValues,
-    TFieldArrayName,
-    TKeyName,
-    TTransformedValues
-  >,
-): UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName> {
+  props: UseFieldArrayProps<TFieldValues, TFieldArrayName, TTransformedValues>,
+): UseFieldArrayReturn<TFieldValues, TFieldArrayName> {
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
@@ -78,10 +72,9 @@ export function useFieldArray<
   const {
     control = formControl,
     name,
-    keyName = 'id',
-    disabled,
     shouldUnregister,
     rules,
+    disabled,
   } = props;
   if (!control) {
     throw new Error('Missing control');
@@ -175,11 +168,7 @@ export function useFieldArray<
   }, [control, name, disabled, resyncIfNeeded, snapshot]);
 
   const updateValues = React.useCallback(
-    <
-      T extends Partial<
-        FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>
-      >[],
-    >(
+    <T extends Partial<FieldArray<TFieldValues, TFieldArrayName>>[]>(
       updatedFieldArrayValues: T,
     ) => {
       _actioned.current = true;
@@ -245,9 +234,8 @@ export function useFieldArray<
       return;
     }
 
-    const values: Partial<
-      FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>
-    >[] = control._getFieldArray(name);
+    const values: Partial<FieldArray<TFieldValues, TFieldArrayName>>[] =
+      control._getFieldArray(name);
     const indexes = isUndefined(index)
       ? undefined
       : convertToArrayPayload(index).map((i) =>
@@ -347,14 +335,12 @@ export function useFieldArray<
 
     const updateValue = cloneObject(value);
     const updatedFieldArrayValues = updateAt(
-      control._getFieldArray<
-        FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>
-      >(name),
+      control._getFieldArray<FieldArray<TFieldValues, TFieldArrayName>>(name),
       index,
-      updateValue as FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>,
+      updateValue,
     );
-    ids.current = [...updatedFieldArrayValues].map((item, i) =>
-      !item || i === index ? generateId() : ids.current[i],
+    ids.current = [...updatedFieldArrayValues].map((_, i) =>
+      i === index || !ids.current[i] ? generateId() : ids.current[i],
     );
     updateValues(updatedFieldArrayValues);
     setFields([...updatedFieldArrayValues]);
@@ -580,7 +566,7 @@ export function useFieldArray<
         ? updateMounted(name, false)
         : control.unregister(name as FieldPath<TFieldValues>);
     };
-  }, [name, control, keyName, shouldUnregister, disabled]);
+  }, [name, control, shouldUnregister, disabled]);
 
   return {
     swap: React.useCallback(swap, [updateValues, name, control, disabled]),
@@ -604,11 +590,11 @@ export function useFieldArray<
     fields: React.useMemo(
       () =>
         fields.map((field, index) => ({
-          ...field,
+          key: ids.current[index] || generateId(),
+          value: cloneObject(field),
           ...(isBoolean(disabled) ? { disabled } : {}),
-          [keyName]: ids.current[index] || generateId(),
-        })) as FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>[],
-      [fields, keyName, disabled],
+        })) as UseFieldArrayReturn<TFieldValues, TFieldArrayName>['fields'],
+      [fields, disabled],
     ),
   };
 }

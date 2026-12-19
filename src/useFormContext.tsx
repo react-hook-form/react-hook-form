@@ -1,5 +1,6 @@
 import React from 'react';
 
+import shouldRenderFormState from './logic/shouldRenderFormState';
 import type {
   Control,
   FieldValues,
@@ -7,6 +8,8 @@ import type {
   UseFormReturn,
 } from './types';
 import { HookFormControlContext } from './useFormControlContext';
+import { useFormState } from './useFormState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 const HookFormContext = React.createContext<UseFormReturn | null>(null);
 HookFormContext.displayName = 'HookFormContext';
@@ -24,7 +27,7 @@ HookFormContext.displayName = 'HookFormContext';
  */
 export const useFormContext = <
   TFieldValues extends FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 >(): UseFormReturn<TFieldValues, TContext, TTransformedValues> =>
   React.useContext(HookFormContext) as UseFormReturn<
@@ -41,82 +44,41 @@ export const useFormContext = <
  *
  * @example
  * ```tsx
- * <FormProvider {...methods}>
+ * <FormProvider form={methods}>
  *   <form onSubmit={methods.handleSubmit(onSubmit)}>{children}</form>
  * </FormProvider>
  * ```
  */
 export const FormProvider = <
   TFieldValues extends FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
->({
-  children,
-  watch,
-  getValues,
-  getErrors,
-  getFieldState,
-  setError,
-  clearErrors,
-  setValue,
-  setValues,
-  trigger,
-  formState,
-  resetField,
-  reset,
-  resetDefaultValues,
-  handleSubmit,
-  unregister,
-  control,
-  register,
-  setFocus,
-  subscribe,
-}: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => {
-  const memoizedValue = React.useMemo<
-    UseFormReturn<TFieldValues, TContext, TTransformedValues>
-  >(
-    () => ({
-      watch,
-      getValues,
-      getErrors,
-      getFieldState,
-      setError,
-      clearErrors,
-      setValue,
-      setValues,
-      trigger,
-      formState,
-      resetField,
-      reset,
-      resetDefaultValues,
-      handleSubmit,
-      unregister,
-      control,
-      register,
-      setFocus,
-      subscribe,
-    }),
-    [
-      clearErrors,
-      control,
-      formState,
-      getErrors,
-      getFieldState,
-      getValues,
-      handleSubmit,
-      register,
-      reset,
-      resetDefaultValues,
-      resetField,
-      setError,
-      setFocus,
-      setValue,
-      setValues,
-      subscribe,
-      trigger,
-      unregister,
-      watch,
-    ],
+>(
+  props: FormProviderProps<TFieldValues, TContext, TTransformedValues>,
+) => {
+  const { children, ...rest } = props;
+  const form = ('form' in rest ? rest.form : rest) as UseFormReturn<
+    TFieldValues,
+    TContext,
+    TTransformedValues
+  >;
+  const formState = useFormState({ control: form.control });
+  const [version, rerender] = React.useReducer((count: number) => count + 1, 0);
+
+  useIsomorphicLayoutEffect(
+    () =>
+      form.control._subjects.state.subscribe({
+        next: (state) =>
+          shouldRenderFormState(state, form.control._proxyFormState, true) &&
+          rerender(),
+      }).unsubscribe,
+    [form.control],
+  );
+
+  const memoizedValue = React.useMemo(
+    () => ({ ...form, formState }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [form.control, formState, version],
   );
 
   return (

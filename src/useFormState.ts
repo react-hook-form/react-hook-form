@@ -1,6 +1,7 @@
 import React from 'react';
 
 import getProxyFormState from './logic/getProxyFormState';
+import cloneObject from './utils/cloneObject';
 import type {
   FieldValues,
   FormState,
@@ -73,6 +74,12 @@ export function useFormState<
           updateFormState({
             ...control._formState,
             ...formState,
+            dirtyFields: cloneObject(
+              formState.dirtyFields || control._formState.dirtyFields,
+            ),
+            touchedFields: cloneObject(
+              formState.touchedFields || control._formState.touchedFields,
+            ),
             defaultValues:
               control._defaultValues as FormState<TFieldValues>['defaultValues'],
           });

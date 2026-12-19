@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -22,7 +23,6 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 import noop from '../../utils/noop';
 
@@ -433,7 +433,6 @@ describe('formState', () => {
               pending.push(() => resolve({ values: {}, errors: {} }));
             }),
         });
-        void isValid;
 
         return (
           <div>
@@ -442,6 +441,7 @@ describe('formState', () => {
               reset
             </button>
             <p>{isValidating ? 'validating' : 'idle'}</p>
+            <p>{String(isValid)}</p>
           </div>
         );
       };
@@ -1195,7 +1195,7 @@ describe('formState', () => {
             <form>
               {fieldArray.fields.map((field, index) => (
                 <input
-                  key={field.id}
+                  key={field.key}
                   {...register(`items.${index}.value`, { required: true })}
                 />
               ))}
@@ -1383,7 +1383,7 @@ describe('formState', () => {
           />
           {fields.map((field, index) => {
             return (
-              <div key={field.id}>
+              <div key={field.key}>
                 <Controller
                   render={({ field }) => (
                     <input {...field} placeholder={field.name} />
@@ -1740,10 +1740,11 @@ describe('formState', () => {
       const { formState, getFieldState, control } = useForm<FormValues>({
         values: {},
       });
-      formState.isDirty;
 
       return (
         <form>
+          <p>{formState.isDirty}</p>
+          <p>{formState.dirtyFields.test}</p>
           <TextInput control={control} />
           <Output getFieldState={getFieldState} formState={formState} />
         </form>
@@ -1819,7 +1820,7 @@ describe('formState', () => {
           <ul>
             {fields.map((item, index) => {
               return (
-                <li key={item.id}>
+                <li key={item.key}>
                   <input
                     {...register(`test.${index}.firstName`, { required: true })}
                   />

@@ -14,13 +14,13 @@ import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 
-let i = 0;
+let mockId = 0;
 
-jest.mock('../../logic/generateId', () => () => String(i++));
+jest.mock('../../logic/generateId', () => () => String(mockId++));
 
 describe('update', () => {
   beforeEach(() => {
-    i = 0;
+    mockId = 0;
   });
 
   it('update dirtyFields fields correctly', async () => {
@@ -51,7 +51,7 @@ describe('update', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => update(0, { value: 'changed' })}>
             update
@@ -99,7 +99,7 @@ describe('update', () => {
           {fields.map((field, index) => {
             return (
               <input
-                key={field.id}
+                key={field.key}
                 {...register(`test.${index}.test` as const)}
               />
             );
@@ -136,7 +136,7 @@ describe('update', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => update(0, { value: '' })}>
             update
@@ -193,7 +193,7 @@ describe('update', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${i}.value` as const)} />
             </div>
           ))}
@@ -287,7 +287,7 @@ describe('update', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <GroupInput control={control} index={i} />
             </div>
           ))}
@@ -308,10 +308,12 @@ describe('update', () => {
 
     expect(fieldArrayValues.at(-1)).toEqual([
       {
-        id: '0',
+        key: '0',
         value: {
-          firstName: 'bill',
-          lastName: 'luo',
+          value: {
+            firstName: 'bill',
+            lastName: 'luo',
+          },
         },
       },
     ]);
@@ -329,28 +331,34 @@ describe('update', () => {
     expect(fieldArrayValues).toEqual([
       [
         {
-          id: '0',
+          key: '0',
           value: {
-            firstName: 'bill',
-            lastName: 'luo',
+            value: {
+              firstName: 'bill',
+              lastName: 'luo',
+            },
           },
         },
       ],
       [
         {
-          id: '0',
+          key: '0',
           value: {
-            firstName: 'bill',
-            lastName: 'luo',
+            value: {
+              firstName: 'bill',
+              lastName: 'luo',
+            },
           },
         },
       ],
       [
         {
-          id: '2',
+          key: '2',
           value: {
-            firstName: 'firstName',
-            lastName: 'lastName',
+            value: {
+              firstName: 'firstName',
+              lastName: 'lastName',
+            },
           },
         },
       ],
@@ -381,7 +389,7 @@ describe('update', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${i}.value` as const)} />
             </div>
           ))}
@@ -398,7 +406,7 @@ describe('update', () => {
       'test',
     );
 
-    expect(fieldArrayValues[0].value).toEqual('test');
+    expect(fieldArrayValues[0].value.value).toEqual('test');
   });
 
   it('update field array with multiple values', () => {
@@ -431,7 +439,7 @@ describe('update', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${i}.firstName` as const)} />
               <input {...register(`test.${i}.lastName` as const)} />
             </div>
@@ -451,16 +459,8 @@ describe('update', () => {
     render(<App />);
 
     expect(fieldArrayValues).toEqual([
-      {
-        firstName: 'bill',
-        id: '0',
-        lastName: 'luo',
-      },
-      {
-        firstName: 'bill1',
-        id: '1',
-        lastName: 'luo1',
-      },
+      { key: '0', value: { firstName: 'bill', lastName: 'luo' } },
+      { key: '1', value: { firstName: 'bill1', lastName: 'luo1' } },
     ]);
 
     fireEvent.click(screen.getByRole('button'));
@@ -479,16 +479,8 @@ describe('update', () => {
     ).toEqual('test4');
 
     expect(fieldArrayValues).toEqual([
-      {
-        firstName: 'test1',
-        id: '4',
-        lastName: 'test2',
-      },
-      {
-        firstName: 'test3',
-        id: '5',
-        lastName: 'test4',
-      },
+      { key: '4', value: { firstName: 'test1', lastName: 'test2' } },
+      { key: '5', value: { firstName: 'test3', lastName: 'test4' } },
     ]);
   });
 
@@ -518,6 +510,7 @@ describe('update', () => {
         undefined,
         {
           criteriaMode: undefined,
+          signal: expect.any(AbortSignal),
           fields: {},
           names: [],
         },
@@ -559,15 +552,13 @@ describe('update', () => {
           },
         });
 
-        formState.isValid;
-
         const { fields, update } = useFieldArray({ control, name: 'test' });
 
         return (
-          <form>
+          <form data-valid={String(formState.isValid)}>
             <input {...register('test' as const)} />
             {fields.map((f, i) => (
-              <input key={f.id} {...register(`test.${i}.value` as const)} />
+              <input key={f.key} {...register(`test.${i}.value` as const)} />
             ))}
             <button type="button" onClick={() => update(1, { value: 'x' })}>
               update
@@ -619,7 +610,9 @@ describe('update', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -669,7 +662,9 @@ describe('update', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -728,7 +723,7 @@ describe('update', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.firstName` as const, {
                 required: 'This is required',
               })}
@@ -792,7 +787,7 @@ describe('update', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.firstName` as const, {
                 required: true,
               })}
@@ -849,7 +844,7 @@ describe('update', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.firstName` as const)}
             />
           ))}

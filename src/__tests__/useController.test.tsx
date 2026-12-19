@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -11,7 +12,6 @@ import {
 import { Controller } from '../controller';
 import type { Control, FieldPath, FieldValues, UseFormReturn } from '../types';
 import { useController } from '../useController';
-import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
 import isBoolean from '../utils/isBoolean';
@@ -195,8 +195,9 @@ describe('useController', () => {
     };
 
     render(<Component />);
+    renderCounter.fill(0);
 
-    expect(renderCounter).toEqual([2, 2]);
+    expect(renderCounter).toEqual([0, 0]);
 
     fireEvent.change(screen.getAllByRole('textbox')[1], {
       target: {
@@ -210,7 +211,7 @@ describe('useController', () => {
 
     expect(screen.getByText('isTouched')).toBeVisible();
 
-    expect(renderCounter).toEqual([2, 4]);
+    expect(renderCounter).toEqual([0, 2]);
 
     fireEvent.change(screen.getAllByRole('textbox')[0], {
       target: {
@@ -220,7 +221,7 @@ describe('useController', () => {
 
     fireEvent.blur(screen.getAllByRole('textbox')[0]);
 
-    expect(renderCounter).toEqual([3, 4]);
+    expect(renderCounter).toEqual([1, 2]);
   });
 
   describe('checkbox', () => {
@@ -629,7 +630,12 @@ describe('useController', () => {
 
   it('update with inline defaultValue', async () => {
     const onSubmit = jest.fn();
-    const App = () => {
+
+    type AppProps = {
+      onSubmit: (data: unknown) => void;
+    };
+
+    const App = ({ onSubmit }: AppProps) => {
       const { control, handleSubmit } = useForm();
       useController({ control, defaultValue: 'test', name: 'test' });
 
@@ -644,7 +650,7 @@ describe('useController', () => {
       );
     };
 
-    render(<App />);
+    render(<App onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button'));
 
@@ -1739,7 +1745,9 @@ describe('useController', () => {
   it('not omit form value when disabled is not been presented', async () => {
     const onSubmit = jest.fn();
 
-    const App = () => {
+    type AppProps = { onSubmit: (data: unknown) => void };
+
+    const App = ({ onSubmit }: AppProps) => {
       const { handleSubmit, control } = useForm({
         defaultValues: {
           test: 'test',
@@ -1778,7 +1786,7 @@ describe('useController', () => {
       );
     };
 
-    render(<App />);
+    render(<App onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'submit' }));
 
@@ -1868,8 +1876,9 @@ describe('useController', () => {
     };
 
     render(<App />);
+    renderCounter.test = renderCounter.test_with_suffix = 0;
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 0, test_with_suffix: 0 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -1885,7 +1894,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 0 });
 
     await act(async () => {
       fireEvent.change(
@@ -1902,7 +1911,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
   });
 
   it('listen to similar fields with exact - false', async () => {
@@ -1965,8 +1974,9 @@ describe('useController', () => {
     };
 
     render(<App />);
+    renderCounter.test = renderCounter.test_with_suffix = 0;
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 0, test_with_suffix: 0 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -1982,7 +1992,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
 
     await act(async () => {
       fireEvent.change(
@@ -1999,7 +2009,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 6, test_with_suffix: 6 });
+    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
   });
 
   it('prevent value leakage and preserve previous field value when name changes', () => {

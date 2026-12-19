@@ -1,5 +1,5 @@
 import type { Field, FieldRefs, InternalNameSet } from '../types';
-import deepEqual from '../utils/deepEqual';
+import { deepEqualIgnoreUndefined } from '../utils/deepEqual';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 import isPrimitive from '../utils/isPrimitive';
 import isTraversable from '../utils/isTraversable';
@@ -106,7 +106,7 @@ export default function getDirtyFields<T>(
         clearDirtyField(dirtyFieldsFromValues, key);
       }
     } else if (
-      deepEqual(
+      deepEqualIgnoreUndefined(
         value,
         isNullOrUndefined(formValues) ? undefined : formValues[key],
       )

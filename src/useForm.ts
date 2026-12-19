@@ -51,7 +51,7 @@ const RESET_OPTIONS = {
  */
 export function useForm<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 >(
   props: UseFormProps<TFieldValues, TContext, TTransformedValues> = {},
@@ -66,6 +66,7 @@ export function useForm<
   const _hadValidate = React.useRef(!!props.validate);
   const _hadErrors = React.useRef(!!props.errors);
   const _isMounted = React.useRef(false);
+  const _resetCallId = React.useRef(0);
 
   if (
     !_formControl.current ||
@@ -159,6 +160,8 @@ export function useForm<
         shouldRenderFormState(formState, control._proxyFormState, true) &&
         updateFormState({
           ...control._formState,
+          dirtyFields: cloneObject(control._formState.dirtyFields),
+          touchedFields: cloneObject(control._formState.touchedFields),
           defaultValues:
             control._defaultValues as FormState<TFieldValues>['defaultValues'],
         }),
@@ -271,10 +274,19 @@ export function useForm<
     control._removeUnmounted();
   });
 
-  _formControl.current.formState = React.useMemo(
-    () => getProxyFormState(formState, control),
-    [control, formState],
-  );
+  return React.useMemo(() => {
+    const methods = _formControl.current as UseFormReturn<
+      TFieldValues,
+      TContext,
+      TTransformedValues
+    >;
 
-  return _formControl.current;
+    if (_resetCallId.current !== control._resetCallId) {
+      _resetCallId.current = control._resetCallId;
+      methods.register = control.register.bind(null);
+    }
+    methods.formState = getProxyFormState(formState, control);
+
+    return methods;
+  }, [formState, control]);
 }

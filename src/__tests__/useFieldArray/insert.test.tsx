@@ -23,13 +23,13 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-let i = 0;
+let mockId = 0;
 
-jest.mock('../../logic/generateId', () => () => String(i++));
+jest.mock('../../logic/generateId', () => () => String(mockId++));
 
 describe('insert', () => {
   beforeEach(() => {
-    i = 0;
+    mockId = 0;
   });
 
   it('insert data at index with single value', () => {
@@ -51,9 +51,9 @@ describe('insert', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { id: '0', test: '1' },
-      { id: '4', test: '3' },
-      { id: '1', test: '2' },
+      { key: '0', value: { test: '1' } },
+      { key: '4', value: { test: '3' } },
+      { key: '1', value: { test: '2' } },
     ]);
   });
 
@@ -76,10 +76,10 @@ describe('insert', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { id: '0', test: '1' },
-      { id: '4', test: '3' },
-      { id: '5', test: '4' },
-      { id: '1', test: '2' },
+      { key: '0', value: { test: '1' } },
+      { key: '4', value: { test: '3' } },
+      { key: '5', value: { test: '4' } },
+      { key: '1', value: { test: '2' } },
     ]);
   });
 
@@ -97,7 +97,7 @@ describe('insert', () => {
       result.current.insert(-1, { test: '3' });
     });
 
-    expect(result.current.fields.map(({ test }) => test)).toEqual([
+    expect(result.current.fields.map(({ value }) => value.test)).toEqual([
       '1',
       '3',
       '2',
@@ -118,7 +118,7 @@ describe('insert', () => {
       result.current.insert(10, { test: '3' });
     });
 
-    expect(result.current.fields.map(({ test }) => test)).toEqual([
+    expect(result.current.fields.map(({ value }) => value.test)).toEqual([
       '1',
       '2',
       '3',
@@ -223,7 +223,7 @@ describe('insert', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button
             type="button"
@@ -263,7 +263,7 @@ describe('insert', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button
             type="button"
@@ -307,7 +307,7 @@ describe('insert', () => {
         <form onSubmit={handleSubmit(noop)}>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value`, { required: true })}
             />
           ))}
@@ -352,7 +352,7 @@ describe('insert', () => {
         <form onSubmit={handleSubmit(noop)}>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value`, { required: true })}
             />
           ))}
@@ -398,7 +398,7 @@ describe('insert', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => insert(1, { value: '' })}>
             insert
@@ -429,7 +429,7 @@ describe('insert', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button
             type="button"
@@ -468,7 +468,7 @@ describe('insert', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => insert(0, { value: '' })}>
             insert
@@ -509,7 +509,7 @@ describe('insert', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={`${field.id}`}>
+            <div key={`${field.key}`}>
               <input {...register(`test.${i}.value` as const)} />
             </div>
           ))}
@@ -586,7 +586,7 @@ describe('insert', () => {
         <>
           {fields.map((item, index) => (
             <Input
-              key={item.id}
+              key={item.key}
               name={`test.${index}.name.deep`}
               control={control}
             />
@@ -657,6 +657,7 @@ describe('insert', () => {
         undefined,
         {
           criteriaMode: undefined,
+          signal: expect.any(AbortSignal),
           fields: {},
           names: [],
         },
@@ -700,7 +701,7 @@ describe('insert', () => {
             <form>
               {fields.map((field, index) => {
                 return (
-                  <fieldset key={field.id}>
+                  <fieldset key={field.key}>
                     <input {...register(`test.${index}.name`)} />
                   </fieldset>
                 );
@@ -793,7 +794,9 @@ describe('insert', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -845,7 +848,9 @@ describe('insert', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -888,13 +893,12 @@ describe('insert', () => {
         resolver,
         defaultValues: { test: [{ value: '1' }, { value: '2' }] },
       });
-      formState.isValid;
       const { fields, insert } = useFieldArray({ control, name: 'test' });
 
       return (
-        <form>
+        <form data-valid={String(formState.isValid)}>
           {fields.map((f, i) => (
-            <input key={f.id} {...register(`test.${i}.value` as const)} />
+            <input key={f.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => insert(1, { value: 'x' })}>
             insert

@@ -33,8 +33,35 @@ describe('get', () => {
       bill: 'test',
     };
     expect(get(test, '')).toEqual(undefined);
+    expect(get(test, '.', 'fallback')).toEqual('fallback');
+    expect(get(test, '[]', 'fallback')).toEqual('fallback');
     expect(get(test, undefined)).toEqual(undefined);
     expect(get(test, null)).toEqual(undefined);
+  });
+
+  it('return a nested value that is the object itself', () => {
+    const value: Record<string, unknown> = {};
+    value.self = value;
+    value.a = { b: value };
+
+    expect(get(value, 'self', 'fallback')).toBe(value);
+    expect(get(value, 'a.b', 'fallback')).toBe(value);
+    expect(get(value, 'a.b.a.b', 'fallback')).toBe(value);
+  });
+
+  it('return the default for undefined array elements', () => {
+    const value = { a: [undefined, { b: undefined }] };
+
+    expect(get(value, 'a.0', 'fallback')).toBe('fallback');
+    expect(get(value, 'a.1.b', 'fallback')).toBe('fallback');
+    expect(get(value, 'a.2', 'fallback')).toBe('fallback');
+  });
+
+  it('return the default for an undefined property', () => {
+    const value = Object.create({ a: undefined });
+
+    expect(get(value, 'a', 'fallback')).toBe('fallback');
+    expect(get({ a: undefined }, 'a', 'fallback')).toBe('fallback');
   });
 
   it('retrieve values from path containing quotes', () => {

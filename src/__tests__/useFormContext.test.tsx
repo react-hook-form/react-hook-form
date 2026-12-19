@@ -240,6 +240,82 @@ describe('FormProvider', () => {
     await waitFor(() => screen.getByText('This is required'));
   });
 
+  it('provide methods and form state with the form prop', async () => {
+    const Child = () => {
+      const {
+        formState: { errors },
+        register,
+        handleSubmit,
+      } = useFormContext<{
+        test: string;
+      }>();
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input {...register('test', { required: 'This is required' })} />
+          <p>{errors.test?.message}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    const App = () => {
+      const form = useForm<{ test: string }>();
+
+      return (
+        <FormProvider form={form}>
+          <Child />
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => screen.getByText('This is required'));
+  });
+
+  it.each(['spread', 'form'] as const)(
+    'update a memoized consumer that only uses watch with the %s prop',
+    (mode) => {
+      const Child = React.memo(function Child() {
+        const { watch } = useFormContext<{ name: string }>();
+
+        return <p>name: {watch('name')}</p>;
+      });
+
+      const App = () => {
+        const methods = useForm<{ name: string }>({
+          defaultValues: { name: 'a' },
+        });
+
+        return (
+          <>
+            {mode === 'form' ? (
+              <FormProvider form={methods}>
+                <Child />
+              </FormProvider>
+            ) : (
+              <FormProvider {...methods}>
+                <Child />
+              </FormProvider>
+            )}
+            <button onClick={() => methods.setValue('name', 'b')}>set</button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('name: a')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(screen.getByText('name: b')).toBeVisible();
+    },
+  );
+
   it('report errors correctly with useFieldArray Controller', async () => {
     let arrayErrors: (string | undefined)[] = [];
     const Form = () => {
@@ -274,7 +350,7 @@ describe('FormProvider', () => {
             }}
           >
             {fields.map((field, index) => (
-              <option key={field.id} value={index}></option>
+              <option key={field.key} value={index}></option>
             ))}
           </select>
           {selected !== undefined && (
@@ -571,17 +647,18 @@ describe('FormProvider', () => {
 
   it('expose setValues from useFormContext', async () => {
     const Child = () => {
-      const { setValues, getValues } = useFormContext<{
+      const { setValues } = useFormContext<{
         a: string;
         b: string;
       }>();
+      const a = useWatch<{ a: string; b: string }>({ name: 'a' });
 
       return (
         <button
           data-testid="set-values"
           onClick={() => setValues({ a: 'foo', b: 'bar' })}
         >
-          {getValues('a')}
+          {a}
         </button>
       );
     };

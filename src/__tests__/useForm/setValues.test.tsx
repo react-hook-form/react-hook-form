@@ -141,8 +141,10 @@ describe('setValues', () => {
       }),
     );
 
-    // Register a watch(fn) subscriber so values are included in notifications.
-    const watchSub = result.current.watch(() => {});
+    const unsubscribe = result.current.subscribe({
+      formState: { values: true },
+      callback: () => {},
+    });
 
     const control = result.current.control as any;
     const nextSpy = jest.spyOn(control._subjects.state, 'next');
@@ -154,7 +156,7 @@ describe('setValues', () => {
       });
     });
 
-    watchSub.unsubscribe();
+    unsubscribe();
 
     const valueNotifications = nextSpy.mock.calls.filter(
       (call) =>
@@ -180,8 +182,10 @@ describe('setValues', () => {
       result.current.setValue('a', 'changed', { shouldValidate: true });
     });
 
-    // Register a watch(fn) subscriber so values are included in notifications.
-    const watchSub = result.current.watch(() => {});
+    const unsubscribe = result.current.subscribe({
+      formState: { values: true },
+      callback: () => {},
+    });
 
     const control = result.current.control as any;
     const nextSpy = jest.spyOn(control._subjects.state, 'next');
@@ -193,7 +197,7 @@ describe('setValues', () => {
       });
     });
 
-    watchSub.unsubscribe();
+    unsubscribe();
 
     const valueNotifications = nextSpy.mock.calls.filter(
       (call) =>
@@ -830,7 +834,7 @@ describe('setValues', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"
@@ -907,7 +911,7 @@ describe('setValues', () => {
       return (
         <form onSubmit={handleSubmit(onSubmit)}>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"
@@ -956,7 +960,7 @@ describe('setValues', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`items.${index}.name`)} />
+            <input key={field.key} {...register(`items.${index}.name`)} />
           ))}
           <button
             type="button"

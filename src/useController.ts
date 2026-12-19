@@ -6,7 +6,6 @@ import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
-import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
 import set from './utils/set';
 import { EVENTS } from './constants';
@@ -64,11 +63,7 @@ export function useController<
   const isArrayField = isNameInFieldArray(control._names.array, name);
 
   const defaultValueMemo = React.useMemo(() => {
-    const resolved = get(
-      control._formValues,
-      name,
-      get(control._defaultValues, name, defaultValue),
-    );
+    const resolved = get(control._defaultValues, name, defaultValue);
 
     return (
       isUndefined(resolved) ? getNullAncestorValue(control, name) : resolved
@@ -182,16 +177,11 @@ export function useController<
   }, [name, control]);
 
   const ref = React.useCallback(
-    (elm: Partial<HTMLInputElement> | null) => {
+    (instance: unknown) => {
+      const elm = instance as Ref | null;
+
       if (elm) {
-        _proxyRef.current = {
-          focus: () => isFunction(elm.focus) && elm.focus(),
-          select: () => isFunction(elm.select) && elm.select(),
-          setCustomValidity: (message: string) =>
-            isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
-          reportValidity: () =>
-            isFunction(elm.reportValidity) && elm.reportValidity(),
-        } as Ref;
+        _proxyRef.current = elm;
       }
 
       const field: Field | undefined = get(control._fields, name);
@@ -245,6 +235,7 @@ export function useController<
       !isUndefined(_props.current.defaultValue) &&
       isUndefined(get(control._defaultValues, name))
     ) {
+      control._defaultValues = { ...control._defaultValues };
       set(
         control._defaultValues,
         name,
