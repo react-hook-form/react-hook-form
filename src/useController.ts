@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { scopeFormState, scopeRules } from './logic/createSelect';
+import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
@@ -107,12 +107,16 @@ export function useController<
     ) as FieldPathValue<TFieldValues, TName>;
   }, [control, name, defaultValue]);
 
-  const value = useWatch({
+  const watchedValue = useWatch({
     control,
     name,
     defaultValue: defaultValueMemo,
     exact,
   });
+  const value = React.useMemo(
+    () => (_name ? watchedValue : mapItems(scope, watchedValue)),
+    [watchedValue, scope, _name],
+  );
 
   const formState = useFormState({
     control,
@@ -171,7 +175,16 @@ export function useController<
 
   const onChange = React.useCallback(
     (event: unknown) => {
-      const value = getEventValue(event) as FieldPathValue<TFieldValues, TName>;
+      const value = (
+        _name
+          ? getEventValue(event)
+          : mapItems(
+              scope,
+              getEventValue(event),
+              true,
+              get(control._formValues, name),
+            )
+      ) as FieldPathValue<TFieldValues, TName>;
 
       if (!get(control._fields, name)) {
         _registerProps.current = control.register(name, {
@@ -182,13 +195,13 @@ export function useController<
 
       return _registerProps.current.onChange({
         target: {
-          value: getEventValue(event),
+          value,
           name,
         },
         type: EVENTS.CHANGE,
       });
     },
-    [name, control],
+    [name, control, scope, _name],
   );
 
   const onBlur = React.useCallback(() => {

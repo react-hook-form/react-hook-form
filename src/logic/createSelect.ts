@@ -9,6 +9,7 @@ import type {
   UseFormReturn,
   UseFormSelect,
 } from '../types';
+import cloneObject from '../utils/cloneObject';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import isEmptyObject from '../utils/isEmptyObject';
@@ -95,8 +96,13 @@ const remap = (entries: Entries, name: string, isReverse?: boolean) => {
   return isReverse ? undefined : name;
 };
 
-const move = (value: any, entries: Entries, isReverse?: boolean) => {
-  let result: any = {};
+const move = (
+  value: any,
+  entries: Entries,
+  isReverse?: boolean,
+  base?: any,
+) => {
+  let result: any = base ? cloneObject(base) : {};
   const source = Array.isArray(value) ? { ...value } : value;
 
   for (const [key, target] of entries) {
@@ -121,9 +127,7 @@ export const mapItems = (
       ? value.map((item, index) =>
           mapItems(scope, item, isReverse, base && base[index]),
         )
-      : base
-        ? { ...base, ...move(value, scope.entries!, isReverse) }
-        : move(value, scope.entries!, isReverse);
+      : move(value, scope.entries!, isReverse, base);
 
 const resolveName = (
   { path, entries, isItem }: Scope,
@@ -191,7 +195,10 @@ export const scopeRules = <T>(
 
   const { deps, validate } = rules as RegisterOptions;
   const wrap = (fn: Method) => (value: unknown, values: unknown) =>
-    fn(value, isLeaf ? { '': pick(scope, values) } : pick(scope, values));
+    fn(
+      isLeaf ? mapItems(scope, value) : value,
+      isLeaf ? { '': pick(scope, values) } : pick(scope, values),
+    );
 
   return {
     ...rules,
@@ -221,20 +228,22 @@ export const scopeDefaultValue = (
   names: Names,
   defaultValue: unknown,
 ) =>
-  scope &&
-  !isUndefined(defaultValue) &&
-  (Array.isArray(names) || (!names && scope.entries && !scope.isItem))
-    ? move(
-        defaultValue,
-        Array.isArray(names)
-          ? names.map((name) => [name, resolveName(scope, name)])
-          : scope.entries!.map(([key, name]) => [
-              key,
-              joinName(scope.path, name),
-            ]),
-        true,
-      )
-    : defaultValue;
+  scope && !names && scope.isItem
+    ? mapItems(scope, defaultValue, true)
+    : scope &&
+        !isUndefined(defaultValue) &&
+        (Array.isArray(names) || (!names && scope.entries))
+      ? move(
+          defaultValue,
+          Array.isArray(names)
+            ? names.map((name) => [name, resolveName(scope, name)])
+            : scope.entries!.map(([key, name]) => [
+                key,
+                joinName(scope.path, name),
+              ]),
+          true,
+        )
+      : defaultValue;
 
 const isValidating = (value: unknown) => !!value && !isEmptyObject(value);
 
@@ -384,16 +393,28 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
 
     scopedControl !== control && scopes.set(scopedControl, scope);
 
-    const selectName = (name: string) => {
+    const getGroup = (name: string) =>
+      entries ? entries.filter(([key]) => key.startsWith(name + '.')) : [];
+
+    const isVirtual = (name: unknown): name is string => {
+      const rest = isString(name) && isItem ? splitName(name)[1] : name;
+
+      return (
+        isString(name) &&
+        !!entries &&
+        ((isItem && !rest) || !!getGroup(rest as string).length)
+      );
+    };
+
+    const selectName = (name: string): any => {
       const [index, rest] = splitName(name);
       const prefix = name + '.';
-      const group =
-        entries && !isItem
-          ? entries.filter(([key]) => key.startsWith(prefix))
-          : [];
+      const group = isItem ? [] : getGroup(name);
 
-      return isItem && !rest
-        ? getSelection(joinName(path, index), (template as Template[])[0])
+      return isItem
+        ? rest
+          ? selectName(index).select(rest)
+          : getSelection(joinName(path, index), (template as Template[])[0])
         : group.length
           ? getSelection(
               path,
@@ -426,10 +447,14 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       unregister,
       setError,
       getFieldState,
-      getValues: (name?: unknown, config?: GetValuesConfig) =>
-        isName(name)
-          ? (methods.getValues as Method)(resolve(name), config)
-          : pick(scope, methods.getValues(undefined, config)),
+      getValues: (name?: unknown, config?: GetValuesConfig): unknown =>
+        isVirtual(name)
+          ? selectName(name).getValues(undefined, config)
+          : Array.isArray(name)
+            ? name.map((name) => selection.getValues(name, config))
+            : isName(name)
+              ? (methods.getValues as Method)(resolve(name), config)
+              : pick(scope, methods.getValues(undefined, config)),
       getErrors: (name?: unknown) =>
         isName(name)
           ? (methods.getErrors as Method)(resolve(name))
@@ -443,7 +468,9 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       resetField: withOptionalName(methods.resetField),
       setFocus: withOptionalName(methods.setFocus),
       setValue: (name: string, value: unknown, options?: SetValueConfig) =>
-        methods.setValue(resolveName(scope, name), value, options),
+        isVirtual(name)
+          ? selectName(name).setValues(value, options)
+          : methods.setValue(resolveName(scope, name), value, options),
       setValues: (
         values: FieldValues | ((values: FieldValues) => FieldValues),
         options?: SetValueConfig,
@@ -473,7 +500,11 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           }
         }
       },
-      watch: (name?: unknown, defaultValue?: unknown) => {
+      watch: (name?: unknown, defaultValue?: unknown): unknown => {
+        if (isVirtual(name)) {
+          return selectName(name).watch(undefined, defaultValue);
+        }
+
         if (isFunction(name)) {
           const names = getScopeNames(scope);
 

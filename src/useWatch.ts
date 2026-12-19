@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { pick, scopeDefaultValue } from './logic/createSelect';
+import { mapItems, pick, scopeDefaultValue } from './logic/createSelect';
 import generateWatchOutput from './logic/generateWatchOutput';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
@@ -181,11 +181,10 @@ export function useWatch<TFieldValues extends FieldValues>(
 
   _compute.current =
     scope && scope.entries && !_name
-      ? () => {
-          const output = pick(
-            scope,
-            control._getWatch(undefined, _defaultValue.current),
-          );
+      ? (value: unknown) => {
+          const output = scope.isItem
+            ? mapItems(scope, value)
+            : pick(scope, control._getWatch(undefined, _defaultValue.current));
           return compute ? compute(output) : output;
         }
       : compute;

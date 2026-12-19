@@ -2423,6 +2423,112 @@ describe('select', () => {
       });
     });
 
+    it('should keep nested fields outside the item template on update', () => {
+      type Values = { rows: { data: { name: string; price: number } }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { rows: [{ data: { name: 'a', price: 5 } }] },
+        });
+
+        return {
+          form,
+          ...useFieldArray({
+            control: form.select('rows').select([{ label: 'data.name' }])
+              .control,
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.update(0, { label: 'b' });
+      });
+
+      expect(result.current.form.getValues('rows')).toEqual([
+        { data: { name: 'b', price: 5 } },
+      ]);
+    });
+
+    it('should read and write a virtual parent of a reshaped selection', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+      const person = result.current
+        .select('user')
+        .select({ location: { town: 'address.city' } });
+
+      expect(person.getValues('location')).toEqual({ town: 'sydney' });
+
+      act(() => {
+        person.setValue('location', { town: 'tokyo' });
+      });
+
+      expect(result.current.getValues('user')).toEqual({
+        ...defaultValues.user,
+        address: { city: 'tokyo' },
+      });
+    });
+
+    it('should map reshaped array values in useController', () => {
+      type Values = { rows: { name: string; price: number }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { rows: [{ name: 'a', price: 5 }] },
+        });
+
+        return {
+          form,
+          ...useController({
+            control: form.select('rows').select([{ label: 'name' }]).control,
+          }),
+        };
+      });
+
+      expect(result.current.field.value).toEqual([{ label: 'a' }]);
+
+      act(() => {
+        result.current.field.onChange([{ label: 'b' }]);
+      });
+
+      expect(result.current.form.getValues('rows')).toEqual([
+        { name: 'b', price: 5 },
+      ]);
+      expect(result.current.field.value).toEqual([{ label: 'b' }]);
+    });
+
+    it('should pass reshaped array values to field array validate', async () => {
+      const validate = jest.fn(() => true);
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+
+        useFieldArray({
+          control: form.select('items').select([{ label: 'name' }]).control,
+          rules: { validate },
+        });
+
+        return form;
+      });
+
+      await act(() => result.current.trigger('items'));
+
+      expect(validate).toHaveBeenCalledWith(
+        defaultValues.items.map(({ name }) => ({ label: name })),
+        { '': defaultValues.items.map(({ name }) => ({ label: name })) },
+      );
+    });
+
+    it('should use the useWatch default value for a missing reshaped array', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ rows?: { name: string }[] }>();
+
+        return useWatch({
+          control: form.select('rows').select([{ label: 'name' }]).control,
+          defaultValue: [{ label: 'default' }],
+        });
+      });
+
+      expect(result.current).toEqual([{ label: 'default' }]);
+    });
+
     it('should not notify watch callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>
