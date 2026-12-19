@@ -19,6 +19,19 @@ describe('jsonToFormData', () => {
     expect(formData.has('nick')).toBe(false);
   });
 
+  it('skip null values instead of sending the string "null"', () => {
+    const formData = jsonToFormData({
+      name: 'bill',
+      country: null,
+      address: { city: null, street: 'main' },
+    });
+
+    expect(formData.get('name')).toBe('bill');
+    expect(formData.has('country')).toBe(false);
+    expect(formData.has('address.city')).toBe(false);
+    expect(formData.get('address.street')).toBe('main');
+  });
+
   it('submit FileList values under their field name', () => {
     const resume = createFileList([
       new File(['a'], 'a.txt'),
