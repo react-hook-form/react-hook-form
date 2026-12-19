@@ -7,31 +7,37 @@ import {
   screen,
 } from '@testing-library/react';
 
-import type { UseFormReturn } from '../types';
+import type { Control, UseFormReturn } from '../types';
 import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
+import { useWatch } from '../useWatch';
 
 type FormValues = { test: string };
 
 function ChildWithMethods({
-  watch,
-  getErrors,
+  control,
   formState,
-}: Pick<UseFormReturn<FormValues>, 'watch' | 'getErrors' | 'formState'>) {
+}: {
+  control: Control<FormValues>;
+  formState: UseFormReturn<FormValues>['formState'];
+}) {
+  const value = useWatch({ control, name: 'test' });
+
   return (
     <>
-      <p>watch: {watch('test')}</p>
+      <p>watch: {value}</p>
       <p>errors: {formState.errors.test?.message}</p>
-      <p>getErrors: {getErrors('test')?.message}</p>
     </>
   );
 }
 
 function ContextChild() {
-  const { watch, getFieldState, formState } = useFormContext<FormValues>();
+  const { getFieldState, formState } = useFormContext<FormValues>();
+  const value = useWatch<FormValues>({ name: 'test' });
+
   return (
     <>
-      <p>context watch: {watch('test')}</p>
+      <p>context watch: {value}</p>
       <p>context invalid: {String(getFieldState('test', formState).invalid)}</p>
     </>
   );
@@ -48,8 +54,7 @@ function App() {
           placeholder="test"
         />
         <ChildWithMethods
-          watch={methods.watch}
-          getErrors={methods.getErrors}
+          control={methods.control}
           formState={methods.formState}
         />
         <ContextChild />
@@ -76,11 +81,10 @@ describe('React Compiler compatibility', () => {
     fireEvent.click(screen.getByRole('button'));
 
     expect(await screen.findByText('errors: required')).toBeVisible();
-    expect(screen.getByText('getErrors: required')).toBeVisible();
     expect(screen.getByText('context invalid: true')).toBeVisible();
   });
 
-  it('should keep the methods object stable and refresh read methods', () => {
+  it('should keep the methods object and methods stable across updates', () => {
     const { result } = renderHook(() => {
       const methods = useForm<FormValues>();
       methods.formState.errors;
@@ -94,31 +98,58 @@ describe('React Compiler compatibility', () => {
     });
 
     expect(result.current).toBe(methods);
-    expect(result.current.watch).not.toBe(first.watch);
-    expect(result.current.getValues).not.toBe(first.getValues);
-    expect(result.current.getErrors).not.toBe(first.getErrors);
-    expect(result.current.getFieldState).not.toBe(first.getFieldState);
-    expect(result.current.register).not.toBe(first.register);
+    expect(result.current.watch).toBe(first.watch);
+    expect(result.current.getValues).toBe(first.getValues);
+    expect(result.current.getErrors).toBe(first.getErrors);
+    expect(result.current.getFieldState).toBe(first.getFieldState);
+    expect(result.current.register).toBe(first.register);
     expect(result.current.handleSubmit).toBe(first.handleSubmit);
     expect(result.current.setValue).toBe(first.setValue);
-    expect(result.current.control).toBe(first.control);
   });
 
-  it('should not nest bound methods across updates', () => {
-    const { result } = renderHook(() => {
-      const methods = useForm<FormValues>();
-      methods.formState.errors;
-      return methods;
+  it('should not loop when read methods are effect dependencies', () => {
+    let runs = 0;
+
+    const Form = () => {
+      const { getValues, setError, formState } = useForm<FormValues>();
+      formState.errors;
+
+      React.useEffect(() => {
+        runs++;
+        if (runs < 10 && !getValues('test')) {
+          setError('test', { type: 'required' });
+        }
+      }, [getValues, setError]);
+
+      return null;
+    };
+
+    render(<Form />);
+
+    expect(runs).toBe(1);
+  });
+
+  it('should refresh watch called in render', async () => {
+    const Form = () => {
+      const { register, watch } = useForm<FormValues>({
+        defaultValues: { test: '' },
+      });
+
+      return (
+        <>
+          <input {...register('test')} placeholder="test" />
+          <p>value: {watch('test')}</p>
+        </>
+      );
+    };
+
+    render(<Form />);
+
+    fireEvent.change(screen.getByPlaceholderText('test'), {
+      target: { value: 'abc' },
     });
 
-    for (let i = 0; i < 5; i++) {
-      act(() => {
-        result.current.setError('test', { message: `error ${i}` });
-      });
-    }
-
-    expect(result.current.watch.name).toBe('bound watch');
-    expect(result.current.getValues.name).toBe('bound getValues');
+    expect(await screen.findByText('value: abc')).toBeVisible();
   });
 
   // Known failure, skipped in jest-react-compiler.config.js: the useForm return

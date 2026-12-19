@@ -956,6 +956,8 @@ export type Control<
   /** @internal */
   _proxyFormState: ReadFormState;
   /** @internal */
+  _resetCallId: number;
+  /** @internal */
   _defaultValues: Partial<DefaultValues<TFieldValues>>;
   /** @internal */
   _getWatch: WatchInternal<TFieldValues>;

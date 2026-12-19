@@ -1,7 +1,6 @@
 import React from 'react';
 
 import shouldRenderFormState from './logic/shouldRenderFormState';
-import { updateMethodsReference } from './utils/updateMethodsReference';
 import type {
   Control,
   FieldValues,
@@ -77,11 +76,7 @@ export const FormProvider = <
   );
 
   const memoizedValue = React.useMemo(
-    () => {
-      const value = { ...form, formState };
-      updateMethodsReference(value, form);
-      return value;
-    },
+    () => ({ ...form, formState }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [form.control, formState, version],
   );

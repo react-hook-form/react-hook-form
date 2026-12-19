@@ -2772,6 +2772,9 @@ export function createFormControl<
       set _state(value) {
         _state = value;
       },
+      get _resetCallId() {
+        return _resetCallId;
+      },
       get _defaultValues() {
         return _defaultValues;
       },
