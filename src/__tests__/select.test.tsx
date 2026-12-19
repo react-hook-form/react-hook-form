@@ -2529,6 +2529,30 @@ describe('select', () => {
       expect(result.current).toEqual([{ label: 'default' }]);
     });
 
+    it('should reshape array items on a remapped array selection', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+      const items = result.current
+        .select({ '': 'items' })
+        .select([{ label: 'name' }]);
+
+      expect(items.getValues()).toEqual(
+        defaultValues.items.map(({ name }) => ({ label: name })),
+      );
+      expect(items.select(0).select('label').name).toBe('items.0.name');
+    });
+
+    it('should return the same selection regardless of template key order', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+
+      expect(result.current.select({ a: 'title', b: 'user.firstName' })).toBe(
+        result.current.select({ b: 'user.firstName', a: 'title' }),
+      );
+    });
+
     it('should not notify watch callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>

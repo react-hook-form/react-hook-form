@@ -41,13 +41,6 @@ type SelectMethods = Omit<UseFormReturn<any, any, any>, 'formState' | 'select'>;
 
 type Method = (...args: any[]) => any;
 
-const FIELD_STATE_KEYS = [
-  'errors',
-  'dirtyFields',
-  'touchedFields',
-  'validatingFields',
-];
-
 const scopes = new WeakMap<object, Scope>();
 
 const scopedFormStates = new WeakMap<object, FormState<FieldValues>>();
@@ -245,8 +238,6 @@ export const scopeDefaultValue = (
         )
       : defaultValue;
 
-const isValidating = (value: unknown) => !!value && !isEmptyObject(value);
-
 export const scopeFormState = <T extends Record<string, any>>(
   formState: T,
   scope: Scope | undefined,
@@ -262,28 +253,38 @@ export const scopeFormState = <T extends Record<string, any>>(
   for (const key of Object.getOwnPropertyNames(formState)) {
     Object.defineProperty(result, key, {
       enumerable: formState.propertyIsEnumerable(key),
-      get: () =>
-        FIELD_STATE_KEYS.includes(key)
-          ? pick(scope, formState[key]) || empty
-          : key === 'isDirty'
-            ? (formState.isDirty,
-              formState.dirtyFields,
-              !deepEqual(
-                pick(
-                  scope,
-                  control._state.mount
-                    ? control._formValues
-                    : control._defaultValues,
-                ),
-                pick(scope, control._defaultValues),
-              ))
-            : key === 'isValidating'
-              ? isValidating(pick(scope, formState.validatingFields))
-              : key === 'defaultValues' || key === 'values'
-                ? pick(scope, formState[key])
-                : key === 'name'
-                  ? relativeName(scope, formState.name)
-                  : formState[key],
+      get: () => {
+        switch (key) {
+          case 'errors':
+          case 'dirtyFields':
+          case 'touchedFields':
+          case 'validatingFields':
+            return pick(scope, formState[key]) || empty;
+          case 'isDirty':
+            formState.isDirty;
+            formState.dirtyFields;
+            return !deepEqual(
+              pick(
+                scope,
+                control._state.mount
+                  ? control._formValues
+                  : control._defaultValues,
+              ),
+              pick(scope, control._defaultValues),
+            );
+          case 'isValidating': {
+            const validating = pick(scope, formState.validatingFields);
+            return !!validating && !isEmptyObject(validating);
+          }
+          case 'defaultValues':
+          case 'values':
+            return pick(scope, formState[key]);
+          case 'name':
+            return relativeName(scope, formState.name);
+          default:
+            return formState[key];
+        }
+      },
     });
   }
 
@@ -327,7 +328,14 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       template = undefined;
     }
 
-    const key = template ? path + JSON.stringify(template) : path;
+    const key = template
+      ? path +
+        JSON.stringify(template, (_, value) =>
+          isObject(value)
+            ? Object.fromEntries(Object.entries(value).sort())
+            : value,
+        )
+      : path;
 
     if (!cache.has(key)) {
       const isItem = Array.isArray(template);
@@ -433,12 +441,14 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       select: (name?: unknown) =>
         isUndefined(name)
           ? selection
-          : isObject(name) || Array.isArray(name)
-            ? getSelection(
-                path,
-                rebaseTemplate(name as Template, entries, isItem),
-              )
-            : selectName(String(name)),
+          : Array.isArray(name) && entries && !isItem
+            ? getSelection(resolveName(scope, ''), name)
+            : isObject(name) || Array.isArray(name)
+              ? getSelection(
+                  path,
+                  rebaseTemplate(name as Template, entries, isItem),
+                )
+              : selectName(String(name)),
       control: scopedControl,
       get formState() {
         return scopeFormState(getFormState(control), scope, control);

@@ -236,10 +236,10 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    value = mapItems(scope, value, true);
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const appendValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = appendAt(
@@ -265,10 +265,10 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    value = mapItems(scope, value, true);
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const prependValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = prependAt(
@@ -313,10 +313,10 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    value = mapItems(scope, value, true);
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const insertValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = insertAt(
@@ -386,10 +386,10 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
 
     const updateValue = cloneObject(value);
     const updatedFieldArrayValues = updateAt(
@@ -415,10 +415,10 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
   ) => {
-    value = mapItems(scope, value, true);
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const updatedFieldArrayValues = convertToArrayPayload(cloneObject(value));
     ids.current = updatedFieldArrayValues.map(generateId);
