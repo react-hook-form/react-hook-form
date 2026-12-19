@@ -300,7 +300,9 @@ export function createFormControl<
           hasError = true;
           resolverError = error;
         }
-        callId === _setValidCallId && _updateIsValidating();
+        callId === _setValidCallId &&
+          resetCallId === _resetCallId &&
+          _updateIsValidating();
         if (hasError) {
           if (!controller || !controller.signal.aborted) {
             throw resolverError;
