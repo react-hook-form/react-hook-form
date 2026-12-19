@@ -806,6 +806,32 @@ describe('unregister _valuesSubscriberCount guard', () => {
   });
 });
 
+describe('_removeUnmounted emission batching', () => {
+  it('emits a single state notification when several unmounted fields are removed', () => {
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: { a: '', b: '', c: '' },
+        shouldUnregister: true,
+      }),
+    );
+
+    const control = result.current.control as any;
+
+    for (const name of ['a', 'b', 'c'] as const) {
+      result.current.register(name).ref(null);
+    }
+
+    const nextSpy = jest.spyOn(control._subjects.state, 'next');
+
+    act(() => {
+      control._removeUnmounted();
+    });
+
+    expect(nextSpy).toHaveBeenCalledTimes(1);
+    expect(result.current.getValues()).toEqual({});
+  });
+});
+
 describe('name-scoped values subscribers', () => {
   const setup = () => {
     const { result } = renderHook(() =>

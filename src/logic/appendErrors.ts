@@ -16,7 +16,7 @@ export default (
         ...errors[name],
         types: {
           ...(errors[name] && errors[name].types ? errors[name].types : {}),
-          [type]: message || true,
+          [type]: Array.isArray(message) ? [...message] : message || true,
         },
       }
     : {};

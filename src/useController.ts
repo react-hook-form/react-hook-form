@@ -89,6 +89,9 @@ export function useController<
     exact = true,
   } = props;
   const [control, name, scope] = useScope(_control, _name);
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const isArrayField = isNameInFieldArray(control._names.array, name);
   const rules = scopeRules(scope, props.rules, !_name);
 

@@ -169,6 +169,9 @@ export function useWatch<TFieldValues extends FieldValues>(
     compute,
   } = props || {};
   const [control, name, scope] = useScope(_control, _name);
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const defaultValue = scopeDefaultValue(scope, _name, _defaultValueProp);
   const _defaultValue = React.useRef(defaultValue);
   const _compute = React.useRef<((value: any) => unknown) | undefined>(compute);
@@ -233,11 +236,11 @@ export function useWatch<TFieldValues extends FieldValues>(
           );
 
           if (!deepEqual(computedFormValues, _computeFormValues.current)) {
-            updateValue(computedFormValues);
+            updateValue(() => computedFormValues);
             _computeFormValues.current = computedFormValues;
           }
         } else {
-          updateValue(formValues);
+          updateValue(() => formValues);
           _computeFormValues.current = formValues;
         }
       }
@@ -267,7 +270,7 @@ export function useWatch<TFieldValues extends FieldValues>(
         () => _getCurrentOutput.current(),
         (currentValue) => {
           const nextValue = cloneObject(currentValue);
-          updateValue(nextValue);
+          updateValue(() => nextValue);
           _computeFormValues.current = nextValue;
         },
       );

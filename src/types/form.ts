@@ -935,7 +935,6 @@ export type FromSubscribe<TFieldValues extends FieldValues> = <
     },
   ) => void;
   exact?: boolean;
-  reRenderRoot?: boolean;
 }) => () => void;
 
 export type Control<

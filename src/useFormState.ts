@@ -72,6 +72,9 @@ export function useFormState<
     exact,
   } = props || {};
   const [control, name, scope] = useScope(_control, _name);
+  if (!control) {
+    throw new Error('Missing control');
+  }
 
   const getCurrentFormState = () => getFormStateSnapshot(control);
 

@@ -408,7 +408,6 @@ export type FromSubscribe<TFieldValues extends FieldValues> = <TFieldNames exten
         name?: InternalFieldName;
     }) => void;
     exact?: boolean;
-    reRenderRoot?: boolean;
 }) => () => void;
 
 // @public (undocumented)
@@ -1288,7 +1287,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 // Warnings were encountered during analysis:
 //
 // src/types/form.ts:584:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
-// src/types/form.ts:960:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:959:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:206:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)

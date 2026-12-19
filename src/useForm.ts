@@ -3,9 +3,13 @@ import React from 'react';
 import { DEFAULT_FORM_STATE, defaultOptions } from './logic/createFormControl';
 import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
+import shouldRenderFormState from './logic/shouldRenderFormState';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
+import isBoolean from './utils/isBoolean';
+import isEmptyObject from './utils/isEmptyObject';
 import isFunction from './utils/isFunction';
+import isUndefined from './utils/isUndefined';
 import { FORM_ERROR_TYPE } from './constants';
 import { createFormControl } from './logic';
 import type {
@@ -63,17 +67,6 @@ export function useForm<
   const _hadValidate = React.useRef(!!props.validate);
   const _hadErrors = React.useRef(!!props.errors);
   const _isMounted = React.useRef(false);
-  const [formState, updateFormState] = React.useState<FormState<TFieldValues>>(
-    () => ({
-      ...cloneObject(DEFAULT_FORM_STATE),
-      isLoading: isFunction(props.defaultValues),
-      errors: props.errors || {},
-      disabled: props.disabled || false,
-      defaultValues: isFunction(props.defaultValues)
-        ? undefined
-        : props.defaultValues,
-    }),
-  );
 
   if (
     !_formControl.current ||
@@ -85,7 +78,7 @@ export function useForm<
     if (props.formControl) {
       _formControl.current = {
         ...props.formControl,
-        formState,
+        formState: {} as FormState<TFieldValues>,
       };
 
       if (props.defaultValues && !isFunction(props.defaultValues)) {
@@ -96,12 +89,40 @@ export function useForm<
 
       _formControl.current = {
         ...rest,
-        formState,
+        formState: {} as FormState<TFieldValues>,
       };
     }
   }
 
   const control = _formControl.current.control;
+  const [formState, updateFormState] = React.useState<FormState<TFieldValues>>(
+    () => {
+      if (props.formControl) {
+        return {
+          ...control._formState,
+          isReady: false,
+          errors: props.errors || control._formState.errors,
+          disabled: isBoolean(props.disabled)
+            ? props.disabled
+            : control._formState.disabled,
+          defaultValues: (control._formState.isLoading &&
+          isEmptyObject(control._defaultValues)
+            ? undefined
+            : control._defaultValues) as FormState<TFieldValues>['defaultValues'],
+        };
+      }
+
+      return {
+        ...cloneObject(DEFAULT_FORM_STATE),
+        isLoading: isFunction(props.defaultValues),
+        errors: props.errors || {},
+        disabled: props.disabled || false,
+        defaultValues: isFunction(props.defaultValues)
+          ? undefined
+          : props.defaultValues,
+      };
+    },
+  );
 
   const removedOptions: Record<string, unknown> = {};
 
@@ -130,10 +151,10 @@ export function useForm<
   useIsomorphicLayoutEffect(() => {
     resyncIfNeeded(true, getCurrentFormState, updateFormState);
 
-    const unsubscribe = control._subscribe({
-      formState: control._proxyFormState,
-      callback: () => updateFormState(getCurrentFormState()),
-      reRenderRoot: true,
+    const { unsubscribe } = control._subjects.state.subscribe({
+      next: (formState) =>
+        shouldRenderFormState(formState, control._proxyFormState, true) &&
+        updateFormState(getCurrentFormState()),
     });
 
     updateFormState((data) => ({
@@ -218,6 +239,9 @@ export function useForm<
       _values.current = props.values;
       updateFormState((state) => ({ ...state }));
     } else {
+      if (isUndefined(props.values)) {
+        _values.current = undefined;
+      }
       control._resetDefaultValues();
     }
   }, [control, props.values]);
@@ -231,7 +255,10 @@ export function useForm<
 
     if (control._state.watch) {
       control._state.watch = false;
-      control._subjects.state.next({ ...control._formState });
+      control._subjects.state.next({
+        ...control._formState,
+        values: { ...control._formValues } as TFieldValues,
+      });
     }
 
     control._removeUnmounted();
