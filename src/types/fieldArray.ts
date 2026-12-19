@@ -28,6 +28,7 @@ export type UseFieldArrayProps<
 
 /**
  * `useFieldArray` returned `fields`: a generated `key` and the row's `value`.
+ * `value` is the row as of the last array action, not a live value: use `useWatch` or `getValues` for that.
  */
 export type FieldArrayWithKey<
   TFieldValues extends FieldValues = FieldValues,

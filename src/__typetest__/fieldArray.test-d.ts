@@ -1,4 +1,5 @@
 import { FieldArray, type FieldArrayWithKey, useFieldArray } from '../index';
+import type { FieldArray as FieldArrayRow, FieldValues } from '../types';
 
 import type { Equal, Expect, NotEqual } from './__fixtures__';
 
@@ -52,6 +53,12 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   >;
   type _any = Expect<
     Equal<FieldArrayWithKey<{ items: any[] }>, { key: string; value: any }>
+  >;
+  type _default = Expect<
+    Equal<
+      FieldArrayWithKey,
+      { key: string; value: FieldArrayRow<FieldValues, string> }
+    >
   >;
   type _object = Expect<
     Equal<
