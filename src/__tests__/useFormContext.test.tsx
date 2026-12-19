@@ -571,17 +571,18 @@ describe('FormProvider', () => {
 
   it('expose setValues from useFormContext', async () => {
     const Child = () => {
-      const { setValues, getValues } = useFormContext<{
+      const { setValues } = useFormContext<{
         a: string;
         b: string;
       }>();
+      const a = useWatch<{ a: string; b: string }>({ name: 'a' });
 
       return (
         <button
           data-testid="set-values"
           onClick={() => setValues({ a: 'foo', b: 'bar' })}
         >
-          {getValues('a')}
+          {a}
         </button>
       );
     };

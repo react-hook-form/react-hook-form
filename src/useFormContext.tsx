@@ -7,6 +7,7 @@ import type {
   UseFormReturn,
 } from './types';
 import { HookFormControlContext } from './useFormControlContext';
+import { useFormState } from './useFormState';
 
 const HookFormContext = React.createContext<UseFormReturn | null>(null);
 HookFormContext.displayName = 'HookFormContext';
@@ -61,7 +62,6 @@ export const FormProvider = <
   setValue,
   setValues,
   trigger,
-  formState,
   resetField,
   reset,
   resetDefaultValues,
@@ -72,6 +72,7 @@ export const FormProvider = <
   setFocus,
   subscribe,
 }: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => {
+  const formState = useFormState({ control });
   const memoizedValue = React.useMemo<
     UseFormReturn<TFieldValues, TContext, TTransformedValues>
   >(
