@@ -1,5 +1,44 @@
 # Changelog
 
+## [8.0.0] - Unreleased
+
+### Breaking
+
+- `useFieldArray` rows are now `{ key, value }`, with the row's data under `value`
+
+  ```tsx
+  // before
+  fields.map((field, i) => <p key={field.id}>{field.name}</p>);
+  // after
+  fields.map((field, i) => <p key={field.key}>{field.value.name}</p>);
+  ```
+
+  `register` paths such as `items.${i}.name` are unchanged. `value` is the row as of the last array action; use `useWatch` or `getValues` for live values
+
+- `useFieldArray` `keyName` prop removed: the row key is always `key`
+- `FieldArrayWithId` renamed to `FieldArrayWithKey`, and its `TKeyName` generic removed, along with the one on `UseFieldArrayReturn`
+- A key set to `undefined` is no longer treated as missing:
+  - `getValues`, `watch` and `useWatch` return `undefined` instead of the fallback or `defaultValue`
+  - `resetField(name, { defaultValue: undefined })` resets the field to `undefined`
+  - default values still fill in `undefined`, and native inputs read their own value when theirs is `undefined`
+- `getValues` with `{ dirtyFields: true }` or `{ touchedFields: true }` returns `DeepPartial` values, and `undefined` for a single field
+- `valueAsDate` returns `null` for an empty input
+- `watch(callback)` removed: use `subscribe`
+- `Watch` `names` prop removed: use `name`
+- `NestedValue` removed
+- `FormStateSubscribe` and `FormStateSubscribeProps` removed: use `FormState` and `FormStateProps`
+- `Control` internals (properties starting with `_`) removed from the public type
+
+### Added
+
+- React Compiler support
+- `useFieldArray` support for arrays of primitives such as `string[]` and `number[]`, with `null` and `undefined` rows kept so indexes match the form values
+- `ResolverOptions.signal`: an `AbortSignal` passed to background `isValid` checks, aborted when a newer check starts or the form resets
+
+### Changed
+
+- Improve performance of `onChange` handling, `isValid` checks and dirty checking
+
 ## [7.94.0] - 2026-12-19
 
 ### Changed
