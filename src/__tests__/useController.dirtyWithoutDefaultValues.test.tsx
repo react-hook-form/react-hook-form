@@ -370,7 +370,7 @@ describe('useController defaultValue without useForm defaultValues', () => {
       expect(form.dirtyFields).toEqual({ nickname: true });
     });
 
-    it('should discard edits and restore the original default when remounted with shouldUnregister', () => {
+    it('should discard edits and restore the original default when remounted with shouldUnregister', async () => {
       const consoleError = jest
         .spyOn(console, 'error')
         .mockImplementation(noop);
@@ -382,14 +382,12 @@ describe('useController defaultValue without useForm defaultValues', () => {
       toggleNickname();
       form.rerenderWith('baz');
       toggleNickname();
+      await act(async () => {});
 
-      const unexpectedErrors = consoleError.mock.calls.filter(
-        ([message]) =>
-          !String(message).includes('while rendering a different component'),
-      );
+      const errors = consoleError.mock.calls;
       consoleError.mockRestore();
 
-      expect(unexpectedErrors).toEqual([]);
+      expect(errors).toEqual([]);
       expect(screen.getByLabelText('nickname')).toHaveValue('foo');
       expect(form.dirtyFields).toEqual({});
       expect(form.isDirty).toBe(false);

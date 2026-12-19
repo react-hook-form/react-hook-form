@@ -8,7 +8,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 
+import type { Control } from '../../types';
 import { useForm } from '../../useForm';
+import { useFormState } from '../../useFormState';
+import noop from '../../utils/noop';
 
 describe('unregister', () => {
   afterEach(() => {
@@ -92,6 +95,52 @@ describe('unregister', () => {
 
     fireEvent.click(checkbox);
     await waitFor(() => expect(isDirty).toBe(false));
+  });
+
+  it('not update useFormState subscribers during render when a shouldUnregister field remounts', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(noop);
+
+    const SaveButton = ({ control }: { control: Control<FormValues> }) => {
+      const { isDirty } = useFormState({ control });
+
+      return <button disabled={!isDirty}>save</button>;
+    };
+
+    type FormValues = { name: string; nickname: string };
+
+    const App = () => {
+      const [showNickname, setShowNickname] = React.useState(true);
+      const { register, control } = useForm<FormValues>({
+        defaultValues: { name: '', nickname: '' },
+        shouldUnregister: true,
+      });
+
+      return (
+        <form>
+          <input {...register('name')} />
+          {showNickname && <input {...register('nickname')} />}
+          <button type="button" onClick={() => setShowNickname((v) => !v)}>
+            toggle
+          </button>
+          <SaveButton control={control} />
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'save' })).toBeEnabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'save' })).toBeDisabled(),
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('recompute isDirty when a dirty field is unregistered', async () => {
