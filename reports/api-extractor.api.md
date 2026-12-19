@@ -764,10 +764,8 @@ export type SelectionPathValue<T, P> = P extends number ? NonNullable<T> extends
 // @public (undocumented)
 export type SelectionSelect<T, TContext> = {
     <P extends SelectionPath<T>>(path: P): FormSelection<SelectionPathValue<T, P>, TContext>;
-    <M extends {
-        [key: string]: SelectionTemplate<T>;
-    }>(template: M): FormSelection<SelectionTemplateValue<T, M>, TContext>;
-    <M extends SelectionTemplate<SelectionItem<T>>>(template: [NonNullable<T>] extends [ReadonlyArray<any>] ? [M] : never): FormSelection<SelectionTemplateValue<SelectionItem<T>, M>[], TContext>;
+    <M extends SelectionTemplateMap<T>>(template: M): FormSelection<SelectionTemplateValue<T, M>, TContext>;
+    <M extends SelectionTemplate<SelectionItem<T>> | SelectionTemplateMap<SelectionItem<T>>>(template: [NonNullable<T>] extends [ReadonlyArray<any>] ? [M] : never): FormSelection<SelectionTemplateValue<SelectionItem<T>, M>[], TContext>;
 };
 
 // @public (undocumented)
@@ -779,9 +777,7 @@ export type SelectionShared<T, TContext> = {
 };
 
 // @public (undocumented)
-export type SelectionTemplate<T> = '' | SelectionTemplatePath<T> | {
-    [key: string]: SelectionTemplate<T>;
-};
+export type SelectionTemplate<T> = '' | SelectionTemplatePath<T>;
 
 // @public (undocumented)
 export type SelectionTemplatePath<T> = IsSelectionLeaf<T> extends true ? [NonNullable<T>] extends [ReadonlyArray<any>] ? Path<NonNullable<T>> : never : Path<NonNullable<T>>;
@@ -1030,9 +1026,7 @@ export type UseFormReturn<TFieldValues extends FieldValues = FieldValues, TConte
 export type UseFormSelect<TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
     (): ObjectSelection<TFieldValues, TContext, TTransformedValues>;
     <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName): FormSelection<FieldPathValue<TFieldValues, TFieldName>, TContext>;
-    <M extends {
-        [key: string]: SelectionTemplate<TFieldValues>;
-    }>(template: M): FormSelection<SelectionTemplateValue<TFieldValues, M>, TContext>;
+    <M extends SelectionTemplateMap<TFieldValues>>(template: M): FormSelection<SelectionTemplateValue<TFieldValues, M>, TContext>;
 };
 
 // @public
@@ -1280,7 +1274,8 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 //
 // src/types/form.ts:584:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
 // src/types/form.ts:959:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:156:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:133:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:159:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

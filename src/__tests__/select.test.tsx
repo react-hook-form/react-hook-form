@@ -1348,7 +1348,7 @@ describe('select', () => {
   describe('reshape', () => {
     const template = {
       name: 'firstName',
-      location: { town: 'address.city' },
+      town: 'address.city',
     } as const;
 
     it('should return the same selection for an equal map', () => {
@@ -1361,7 +1361,7 @@ describe('select', () => {
       expect(user.select(template).select('name')).toBe(
         result.current.select('user.firstName'),
       );
-      expect(user.select(template).select('location.town')).toBe(
+      expect(user.select(template).select('town')).toBe(
         result.current.select('user.address.city'),
       );
     });
@@ -1374,9 +1374,9 @@ describe('select', () => {
 
       expect(person.getValues()).toEqual({
         name: 'bill',
-        location: { town: 'sydney' },
+        town: 'sydney',
       });
-      expect(person.getValues('location.town')).toBe('sydney');
+      expect(person.getValues('town')).toBe('sydney');
 
       act(() => {
         person.setValue('name', 'kotaro');
@@ -1385,7 +1385,7 @@ describe('select', () => {
       expect(result.current.getValues('user.firstName')).toBe('kotaro');
 
       act(() => {
-        person.setValues({ location: { town: 'tokyo' } });
+        person.setValues({ town: 'tokyo' });
       });
 
       expect(result.current.getValues()).toEqual({
@@ -1404,7 +1404,7 @@ describe('select', () => {
       );
       const person = result.current.select('user').select(template);
 
-      expect(person.register('location.town').name).toBe('user.address.city');
+      expect(person.register('town').name).toBe('user.address.city');
       expect(person.control.register('name').name).toBe('user.firstName');
     });
 
@@ -1426,12 +1426,10 @@ describe('select', () => {
       });
 
       expect(result.current.formState.errors).toEqual({
-        location: { town: expect.objectContaining({ message: 'city' }) },
+        town: expect.objectContaining({ message: 'city' }),
       });
       expect(result.current.formState.isDirty).toBe(false);
-      expect(result.current.person.getFieldState('location.town').invalid).toBe(
-        true,
-      );
+      expect(result.current.person.getFieldState('town').invalid).toBe(true);
 
       act(() => {
         result.current.form.setValue('user.firstName', 'kotaro', {
@@ -1460,7 +1458,7 @@ describe('select', () => {
 
       expect(result.current.value).toEqual({
         name: 'bill',
-        location: { town: 'sydney' },
+        town: 'sydney',
       });
       expect(result.current.person.watch()).toEqual(result.current.value);
 
@@ -1470,11 +1468,11 @@ describe('select', () => {
 
       expect(result.current.value).toEqual({
         name: 'bill',
-        location: { town: 'tokyo' },
+        town: 'tokyo',
       });
       expect(callback).toHaveBeenLastCalledWith(
-        { name: 'bill', location: { town: 'tokyo' } },
-        expect.objectContaining({ name: 'location.town' }),
+        { name: 'bill', town: 'tokyo' },
+        expect.objectContaining({ name: 'town' }),
       );
 
       act(() => {
@@ -1627,7 +1625,7 @@ describe('select', () => {
         });
         const items = form
           .select('items')
-          .select([{ data: 'value.inside', meta: { tag: 'value.tag' } }]);
+          .select([{ data: 'value.inside', tag: 'value.tag' }]);
 
         return {
           form,
@@ -1643,10 +1641,7 @@ describe('select', () => {
       act(() => action(result.current.fieldArray));
 
       expect(
-        result.current.fieldArray.fields.map(({ data, meta }) => [
-          data,
-          meta.tag,
-        ]),
+        result.current.fieldArray.fields.map(({ data, tag }) => [data, tag]),
       ).toEqual(expected.map((inside) => [inside, `${inside}-tag`]));
       expect(result.current.form.getValues('items')).toEqual(
         expected.map((inside) => ({
@@ -1660,9 +1655,9 @@ describe('select', () => {
 
         expect(item.getValues()).toEqual({
           data: inside,
-          meta: { tag: `${inside}-tag` },
+          tag: `${inside}-tag`,
         });
-        expect(item.register('meta.tag').name).toBe(`items.${index}.value.tag`);
+        expect(item.register('tag').name).toBe(`items.${index}.value.tag`);
         expect(
           result.current.items.register(`${index}.data` as '0.data').name,
         ).toBe(`items.${index}.value.inside`);
@@ -1803,34 +1798,6 @@ describe('select', () => {
       ]);
     });
 
-    it('should resolve names through nested maps', () => {
-      const { result } = renderHook(() =>
-        useForm<FormValues>({ defaultValues }),
-      );
-      const person = result.current.select('user').select({
-        person: { first: 'firstName' },
-        city: 'address.city',
-      });
-      const renamed = person.select({ name: 'person.first', town: 'city' });
-      const title = result.current
-        .select('items')
-        .select([{ title: 'name' }])
-        .select(1)
-        .select({ heading: 'title' });
-
-      expect(renamed.register('name').name).toBe('user.firstName');
-      expect(renamed.register('town').name).toBe('user.address.city');
-      expect(renamed.getValues()).toEqual({ name: 'bill', town: 'sydney' });
-      expect(renamed.select('name')).toBe(
-        result.current.select('user.firstName'),
-      );
-      expect(person.select('person').register('first').name).toBe(
-        'user.firstName',
-      );
-      expect(title.register('heading').name).toBe('items.1.name');
-      expect(title.getValues()).toEqual({ heading: 'b' });
-    });
-
     it.each([
       ['move', (fieldArray: any) => fieldArray.move(0, 2), ['b', 'c', 'a']],
       ['swap', (fieldArray: any) => fieldArray.swap(0, 2), ['c', 'b', 'a']],
@@ -1873,6 +1840,31 @@ describe('select', () => {
         );
       },
     );
+
+    it('should resolve names through chained maps', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+      const person = result.current.select('user').select({
+        first: 'firstName',
+        city: 'address.city',
+      });
+      const renamed = person.select({ name: 'first', town: 'city' });
+      const title = result.current
+        .select('items')
+        .select([{ title: 'name' }])
+        .select(1)
+        .select({ heading: 'title' });
+
+      expect(renamed.register('name').name).toBe('user.firstName');
+      expect(renamed.register('town').name).toBe('user.address.city');
+      expect(renamed.getValues()).toEqual({ name: 'bill', town: 'sydney' });
+      expect(renamed.select('name')).toBe(
+        result.current.select('user.firstName'),
+      );
+      expect(title.register('heading').name).toBe('items.1.name');
+      expect(title.getValues()).toEqual({ heading: 'b' });
+    });
 
     it('should read and write two names mapped to the same field', () => {
       const { result } = renderHook(() =>
@@ -2117,7 +2109,7 @@ describe('select', () => {
       const callback = jest.fn();
       const unsubscribe = result.current
         .select('user')
-        .select({ name: 'firstName', location: { town: 'address.city' } })
+        .select({ name: 'firstName', town: 'address.city' })
         .subscribe({ formState: { values: true }, callback });
 
       act(() => {
@@ -2132,10 +2124,10 @@ describe('select', () => {
       });
 
       expect(callback).toHaveBeenCalledTimes(1);
-      expect(callback.mock.lastCall[0].name).toBe('location.town');
+      expect(callback.mock.lastCall[0].name).toBe('town');
       expect(callback.mock.lastCall[0].values).toEqual({
         name: 'bill',
-        location: { town: 'tokyo' },
+        town: 'tokyo',
       });
 
       act(() => {
@@ -2145,7 +2137,7 @@ describe('select', () => {
       expect(callback.mock.lastCall[0].name).toBe('name');
       expect(callback.mock.lastCall[0].values).toEqual({
         name: 'kotaro',
-        location: { town: 'tokyo' },
+        town: 'tokyo',
       });
 
       unsubscribe();
@@ -2167,7 +2159,7 @@ describe('select', () => {
 
         const person = form
           .select('user')
-          .select({ name: 'firstName', location: { town: 'address.city' } });
+          .select({ name: 'firstName', town: 'address.city' });
 
         return {
           form,
@@ -2196,24 +2188,22 @@ describe('select', () => {
 
       expect(result.current.formState.errors).toEqual({
         name: expect.objectContaining({ message: 'name' }),
-        location: { town: expect.objectContaining({ message: 'town' }) },
+        town: expect.objectContaining({ message: 'town' }),
       });
 
       act(() => {
-        result.current.person.setError('location.town', {
+        result.current.person.setError('town', {
           type: 'manual',
           message: 'manual',
         });
       });
 
-      expect(result.current.formState.errors.location?.town).toMatchObject({
+      expect(result.current.formState.errors.town).toMatchObject({
         message: 'manual',
       });
       expect(
-        result.current.person.getFieldState(
-          'location.town',
-          result.current.formState,
-        ).error,
+        result.current.person.getFieldState('town', result.current.formState)
+          .error,
       ).toMatchObject({ message: 'manual' });
 
       act(() => {
@@ -2227,9 +2217,7 @@ describe('select', () => {
 
       expect(result.current.formState.errors).toEqual({});
       expect(result.current.person.getFieldState('name').invalid).toBe(false);
-      expect(result.current.person.getFieldState('location.town').invalid).toBe(
-        false,
-      );
+      expect(result.current.person.getFieldState('town').invalid).toBe(false);
       expect(result.current.formState.isValid).toBe(true);
     });
 
@@ -2446,26 +2434,6 @@ describe('select', () => {
       ]);
     });
 
-    it('should read and write a virtual parent of a reshaped selection', () => {
-      const { result } = renderHook(() =>
-        useForm<FormValues>({ defaultValues }),
-      );
-      const person = result.current
-        .select('user')
-        .select({ location: { town: 'address.city' } });
-
-      expect(person.getValues('location')).toEqual({ town: 'sydney' });
-
-      act(() => {
-        person.setValue('location', { town: 'tokyo' });
-      });
-
-      expect(result.current.getValues('user')).toEqual({
-        ...defaultValues.user,
-        address: { city: 'tokyo' },
-      });
-    });
-
     it('should map reshaped array values in useController', () => {
       type Values = { rows: { name: string; price: number }[] };
       const { result } = renderHook(() => {
@@ -2571,46 +2539,6 @@ describe('select', () => {
       ]);
     });
 
-    it('should resolve a virtual parent across methods and hooks', async () => {
-      const { result } = renderHook(() => {
-        const form = useForm<FormValues>({
-          defaultValues: {
-            ...defaultValues,
-            user: { ...defaultValues.user, address: { city: '' } },
-          },
-        });
-        const person = form
-          .select('user')
-          .select({ location: { town: 'address.city' } });
-
-        form.register('user.address.city', { required: true });
-
-        return {
-          form,
-          person,
-          location: useWatch({ control: person.control, name: 'location' }),
-        };
-      });
-
-      expect(result.current.location).toEqual({ town: '' });
-
-      await act(async () => {
-        expect(await result.current.person.trigger('location')).toBe(false);
-      });
-
-      expect(result.current.person.getErrors('location')).toEqual({
-        town: expect.objectContaining({ type: 'required' }),
-      });
-
-      act(() => {
-        result.current.person.clearErrors('location');
-      });
-
-      expect(
-        result.current.form.getErrors('user.address.city'),
-      ).toBeUndefined();
-    });
-
     it('should treat an empty name as no name on a leaf array control', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
@@ -2628,64 +2556,23 @@ describe('select', () => {
       );
     });
 
-    it('should resolve virtual parents inside name arrays', async () => {
-      type Values = {
-        user: { first: string; address: { city: string; zip: string } };
-      };
+    it('should map item indices inside name arrays', () => {
       const { result } = renderHook(() => {
-        const form = useForm<Values>({
-          defaultValues: {
-            user: { first: 'f', address: { city: 'syd', zip: '' } },
-          },
-        });
-        const person = form.select('user').select({
-          location: { town: 'address.city', code: 'address.zip' },
-          name: 'first',
-        });
-
-        form.register('user.address.zip', { required: true });
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
 
         return {
-          person,
-          watched: useWatch({
-            control: person.control,
-            name: ['location', 'name'],
-          }),
-          formState: useFormState({
-            control: person.control,
-            name: ['location', 'name'],
-          }),
+          items,
+          watched: useWatch({ control: items.control, name: ['0', '1'] }),
         };
       });
-      const location = { town: 'syd', code: '' };
+      const expected = defaultValues.items
+        .slice(0, 2)
+        .map(({ name }) => ({ label: name }));
 
-      expect(result.current.watched).toEqual([location, 'f']);
-      expect(result.current.person.watch(['location', 'name'])).toEqual([
-        location,
-        'f',
-      ]);
-
-      await act(() => result.current.person.trigger(['location', 'name']));
-
-      expect(result.current.formState.errors).toEqual({
-        location: { code: expect.objectContaining({ type: 'required' }) },
-      });
-      expect(result.current.person.getErrors(['location', 'name'])).toEqual([
-        { code: expect.objectContaining({ type: 'required' }) },
-        undefined,
-      ]);
-
-      act(() => {
-        result.current.person.setValue('location', {
-          town: 'tokyo',
-          code: '1',
-        });
-      });
-
-      expect(result.current.watched).toEqual([
-        { town: 'tokyo', code: '1' },
-        'f',
-      ]);
+      expect(result.current.watched).toEqual(expected);
+      expect(result.current.items.watch(['0', '1'])).toEqual(expected);
+      expect(result.current.items.getValues(['0', '1'])).toEqual(expected);
     });
 
     it('should not notify watch callbacks for fields sharing a prefix', () => {

@@ -23,7 +23,7 @@ import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
 import shouldSubscribeByName from './shouldSubscribeByName';
 
-type Template = string | { [key: string]: Template } | Template[];
+type Template = string | Record<string, string> | Template[];
 
 type Entries = [string, string][];
 
@@ -73,12 +73,8 @@ const stripName = (prefix: string, name?: string) =>
         ? name.slice(prefix.length + 1)
         : undefined;
 
-const getEntries = (template: Template, key = ''): Entries =>
-  isString(template)
-    ? [[key, template]]
-    : Object.entries(template).flatMap(([childKey, value]) =>
-        getEntries(value, joinName(key, childKey)),
-      );
+const getEntries = (template: Template): Entries =>
+  isString(template) ? [['', template]] : (Object.entries(template) as Entries);
 
 const remap = (entries: Entries, name: string, isReverse?: boolean) => {
   for (const entry of entries) {
@@ -417,39 +413,17 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
 
     scopedControl !== control && scopes.set(scopedControl, scope);
 
-    const getGroup = (name: string) =>
-      entries ? entries.filter(([key]) => key.startsWith(name + '.')) : [];
-
-    const isVirtual = (name: unknown): name is string => {
-      const rest = isString(name) && isItem ? splitName(name)[1] : name;
-
-      return (
-        isString(name) &&
-        !!entries &&
-        ((isItem && !rest) || !!getGroup(rest as string).length)
-      );
-    };
+    const isVirtual = (name: unknown): name is string =>
+      !!isItem && isString(name) && !splitName(name)[1];
 
     const selectName = (name: string): any => {
       const [index, rest] = splitName(name);
-      const prefix = name + '.';
-      const group = isItem ? [] : getGroup(name);
 
       return isItem
         ? rest
           ? selectName(index).select(rest)
           : getSelection(joinName(path, index), (template as Template[])[0])
-        : group.length
-          ? getSelection(
-              path,
-              Object.fromEntries(
-                group.map(([key, target]) => [
-                  key.slice(prefix.length),
-                  target,
-                ]),
-              ),
-            )
-          : getSelection(resolveName(scope, name));
+        : getSelection(resolveName(scope, name));
     };
 
     scope.sub = (name) => isVirtual(name) && selectName(name).control;

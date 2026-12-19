@@ -113,10 +113,9 @@ export type SelectionTemplatePath<T> =
       : never
     : Path<NonNullable<T>>;
 
-export type SelectionTemplate<T> =
-  | ''
-  | SelectionTemplatePath<T>
-  | { [key: string]: SelectionTemplate<T> };
+export type SelectionTemplate<T> = '' | SelectionTemplatePath<T>;
+
+type SelectionTemplateMap<T> = { [key: string]: SelectionTemplate<T> };
 
 export type SelectionTemplateValue<T, M> = M extends ''
   ? T
@@ -131,10 +130,14 @@ export type SelectionSelect<T, TContext> = {
   <P extends SelectionPath<T>>(
     path: P,
   ): FormSelection<SelectionPathValue<T, P>, TContext>;
-  <M extends { [key: string]: SelectionTemplate<T> }>(
+  <M extends SelectionTemplateMap<T>>(
     template: M,
   ): FormSelection<SelectionTemplateValue<T, M>, TContext>;
-  <M extends SelectionTemplate<SelectionItem<T>>>(
+  <
+    M extends
+      | SelectionTemplate<SelectionItem<T>>
+      | SelectionTemplateMap<SelectionItem<T>>,
+  >(
     template: [NonNullable<T>] extends [ReadonlyArray<any>] ? [M] : never,
   ): FormSelection<SelectionTemplateValue<SelectionItem<T>, M>[], TContext>;
 };
@@ -234,7 +237,7 @@ export type UseFormSelect<
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
   ): FormSelection<FieldPathValue<TFieldValues, TFieldName>, TContext>;
-  <M extends { [key: string]: SelectionTemplate<TFieldValues> }>(
+  <M extends SelectionTemplateMap<TFieldValues>>(
     template: M,
   ): FormSelection<SelectionTemplateValue<TFieldValues, M>, TContext>;
 };

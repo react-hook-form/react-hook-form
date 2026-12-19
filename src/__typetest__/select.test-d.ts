@@ -249,18 +249,15 @@ type FormValues = {
   /** it should reshape a selection with a map of paths */ {
     const person = form.select('user').select({
       name: 'firstName',
-      location: { town: 'address.city' },
+      town: 'address.city',
     });
 
     type _t1 = Expect<
-      Equal<
-        typeof person,
-        FormSelection<{ name: string; location: { town: string } }>
-      >
+      Equal<typeof person, FormSelection<{ name: string; town: string }>>
     >;
 
     person.register('name');
-    person.register('location.town');
+    person.register('town');
 
     const { field } = useController({ control: person.control, name: 'name' });
 
@@ -268,6 +265,8 @@ type FormValues = {
 
     // @ts-expect-error unknown path in the map
     form.select('user').select({ name: 'unknown' });
+    // @ts-expect-error maps are flat
+    form.select('user').select({ location: { town: 'address.city' } });
   }
 
   /** it should reshape the form with a map of paths */ {
