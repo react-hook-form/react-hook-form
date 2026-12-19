@@ -2424,7 +2424,6 @@ export function createFormControl<
     formValues,
     keepStateOptions = {},
   ) => {
-    // A state-only reset should not invalidate a current async defaults request.
     if (
       keepStateOptions.keepValues &&
       keepStateOptions.keepDefaultValues &&
