@@ -288,6 +288,8 @@ export function createFormControl<
             ? new AbortController()
             : undefined);
         let result: { errors: FieldErrors } | undefined;
+        let hasError = false;
+        let resolverError: unknown;
         try {
           result = await _runSchema(
             undefined,
@@ -295,11 +297,13 @@ export function createFormControl<
             controller && controller.signal,
           );
         } catch (error) {
-          if (!controller || !controller.signal.aborted) {
-            throw error;
-          }
+          hasError = !controller || !controller.signal.aborted;
+          resolverError = error;
         }
         callId === _setValidCallId && _updateIsValidating();
+        if (hasError) {
+          throw resolverError;
+        }
         if (!result) {
           return callId === _setValidCallId
             ? _setValid(shouldUpdateValid)

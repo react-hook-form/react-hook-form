@@ -27,6 +27,11 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
   fields: Record<InternalFieldName, Field['_f']>;
   names?: FieldName<TFieldValues>[];
   shouldUseNativeValidation: boolean | undefined;
+  /**
+   * Passed to background `isValid` checks and aborted when a newer check starts or the form resets.
+   * Not passed for `trigger`, field validation or submit.
+   * Each call gets its own signal, so don't attach it to a request shared with other calls.
+   */
   signal?: AbortSignal;
 }
 

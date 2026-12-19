@@ -1057,6 +1057,29 @@ describe('resolver', () => {
       await expect(control._setValid(true)).rejects.toThrow('resolver failed');
     });
 
+    it('finish validating when the resolver throws', async () => {
+      const form = createFormControl<FormValues>({
+        resolver: async () => {
+          throw new Error('resolver failed');
+        },
+      });
+      form.register('name');
+      const states: boolean[] = [];
+      form.subscribe({
+        formState: { isValidating: true },
+        callback: ({ isValidating }) => {
+          states.push(!!isValidating);
+        },
+      });
+
+      await expect(form.control._setValid(true)).rejects.toThrow(
+        'resolver failed',
+      );
+
+      expect(states).toContain(true);
+      expect(states[states.length - 1]).toBe(false);
+    });
+
     it('not pass a signal to trigger', async () => {
       const signals = setup(async (values) => result(values));
 
