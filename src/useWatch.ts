@@ -1,6 +1,7 @@
 import React from 'react';
 
 import generateWatchOutput from './logic/generateWatchOutput';
+import assertControl from './utils/assertControl';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
 import type {
@@ -130,9 +131,7 @@ export function useWatch<TFieldValues extends FieldValues>(
     exact,
     compute,
   } = props || {};
-  if (!control) {
-    throw new Error('Missing control');
-  }
+  assertControl(control);
   const _defaultValue = React.useRef(defaultValue);
   const _compute = React.useRef(compute);
 

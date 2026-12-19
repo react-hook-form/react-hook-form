@@ -8,6 +8,7 @@ import iterateFieldsByAction from './logic/iterateFieldsByAction';
 import updateFieldArrayRootError from './logic/updateFieldArrayRootError';
 import validateField from './logic/validateField';
 import appendAt from './utils/append';
+import assertControl from './utils/assertControl';
 import cloneObject from './utils/cloneObject';
 import convertToArrayPayload from './utils/convertToArrayPayload';
 import deepEqual from './utils/deepEqual';
@@ -83,9 +84,7 @@ export function useFieldArray<
     shouldUnregister,
     rules,
   } = props;
-  if (!control) {
-    throw new Error('Missing control');
-  }
+  assertControl(control);
   const getCurrentFieldArray = () => control._getFieldArray(name);
 
   const [fields, setFields] = React.useState(getCurrentFieldArray);

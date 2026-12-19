@@ -1,6 +1,7 @@
 import React from 'react';
 
 import getProxyFormState from './logic/getProxyFormState';
+import assertControl from './utils/assertControl';
 import type {
   FieldValues,
   FormState,
@@ -34,9 +35,7 @@ export function useFormState<
     TTransformedValues
   >();
   const { control = formControl, disabled, name, exact } = props || {};
-  if (!control) {
-    throw new Error('Missing control');
-  }
+  assertControl(control);
 
   const getCurrentFormState = () => ({
     ...control._formState,
