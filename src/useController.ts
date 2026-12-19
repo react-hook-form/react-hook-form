@@ -240,6 +240,7 @@ export function useController<
       !isUndefined(_props.current.defaultValue) &&
       isUndefined(get(control._defaultValues, name))
     ) {
+      control._defaultValues = { ...control._defaultValues };
       set(
         control._defaultValues,
         name,

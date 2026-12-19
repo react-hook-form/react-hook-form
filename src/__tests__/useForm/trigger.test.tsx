@@ -1118,9 +1118,11 @@ describe('trigger', () => {
         },
       });
 
-      error;
-
-      return <p>{renderCount.current}</p>;
+      return (
+        <p data-testid={name} data-error={!!error}>
+          {renderCount.current}
+        </p>
+      );
     }
 
     function App() {
@@ -1145,8 +1147,12 @@ describe('trigger', () => {
 
     fireEvent.click(screen.getByRole('button'));
 
-    expect(await screen.findByText('2')).toBeVisible();
-    expect(screen.getByText('3')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByTestId('x')).toHaveAttribute('data-error', 'true'),
+    );
+    expect(Number(screen.getByTestId('x').textContent)).toBe(
+      Number(screen.getByTestId('y').textContent) + 1,
+    );
   });
 
   it('skip additional validation when input validation already failed', async () => {

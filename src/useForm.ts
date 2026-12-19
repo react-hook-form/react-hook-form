@@ -164,6 +164,8 @@ export function useForm<
         shouldRenderFormState(formState, control._proxyFormState, true) &&
         updateFormState({
           ...control._formState,
+          dirtyFields: cloneObject(control._formState.dirtyFields),
+          touchedFields: cloneObject(control._formState.touchedFields),
           defaultValues:
             control._defaultValues as FormState<TFieldValues>['defaultValues'],
         }),

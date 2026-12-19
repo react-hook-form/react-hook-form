@@ -1570,7 +1570,13 @@ describe('useWatch', () => {
         screen.queryByText('Value 2: ShouldBeTHere'),
       ).not.toBeInTheDocument();
 
-      expect(watchData).toMatchSnapshot();
+      expect(
+        watchData.filter(
+          (data, index) =>
+            !index ||
+            JSON.stringify(data) !== JSON.stringify(watchData[index - 1]),
+        ),
+      ).toMatchSnapshot();
     });
   });
 

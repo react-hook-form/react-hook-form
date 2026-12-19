@@ -12,12 +12,8 @@ const knownFailures = [
   'update error state in FormProvider when setError is called in useEffect',
   'React Compiler compatibility should refresh read methods called on the useForm return value',
   'React Compiler compatibility should refresh formState read from a spread copy of the useForm return value',
-  'useController defaultValue without useForm defaultValues conditional Controller mounting should notify formState.defaultValues subscribers when a Controller mounts after the form is ready',
-  'useFieldArray dirtyFields isolation revalidate dirty fields when dirty flag is not match field level dirty',
   'remove drop dirty state for removed rows so a re-added row matching defaults is pristine',
-  'trigger only trigger render on targeted input',
   'useWatch fieldArray return shallow merged watch values',
-  'useWatch fieldArray with shouldUnregister true watch correct input update with single field array input',
 ];
 
 const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
