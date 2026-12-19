@@ -1998,6 +1998,26 @@ describe('validateField', () => {
     });
   });
 
+  it('preserves messages for each rule when rules share an array', async () => {
+    const messages = ['too short'];
+    const validate = {
+      length: () => messages,
+      digit: () => {
+        messages[0] = 'needs a digit';
+        return messages;
+      },
+    };
+    const ref = { name: 'test' };
+    const field = { _f: { mount: true, name: 'test', ref, validate } };
+
+    const errors = await validateField(field, new Set(), { test: 'a' }, true);
+
+    expect(errors.test?.types).toEqual({
+      length: ['too short'],
+      digit: ['needs a digit'],
+    });
+  });
+
   it('do nothing when validate is not an object nor function', async () => {
     expect(
       await validateField(

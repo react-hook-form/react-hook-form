@@ -44,6 +44,46 @@ describe('criteriaMode', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
+  it.each(['function', 'object'])(
+    'updates displayed messages when the validate %s reuses an array',
+    async (kind) => {
+      const messages: string[] = [];
+      const rule = (value: string) => {
+        messages.length = 0;
+        messages.push(`${value} is invalid`);
+        return messages;
+      };
+      const validate = kind === 'function' ? rule : { custom: rule };
+
+      const App = () => {
+        const { register, formState } = useForm<{ test: string }>({
+          criteriaMode: 'all',
+          mode: 'onChange',
+        });
+        const error = formState.errors.test;
+        const displayed = error?.types?.[error.type];
+
+        return (
+          <>
+            <input {...register('test', { validate })} />
+            {Array.isArray(displayed) && (
+              <span role="alert">{displayed.join(', ')}</span>
+            )}
+          </>
+        );
+      };
+
+      render(<App />);
+      const input = screen.getByRole('textbox');
+
+      fireEvent.change(input, { target: { value: 'a' } });
+      expect(await screen.findByText('a is invalid')).toBeVisible();
+
+      fireEvent.change(input, { target: { value: 'b' } });
+      expect(await screen.findByText('b is invalid')).toBeVisible();
+    },
+  );
+
   it('report every error after switching criteriaMode to all at runtime', async () => {
     let types: string[] = [];
     let message: unknown = undefined;
