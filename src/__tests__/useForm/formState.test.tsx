@@ -1233,6 +1233,105 @@ describe('formState', () => {
         expect(await screen.findByText('is valid: true')).toBeVisible();
       },
     );
+
+    it('recompute preserved isValid when setValues validates after reset', async () => {
+      const form = createFormControl({
+        defaultValues: { name: '' },
+        mode: 'onChange',
+      });
+      form.subscribe({
+        formState: { isValid: true, errors: true },
+        callback: () => {},
+      });
+      form.register('name', { required: 'required' });
+
+      await form.trigger('name');
+      expect(form.control._formState.isValid).toBe(false);
+
+      form.reset({ name: '' }, { keepIsValid: true });
+      expect(form.control._formState.isValid).toBe(false);
+
+      await act(async () => {
+        form.setValues({ name: 'x' }, { shouldValidate: true });
+      });
+
+      expect(form.control._formState.isValid).toBe(true);
+    });
+
+    it('recompute preserved isValid when resetField resolves the only error', async () => {
+      const form = createFormControl({
+        defaultValues: { name: '' },
+        mode: 'onChange',
+      });
+      form.subscribe({
+        formState: { isValid: true, errors: true },
+        callback: () => {},
+      });
+      form.register('name', { required: 'required' });
+
+      await form.trigger('name');
+      expect(form.control._formState.isValid).toBe(false);
+
+      form.reset({ name: 'x' }, { keepIsValid: true });
+      form.register('name', { required: 'required' });
+      expect(form.control._formState.isValid).toBe(false);
+
+      await act(async () => {
+        form.resetField('name', { defaultValue: 'x' });
+      });
+
+      expect(form.control._formState.errors).toEqual({});
+      expect(form.control._formState.isValid).toBe(true);
+    });
+
+    it('recompute preserved isValid when the only invalid field is unregistered', async () => {
+      const form = createFormControl({
+        defaultValues: { name: '' },
+        mode: 'onChange',
+      });
+      form.subscribe({
+        formState: { isValid: true, errors: true },
+        callback: () => {},
+      });
+      form.register('name', { required: 'required' });
+
+      await form.trigger('name');
+      expect(form.control._formState.isValid).toBe(false);
+
+      form.reset({ name: 'x' }, { keepIsValid: true });
+      form.register('name', { required: 'required' });
+      expect(form.control._formState.isValid).toBe(false);
+
+      await act(async () => {
+        form.unregister('name');
+      });
+
+      expect(form.control._formState.isValid).toBe(true);
+    });
+
+    it('recompute preserved isValid when a required field becomes disabled', async () => {
+      const form = createFormControl({
+        defaultValues: { name: '' },
+        mode: 'onChange',
+      });
+      form.subscribe({
+        formState: { isValid: true, errors: true },
+        callback: () => {},
+      });
+      form.register('name', { required: 'required' });
+
+      await form.trigger('name');
+      expect(form.control._formState.isValid).toBe(false);
+
+      form.reset({ name: '' }, { keepIsValid: true });
+      expect(form.control._formState.isValid).toBe(false);
+
+      await act(async () => {
+        form.register('name', { required: 'required', disabled: true });
+      });
+
+      expect(form.control._formState.isValid).toBe(true);
+    });
   });
 
   it('not update form state when there is a promise reject', async () => {

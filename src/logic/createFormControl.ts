@@ -472,7 +472,10 @@ export function createFormControl<
       errors: _formState.errors,
       ...(hasErrors ? { isValid: false } : {}),
     });
-    !hasErrors && _state.mount && _setValid();
+    if (!hasErrors && _state.mount) {
+      _state.keepIsValid = false;
+      _setValid();
+    }
   };
 
   const toPath = (name: InternalFieldName) =>
@@ -1469,6 +1472,7 @@ export function createFormControl<
       });
 
       if (options.shouldValidate) {
+        _state.keepIsValid = false;
         _setValid();
       }
     }
@@ -2088,7 +2092,10 @@ export function createFormControl<
       ...(_valuesSubscribers.size ? { values: cloneObject(_formValues) } : {}),
     });
 
-    !options.keepIsValid && _setValid();
+    if (!options.keepIsValid) {
+      _state.keepIsValid = false;
+      _setValid();
+    }
   };
 
   const _setDisabledField: Control<TFieldValues>['_setDisabledField'] = ({
@@ -2105,7 +2112,10 @@ export function createFormControl<
       const disabledStateChanged = wasDisabled !== isDisabled;
 
       disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
-      disabledStateChanged && _state.mount && !_state.action && _setValid();
+      if (disabledStateChanged && _state.mount && !_state.action) {
+        _state.keepIsValid = false;
+        _setValid();
+      }
     }
   };
 
@@ -2409,6 +2419,7 @@ export function createFormControl<
         clearCustomValidity(_fields, [name]);
         unset(_formState.errors, name);
         _formState.errors = { ..._formState.errors };
+        _state.keepIsValid = false;
         _setValid();
       }
 
@@ -2725,6 +2736,7 @@ export function createFormControl<
     }
 
     if (!options.keepIsValid) {
+      _state.keepIsValid = false;
       _setValid();
     }
 
