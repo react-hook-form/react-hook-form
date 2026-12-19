@@ -2697,14 +2697,20 @@ export function createFormControl<
 
   _subjects.state.subscribe({ next: _setFormState });
 
-  const _resetDefaultValues = () =>
-    isFunction(_options.defaultValues) &&
-    _options.defaultValues().then((values: TFieldValues) => {
-      reset(values, _options.resetOptions);
-      _subjects.state.next({
-        isLoading: false,
-      });
-    });
+  const _resetDefaultValues = () => {
+    const resetCallId = _resetCallId;
+
+    return (
+      isFunction(_options.defaultValues) &&
+      _options.defaultValues().then((values: TFieldValues) => {
+        if (resetCallId === _resetCallId) {
+          reset(values, _options.resetOptions);
+        }
+
+        _subjects.state.next({ isLoading: false });
+      })
+    );
+  };
 
   const resetDefaultValues: UseFormResetDefaultValues<TFieldValues> = (
     values,
