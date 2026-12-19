@@ -333,9 +333,10 @@ describe('reset', () => {
     'resets when a form control shadows the native reset method (iframe: %s)',
     (insideFrame) => {
       const App = () => {
-        const { register, reset, watch } = useForm({
+        const { register, reset, control } = useForm({
           defaultValues: { reset: 'initial' },
         });
+        const value = useWatch({ control, name: 'reset' });
 
         return (
           <form>
@@ -343,7 +344,7 @@ describe('reset', () => {
             <button type="button" onClick={() => reset()}>
               Reset
             </button>
-            <output>{watch('reset')}</output>
+            <output>{value}</output>
           </form>
         );
       };
@@ -2014,13 +2015,14 @@ describe('reset', () => {
   it('keep mounted value after reset with keep dirty values', async () => {
     function App() {
       const {
-        getValues,
+        control,
         reset,
         register,
         formState: { isValid },
       } = useForm({
         mode: 'onChange',
       });
+      const values = useWatch({ control });
 
       return (
         <form>
@@ -2028,7 +2030,7 @@ describe('reset', () => {
             {...register('value', { required: true })}
             defaultValue="Any default value!"
           />
-          <p>{getValues().test}</p>
+          <p>{values.test}</p>
           <p>isValid = {isValid ? 'true' : 'false'}</p>
           <button
             type="button"
@@ -2054,7 +2056,7 @@ describe('reset', () => {
   it('keep dirty array value after reset with keepDirtyValues', async () => {
     function App() {
       const {
-        getValues,
+        control,
         reset,
         setValue,
         formState: { isDirty },
@@ -2066,11 +2068,12 @@ describe('reset', () => {
           array: [],
         },
       });
+      const array = useWatch({ control, name: 'array' });
 
       return (
         <form>
           <input defaultValue="users#0" />
-          <p>{`users#${getValues().array.length}`}</p>
+          <p>{`users#${array.length}`}</p>
           <p>isDirty = {isDirty ? 'true' : 'false'}</p>
           <button
             data-testid="dirtyButton"

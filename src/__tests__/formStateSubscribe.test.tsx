@@ -13,6 +13,7 @@ import type { Control } from '../types';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
+import { useWatch } from '../useWatch';
 import deepEqual from '../utils/deepEqual';
 import noop from '../utils/noop';
 
@@ -669,15 +670,16 @@ describe('FormStateSubscribe', () => {
     }
 
     function Form({ values }: { values: FormValues }) {
-      const { getValues, control } = useForm<FormValues>({
+      const { control } = useForm<FormValues>({
         defaultValues: { firstName: '' },
         values,
         resetOptions: { keepDefaultValues: true },
       });
+      const firstName = useWatch({ control, name: 'firstName' });
 
       return (
         <>
-          <p>{getValues().firstName}</p>
+          <p>{firstName}</p>
           <Input control={control} />
         </>
       );

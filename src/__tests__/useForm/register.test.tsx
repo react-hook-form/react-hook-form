@@ -23,6 +23,7 @@ import type {
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { FormProvider, useFormContext } from '../../useFormContext';
+import { useWatch } from '../../useWatch';
 import isFunction from '../../utils/isFunction';
 import isString from '../../utils/isString';
 import noop from '../../utils/noop';
@@ -2241,8 +2242,8 @@ describe('register', () => {
 
   it('not programmatically set input file value with FileList', async () => {
     function App() {
-      const { register, watch } = useForm();
-      const moreDetail = watch('toggle');
+      const { register, control } = useForm();
+      const moreDetail = useWatch({ control, name: 'toggle' });
 
       return (
         <form>

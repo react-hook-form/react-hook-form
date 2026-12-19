@@ -36,6 +36,7 @@ import {
   useFieldArray,
   useForm,
   useFormState,
+  useWatch,
 } from '../';
 
 beforeEach(() => {
@@ -431,7 +432,7 @@ describe('useForm', () => {
         const {
           register,
           handleSubmit,
-          watch,
+          control,
           formState: { errors, submitCount },
         } = useForm<{
           firstName: string;
@@ -439,7 +440,7 @@ describe('useForm', () => {
         }>({
           shouldUnregister: true,
         });
-        const moreDetail = watch('moreDetail');
+        const moreDetail = useWatch({ control, name: 'moreDetail' });
 
         return (
           <>
@@ -2686,7 +2687,7 @@ describe('useForm', () => {
       const {
         register,
         formState: { isDirty },
-        watch,
+        control,
       } = useForm<FormValues>({
         defaultValues: {
           firstName: 'C',
@@ -2694,7 +2695,7 @@ describe('useForm', () => {
         values,
         resetOptions: { keepDefaultValues: true },
       });
-      const formValues = watch();
+      const formValues = useWatch({ control });
 
       return (
         <form>

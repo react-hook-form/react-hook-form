@@ -7858,10 +7858,11 @@ describe('useFieldArray with Activity', () => {
     'should not bring back a removed row when hidden controlled rows reconnect after reset',
     () => {
       const Component = () => {
-        const { control, reset, watch } = useForm<FormValues>({
+        const { control, reset } = useForm<FormValues>({
           defaultValues: { test: [] },
         });
         const { fields, append } = useFieldArray({ control, name: 'test' });
+        const test = useWatch({ control, name: 'test' });
         const [open, setOpen] = useState(false);
 
         React.useEffect(() => {
@@ -7872,7 +7873,7 @@ describe('useFieldArray with Activity', () => {
 
         return (
           <>
-            <p data-testid="values">{JSON.stringify(watch('test'))}</p>
+            <p data-testid="values">{JSON.stringify(test)}</p>
             <button type="button" onClick={() => setOpen(true)}>
               Open
             </button>

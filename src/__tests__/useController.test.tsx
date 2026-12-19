@@ -2020,7 +2020,7 @@ describe('useController', () => {
     };
 
     const Component = () => {
-      const { control, watch, setValue } = useForm<FormValues>({
+      const { control, setValue } = useForm<FormValues>({
         defaultValues: {
           type: 'personal',
           personalName: '',
@@ -2028,7 +2028,8 @@ describe('useController', () => {
         },
       });
 
-      const type = watch('type');
+      const type = useWatch({ control, name: 'type' });
+      const personalName = useWatch({ control, name: 'personalName' });
 
       return (
         <div>
@@ -2052,7 +2053,7 @@ describe('useController', () => {
               render={({ field }) => <input {...field} />}
             />
           )}
-          <span data-testid="personal-name-value">{watch('personalName')}</span>
+          <span data-testid="personal-name-value">{personalName}</span>
         </div>
       );
     };

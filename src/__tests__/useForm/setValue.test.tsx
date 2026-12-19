@@ -1743,7 +1743,7 @@ describe('setValue', () => {
 
   it('only be able to update value of array which is not registered', async () => {
     const App = () => {
-      const { setValue, watch } = useForm({
+      const { setValue, control } = useForm({
         defaultValues: {
           test: ['1', '2', '3'],
         },
@@ -1753,7 +1753,7 @@ describe('setValue', () => {
         setValue('test', ['2', '2']);
       }, [setValue]);
 
-      const result = watch('test');
+      const result = useWatch({ control, name: 'test' });
 
       return <p>{JSON.stringify(result)}</p>;
     };
@@ -1765,7 +1765,7 @@ describe('setValue', () => {
 
   it('only be able to update value of object which is not registered', async () => {
     const App = () => {
-      const { setValue, watch } = useForm<{
+      const { setValue, control } = useForm<{
         test: {
           data: string;
           data1: string;
@@ -1788,7 +1788,7 @@ describe('setValue', () => {
         });
       }, [setValue]);
 
-      const result = watch('test');
+      const result = useWatch({ control, name: 'test' });
 
       return <p>{JSON.stringify(result)}</p>;
     };

@@ -1472,7 +1472,6 @@ describe('remove', () => {
       const {
         formState: { isValid, isDirty },
         control,
-        watch,
       } = useForm<FormValues>({
         mode: 'onChange',
         defaultValues: { items: [] },
@@ -1484,7 +1483,7 @@ describe('remove', () => {
         name: 'items',
       });
 
-      const watchedValues = watch();
+      const watchedValues = useWatch({ control });
 
       React.useEffect(() => {
         if (isValid && isDirty) {

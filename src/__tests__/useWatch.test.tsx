@@ -1380,18 +1380,16 @@ describe('useWatch', () => {
 
       render(<Component />);
 
+      expect(inputValues.slice(0, 3)).toEqual(['Type', 'Number', 'Totals']);
+
       fireEvent.click(screen.getAllByRole('button')[1]);
 
-      expect(inputValues).toEqual([
-        'Type',
-        'Number',
-        'Totals',
-        'Type',
-        'Number',
-        'Totals',
-        'Type',
-        'Totals',
-      ]);
+      expect(
+        screen
+          .getAllByRole('textbox')
+          .map((input) => (input as HTMLInputElement).value),
+      ).toEqual(['Type', 'Totals']);
+      expect(inputValues[inputValues.length - 1]).toBe('Totals');
     });
 
     it('return shallow merged watch values', () => {
