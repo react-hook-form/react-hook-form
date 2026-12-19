@@ -2424,6 +2424,15 @@ export function createFormControl<
     formValues,
     keepStateOptions = {},
   ) => {
+    // A state-only reset should not invalidate a current async defaults request.
+    if (
+      keepStateOptions.keepValues &&
+      keepStateOptions.keepDefaultValues &&
+      _pendingDefaultValues?.resetCallId === _resetCallId
+    ) {
+      _pendingDefaultValues.resetCallId++;
+    }
+
     _resetCallId++;
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
