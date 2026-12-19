@@ -1410,7 +1410,6 @@ describe('useForm', () => {
           undefined,
           {
             criteriaMode: undefined,
-            signal: expect.any(AbortSignal),
             fields: {
               test: {
                 mount: true,
@@ -1420,6 +1419,7 @@ describe('useForm', () => {
             },
             names: ['test'],
             shouldUseNativeValidation: undefined,
+            signal: expect.any(AbortSignal),
           },
         );
 
@@ -1438,7 +1438,6 @@ describe('useForm', () => {
           undefined,
           {
             criteriaMode: undefined,
-            signal: expect.any(AbortSignal),
             fields: {
               test: {
                 mount: true,
@@ -1464,7 +1463,6 @@ describe('useForm', () => {
           undefined,
           {
             criteriaMode: undefined,
-            signal: expect.any(AbortSignal),
             fields: {
               test: {
                 mount: true,
@@ -1520,7 +1518,6 @@ describe('useForm', () => {
 
         expect(resolver).toHaveBeenCalledWith(defaultValues, undefined, {
           criteriaMode: undefined,
-          signal: expect.any(AbortSignal),
           fields: { test: fields.test },
           names: ['test.sub'],
         });
@@ -1531,7 +1528,6 @@ describe('useForm', () => {
 
         expect(resolver).toHaveBeenNthCalledWith(2, defaultValues, undefined, {
           criteriaMode: undefined,
-          signal: expect.any(AbortSignal),
           fields,
           names: ['test.sub', 'test1'],
         });
@@ -1542,7 +1538,6 @@ describe('useForm', () => {
 
         expect(resolver).toHaveBeenNthCalledWith(3, defaultValues, undefined, {
           criteriaMode: undefined,
-          signal: expect.any(AbortSignal),
           fields,
           names: ['test.sub', 'test1'],
         });
@@ -1668,7 +1663,6 @@ describe('useForm', () => {
         undefined,
         {
           criteriaMode: undefined,
-          signal: expect.any(AbortSignal),
           fields: {
             test: {
               mount: true,
@@ -1712,7 +1706,6 @@ describe('useForm', () => {
 
       expect(resolver).toHaveBeenCalledWith({ test: 'value' }, undefined, {
         criteriaMode: undefined,
-        signal: expect.any(AbortSignal),
         fields: {
           test: {
             mount: true,
