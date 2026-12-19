@@ -244,6 +244,7 @@ export function createFormControl<
   let _setValidCallId = 0;
   let _validateFormCallId = 0;
   let _validateFormValidCallId = 0;
+  let _resetDefaultValuesCallId = 0;
   let _resetCallId = 0;
   let _fieldInvalidationId = 0;
   const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
@@ -2698,18 +2699,24 @@ export function createFormControl<
   _subjects.state.subscribe({ next: _setFormState });
 
   const _resetDefaultValues = () => {
+    if (!isFunction(_options.defaultValues)) {
+      return false;
+    }
+
+    const callId = ++_resetDefaultValuesCallId;
     const resetCallId = _resetCallId;
 
-    return (
-      isFunction(_options.defaultValues) &&
-      _options.defaultValues().then((values: TFieldValues) => {
-        if (resetCallId === _resetCallId) {
-          reset(values, _options.resetOptions);
-        }
+    return _options.defaultValues().then((values: TFieldValues) => {
+      if (callId !== _resetDefaultValuesCallId) {
+        return;
+      }
 
-        _subjects.state.next({ isLoading: false });
-      })
-    );
+      if (resetCallId === _resetCallId) {
+        reset(values, _options.resetOptions);
+      }
+
+      _subjects.state.next({ isLoading: false });
+    });
   };
 
   const resetDefaultValues: UseFormResetDefaultValues<TFieldValues> = (

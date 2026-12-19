@@ -3484,6 +3484,70 @@ describe('useForm', () => {
         return { isLoading, defaultValues };
       }
 
+      function remountWhileLoading() {
+        type Values = { name: string };
+        const resolvers: ((values: Values) => void)[] = [];
+        const { formControl } = createFormControl({
+          defaultValues: () =>
+            new Promise<Values>((resolve) => {
+              resolvers.push(resolve);
+            }),
+        });
+
+        renderForm({ formControl }).unmount();
+        const onRender = jest.fn();
+        const { result } = renderHook(() => {
+          onRender();
+          return useForm({ formControl });
+        });
+        expect(result.current.formState.isLoading).toBe(true);
+
+        return { result, first: resolvers[0], latest: resolvers[1], onRender };
+      }
+
+      it('keeps loading when an earlier request resolves before the latest', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+        expect(result.current.getValues()).toEqual({});
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('ignores async defaults from a previous mount that finish last', async () => {
+        const { result, first, latest, onRender } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+
+        onRender.mockClear();
+        await act(async () => first({ name: 'Bill' }));
+        expect(onRender).not.toHaveBeenCalled();
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('keeps a reset while overlapping async defaults are pending', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const saved = { name: 'Janet' };
+
+        act(() => result.current.reset(saved));
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+
+        await act(async () => latest({ name: 'Jane' }));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(saved);
+        expect(result.current.formState.defaultValues).toEqual(saved);
+      });
+
       it('keeps resolved async default values on remount', async () => {
         const values = { firstName: 'Bill' };
         let resolveValues!: (data: typeof values) => void;
