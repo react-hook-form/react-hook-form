@@ -297,19 +297,19 @@ export function createFormControl<
             controller && controller.signal,
           );
         } catch (error) {
-          hasError = !controller || !controller.signal.aborted;
+          hasError = true;
           resolverError = error;
         }
         callId === _setValidCallId && _updateIsValidating();
         if (hasError) {
-          throw resolverError;
-        }
-        if (!result) {
+          if (!controller || !controller.signal.aborted) {
+            throw resolverError;
+          }
           return callId === _setValidCallId
             ? _setValid(shouldUpdateValid)
             : undefined;
         }
-        isValid = isEmptyObject(result.errors);
+        isValid = isEmptyObject(result!.errors);
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,

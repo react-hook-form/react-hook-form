@@ -1057,6 +1057,15 @@ describe('resolver', () => {
       await expect(control._setValid(true)).rejects.toThrow('resolver failed');
     });
 
+    it('call a resolver that returns nothing only once', async () => {
+      const resolver = jest.fn();
+      const { control } = createFormControl<FormValues>({ resolver });
+
+      await expect(control._setValid(true)).rejects.toThrow(TypeError);
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
     it('finish validating when the resolver throws', async () => {
       const form = createFormControl<FormValues>({
         resolver: async () => {
