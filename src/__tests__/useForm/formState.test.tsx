@@ -2943,6 +2943,47 @@ describe('formState', () => {
     }
   });
 
+  it('should clear validatingFields when the form becomes disabled during validation', async () => {
+    const form = createFormControl({
+      defaultValues: { name: '' },
+      disabled: false,
+    });
+    let resolveValidation!: (valid: boolean) => void;
+    form.register('name', {
+      validate: async () =>
+        new Promise<boolean>((resolve) => {
+          resolveValidation = resolve;
+        }),
+    });
+    const callback = jest.fn();
+    const unsubscribe = form.subscribe({
+      formState: { validatingFields: true, isValidating: true },
+      callback,
+    });
+
+    const pending = form.trigger('name');
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        validatingFields: { name: true },
+        isValidating: true,
+      }),
+    );
+
+    form.control._options.disabled = true;
+    resolveValidation(true);
+    await pending;
+
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        validatingFields: {},
+        isValidating: false,
+      }),
+    );
+    expect(form.control._formState.validatingFields).toEqual({});
+    expect(form.control._formState.isValidating).toBe(false);
+    unsubscribe();
+  });
+
   it('should deliver current validatingFields and isValidating when completion starts another validation', async () => {
     const form = createFormControl();
     const complete: (() => void)[] = [];

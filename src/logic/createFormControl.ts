@@ -346,7 +346,10 @@ export function createFormControl<
     names.filter((name) => !_isStale(name, callId));
 
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
-    if (!_options.disabled && _isTracked('isValidating', 'validatingFields')) {
+    if (
+      (!_options.disabled || !isValidating) &&
+      _isTracked('isValidating', 'validatingFields')
+    ) {
       _updateValidatingFields(names || _names.mount, isValidating);
 
       _subjects.state.next({
