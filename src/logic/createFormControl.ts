@@ -628,8 +628,6 @@ export function createFormControl<
           const isDirty = _getDirty();
           if (!isDirty) {
             _formState.isDirty = false;
-            // register() runs while the field's parent renders, so notify
-            // subscribers such as useFormState after that render.
             Promise.resolve().then(() =>
               _subjects.state.next({ ..._formState }),
             );
