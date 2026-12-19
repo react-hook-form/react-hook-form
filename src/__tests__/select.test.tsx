@@ -2628,6 +2628,66 @@ describe('select', () => {
       );
     });
 
+    it('should resolve virtual parents inside name arrays', async () => {
+      type Values = {
+        user: { first: string; address: { city: string; zip: string } };
+      };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            user: { first: 'f', address: { city: 'syd', zip: '' } },
+          },
+        });
+        const person = form.select('user').select({
+          location: { town: 'address.city', code: 'address.zip' },
+          name: 'first',
+        });
+
+        form.register('user.address.zip', { required: true });
+
+        return {
+          person,
+          watched: useWatch({
+            control: person.control,
+            name: ['location', 'name'],
+          }),
+          formState: useFormState({
+            control: person.control,
+            name: ['location', 'name'],
+          }),
+        };
+      });
+      const location = { town: 'syd', code: '' };
+
+      expect(result.current.watched).toEqual([location, 'f']);
+      expect(result.current.person.watch(['location', 'name'])).toEqual([
+        location,
+        'f',
+      ]);
+
+      await act(() => result.current.person.trigger(['location', 'name']));
+
+      expect(result.current.formState.errors).toEqual({
+        location: { code: expect.objectContaining({ type: 'required' }) },
+      });
+      expect(result.current.person.getErrors(['location', 'name'])).toEqual([
+        { code: expect.objectContaining({ type: 'required' }) },
+        undefined,
+      ]);
+
+      act(() => {
+        result.current.person.setValue('location', {
+          town: 'tokyo',
+          code: '1',
+        });
+      });
+
+      expect(result.current.watched).toEqual([
+        { town: 'tokyo', code: '1' },
+        'f',
+      ]);
+    });
+
     it('should not notify watch callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>

@@ -184,11 +184,19 @@ export function useWatch<TFieldValues extends FieldValues>(
   const _prevName = React.useRef(name);
 
   _compute.current =
-    scope && scope.entries && !relativeName
-      ? (value: unknown) => {
-          const output = scope.isItem
-            ? mapItems(scope, value)
-            : pick(scope, control._getWatch(undefined, _defaultValue.current));
+    scope &&
+    (Array.isArray(relativeName)
+      ? relativeName.some(scope.sub!)
+      : scope.entries && !relativeName)
+      ? (value: any) => {
+          const output = Array.isArray(relativeName)
+            ? scope.getValues!(relativeName)
+            : scope.isItem
+              ? mapItems(scope, value)
+              : pick(
+                  scope,
+                  control._getWatch(undefined, _defaultValue.current),
+                );
           return compute ? compute(output) : output;
         }
       : compute;

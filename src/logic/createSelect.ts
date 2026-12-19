@@ -34,6 +34,8 @@ export type Scope = {
   entries?: Entries;
   isItem?: boolean;
   sub?: (name: Names) => unknown;
+  resolve?: (name: Names) => Names;
+  getValues?: (name: Names) => unknown;
 };
 
 type Names = string | readonly string[] | undefined;
@@ -219,7 +221,7 @@ export const resolveScope = <TControl, TName extends Names>(
     : scope
       ? [
           scope.control as TControl,
-          scopeNames(scope, relative),
+          scope.resolve!(relative) as TName,
           scope,
           relative,
         ]
@@ -484,9 +486,11 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       getErrors: (name?: unknown): unknown =>
         isVirtual(name)
           ? selectName(name).getErrors()
-          : isName(name)
-            ? (methods.getErrors as Method)(resolve(name))
-            : pick(scope, methods.getErrors()),
+          : Array.isArray(name)
+            ? name.map((name) => selection.getErrors(name))
+            : isName(name)
+              ? (methods.getErrors as Method)(resolve(name))
+              : pick(scope, methods.getErrors()),
       clearErrors: (name?: unknown) => methods.clearErrors(resolve(name)),
       trigger: (name?: unknown, options?: TriggerConfig) =>
         methods.trigger(
@@ -531,6 +535,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       watch: (name?: unknown, defaultValue?: unknown): unknown => {
         if (isVirtual(name)) {
           return selectName(name).watch(undefined, defaultValue);
+        }
+
+        if (Array.isArray(name) && name.some(isVirtual)) {
+          return name.map((name) =>
+            selection.watch(name, defaultValue && get(defaultValue, name)),
+          );
         }
 
         if (isFunction(name)) {
@@ -582,6 +592,9 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       narrow: self,
       cast: self,
     };
+
+    scope.resolve = resolve;
+    scope.getValues = selection.getValues;
 
     return selection;
   };
