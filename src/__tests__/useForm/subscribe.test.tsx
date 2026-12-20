@@ -515,6 +515,72 @@ describe('subscribe', () => {
     );
   });
 
+  it('should not keep a late subscription whose mount callback throws', async () => {
+    const callback = jest.fn(() => {
+      throw new Error('mount');
+    });
+    let methods: ReturnType<typeof useForm<{ name: string }>>;
+
+    const App = () => {
+      methods = useForm({ defaultValues: { name: '' } });
+      return null;
+    };
+
+    render(<App />);
+
+    await waitFor(() => expect(methods.control._formState.isReady).toBe(true));
+
+    expect(() =>
+      methods.subscribe({
+        formState: { isReady: true, values: true },
+        callback,
+      }),
+    ).toThrow('mount');
+
+    act(() => methods.setValue('name', 'a'));
+
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('should report one change event when a change also updates errors', async () => {
+    const events: (string | undefined)[] = [];
+
+    const App = () => {
+      const { register, subscribe } = useForm({
+        mode: 'onChange',
+        defaultValues: {
+          name: 'a',
+        },
+      });
+
+      React.useEffect(() => {
+        return subscribe({
+          formState: {
+            values: true,
+            errors: true,
+          },
+          callback: ({ type }) => {
+            events.push(type);
+          },
+        });
+      }, [subscribe]);
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name', { required: true })} />
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('name'), {
+      target: { value: '' },
+    });
+
+    await waitFor(() => expect(events).toStrictEqual(['change', undefined]));
+  });
+
   it('not call subscribe callback when setValue is called with the same value and shouldDirty option', async () => {
     const callbackFn = jest.fn();
 

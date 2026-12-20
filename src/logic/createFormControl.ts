@@ -1675,7 +1675,13 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
-        shouldRenderByError(name, isValid, error, fieldState, event.type);
+        shouldRenderByError(
+          name,
+          isValid,
+          error,
+          fieldState,
+          isBlurEvent ? event.type : undefined,
+        );
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
           delayErrorCallbacks[name]!(0);
@@ -1975,9 +1981,6 @@ export function createFormControl<
 
   const _subscribe: FromSubscribe<TFieldValues> = (props) => {
     const valuesSubscriber = { name: props.name, exact: props.exact };
-    props.formState &&
-      props.formState.values &&
-      _valuesSubscribers.add(valuesSubscriber);
     const next = (
       formState: Partial<FormState<TFieldValues>> & {
         name?: InternalFieldName;
@@ -2006,12 +2009,16 @@ export function createFormControl<
       }
     };
 
-    const { unsubscribe } = _subjects.state.subscribe({ next });
-
     _formState.isReady &&
       props.formState &&
       props.formState.isReady &&
       next({ isReady: true, type: EVENTS.MOUNT });
+
+    props.formState &&
+      props.formState.values &&
+      _valuesSubscribers.add(valuesSubscriber);
+    const { unsubscribe } = _subjects.state.subscribe({ next });
+
     return () => {
       _valuesSubscribers.delete(valuesSubscriber);
       unsubscribe();
@@ -2025,10 +2032,6 @@ export function createFormControl<
       Object.keys(props.formState || {}) as (keyof ReadFormState)[]
     ).filter((key) => props.formState && props.formState[key]);
 
-    for (const key of trackedKeys) {
-      _proxySubscribeFormState[key] = (_proxySubscribeFormState[key] || 0) + 1;
-    }
-
     const unsubscribe = _subscribe({
       ...props,
       formState: {
@@ -2036,6 +2039,10 @@ export function createFormControl<
         ...props.formState,
       },
     });
+
+    for (const key of trackedKeys) {
+      _proxySubscribeFormState[key] = (_proxySubscribeFormState[key] || 0) + 1;
+    }
 
     return () => {
       // splice(0) empties the list, so a repeated unsubscribe releases nothing
