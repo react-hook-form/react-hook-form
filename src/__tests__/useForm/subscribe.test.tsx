@@ -203,6 +203,45 @@ describe('subscribe', () => {
     await waitFor(() => expect(events).toEqual(['change', 'blur']));
   });
 
+  it('should not notify a values only subscriber on blur', async () => {
+    const events: (string | undefined)[] = [];
+
+    const App = () => {
+      const { register, subscribe } = useForm({
+        defaultValues: {
+          name: '',
+        },
+      });
+
+      React.useEffect(() => {
+        return subscribe({
+          formState: {
+            values: true,
+          },
+          callback: ({ type }) => {
+            events.push(type);
+          },
+        });
+      }, [subscribe]);
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name')} />
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByLabelText('name');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.blur(input);
+    fireEvent.blur(input);
+
+    await waitFor(() => expect(events).toEqual(['change']));
+  });
+
   it('should report a blur event type when validation runs on blur', async () => {
     const events: (string | undefined)[] = [];
 
