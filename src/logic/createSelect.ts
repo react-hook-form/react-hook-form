@@ -368,7 +368,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
   const createSelection = (scope: Scope) => {
     const { path, template, entries, isItem } = scope;
     const resolve = (name: unknown): Names =>
-      isVirtual(name)
+      isItemIndex(name)
         ? getScopeNames(scopes.get(selectName(name).control)!)
         : Array.isArray(name)
           ? name.flatMap((name) => resolve(name) as string | string[])
@@ -413,7 +413,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
 
     scopedControl !== control && scopes.set(scopedControl, scope);
 
-    const isVirtual = (name: unknown): name is string =>
+    const isItemIndex = (name: unknown): name is string =>
       !!isItem && isString(name) && !splitName(name)[1];
 
     const selectName = (name: string): any => {
@@ -426,12 +426,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         : getSelection(resolveName(scope, name));
     };
 
-    scope.sub = (name) => isVirtual(name) && selectName(name).control;
+    scope.sub = (name) => isItemIndex(name) && selectName(name).control;
 
     const read =
       (key: 'getValues' | 'getErrors') =>
       (name?: unknown, config?: GetValuesConfig): unknown =>
-        isVirtual(name)
+        isItemIndex(name)
           ? selectName(name)[key](undefined, config)
           : Array.isArray(name)
             ? name.map((name) => selection[key](name, config))
@@ -471,7 +471,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       resetField: withOptionalName(methods.resetField),
       setFocus: withOptionalName(methods.setFocus),
       setValue: (name: string, value: unknown, options?: SetValueConfig) =>
-        isVirtual(name)
+        isItemIndex(name)
           ? selectName(name).setValues(value, options)
           : methods.setValue(resolveName(scope, name), value, options),
       setValues: (
@@ -504,7 +504,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         }
       },
       watch: (name?: unknown, defaultValue?: unknown): unknown => {
-        if (isVirtual(name)) {
+        if (isItemIndex(name)) {
           return selectName(name).watch(undefined, defaultValue);
         }
 
