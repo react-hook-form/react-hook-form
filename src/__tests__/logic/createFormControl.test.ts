@@ -214,6 +214,21 @@ describe('createFormControl', () => {
       }
     });
 
+    it('updates every option with a matching value, including duplicates', () => {
+      const { setValue, select, selected } = setup([]);
+
+      try {
+        select.add(new Option('Another A', 'a'));
+        setValue('tags', ['b', 'a', 'a']);
+        expect(selected()).toEqual(['a', 'b', 'a']);
+
+        setValue('tags', ['ab']);
+        expect(selected()).toEqual(['ab']);
+      } finally {
+        select.remove();
+      }
+    });
+
     it.each([{ values: [] }, { values: [''] }, { values: ['', 'b'] }])(
       'select the options in $values',
       ({ values }) => {
