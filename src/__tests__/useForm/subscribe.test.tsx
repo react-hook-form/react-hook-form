@@ -515,10 +515,8 @@ describe('subscribe', () => {
     );
   });
 
-  it('should not keep a late subscription whose mount callback throws', async () => {
-    const callback = jest.fn(() => {
-      throw new Error('mount');
-    });
+  it('should allow a late subscriber to unsubscribe inside the mount callback', async () => {
+    const callback = jest.fn();
     let methods: ReturnType<typeof useForm<{ name: string }>>;
 
     const App = () => {
@@ -530,16 +528,60 @@ describe('subscribe', () => {
 
     await waitFor(() => expect(methods.control._formState.isReady).toBe(true));
 
-    expect(() =>
-      methods.subscribe({
-        formState: { isReady: true, values: true },
-        callback,
-      }),
-    ).toThrow('mount');
+    const unsubscribe = methods.subscribe({
+      formState: { isReady: true, values: true },
+      callback: (state) => {
+        callback(state.type);
+        unsubscribe();
+      },
+    });
+
+    await waitFor(() => expect(callback).toHaveBeenCalledWith('mount'));
 
     act(() => methods.setValue('name', 'a'));
 
     expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not send mount to a late subscriber that unsubscribes first', async () => {
+    const callback = jest.fn();
+    let methods: ReturnType<typeof useForm<{ name: string }>>;
+
+    const App = () => {
+      methods = useForm({ defaultValues: { name: '' } });
+      return null;
+    };
+
+    render(<App />);
+
+    await waitFor(() => expect(methods.control._formState.isReady).toBe(true));
+
+    methods.subscribe({ formState: { isReady: true }, callback })();
+
+    await act(async () => {});
+
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('should not send mount to a subscriber without isReady', async () => {
+    const types: (string | undefined)[] = [];
+
+    const App = () => {
+      const { subscribe } = useForm({ defaultValues: { name: '' } });
+
+      React.useEffect(
+        () => subscribe({ callback: ({ type }) => types.push(type) }),
+        [subscribe],
+      );
+
+      return null;
+    };
+
+    render(<App />);
+
+    await act(async () => {});
+
+    expect(types).not.toContain('mount');
   });
 
   it('should report one change event when a change also updates errors', async () => {

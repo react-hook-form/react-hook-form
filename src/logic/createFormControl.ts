@@ -1571,7 +1571,7 @@ export function createFormControl<
           shouldRender &&
           _subjects.state.next({
             name,
-            ...(isBlurEvent ? { type: event.type } : {}),
+            ...(isBlurEvent ? { type: EVENTS.BLUR } : {}),
             ...(watched ? {} : fieldState),
           })
         );
@@ -1680,7 +1680,7 @@ export function createFormControl<
           isValid,
           error,
           fieldState,
-          isBlurEvent ? event.type : undefined,
+          isBlurEvent ? EVENTS.BLUR : undefined,
         );
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
@@ -2009,17 +2009,21 @@ export function createFormControl<
       }
     };
 
-    _formState.isReady &&
-      props.formState &&
-      props.formState.isReady &&
-      next({ isReady: true, type: EVENTS.MOUNT });
-
+    let isSubscribed = true;
     props.formState &&
       props.formState.values &&
       _valuesSubscribers.add(valuesSubscriber);
     const { unsubscribe } = _subjects.state.subscribe({ next });
 
+    _formState.isReady &&
+      props.formState &&
+      props.formState.isReady &&
+      Promise.resolve().then(
+        () => isSubscribed && next({ isReady: true, type: EVENTS.MOUNT }),
+      );
+
     return () => {
+      isSubscribed = false;
       _valuesSubscribers.delete(valuesSubscriber);
       unsubscribe();
     };
