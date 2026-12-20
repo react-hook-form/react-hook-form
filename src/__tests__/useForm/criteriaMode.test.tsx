@@ -4,6 +4,37 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useForm } from '../../useForm';
 
 describe('criteriaMode', () => {
+  it('update the message of a rule named ref when the first error stays the same', async () => {
+    const App = () => {
+      const { register, formState } = useForm<{ test: string }>({
+        criteriaMode: 'all',
+        mode: 'onChange',
+      });
+
+      return (
+        <>
+          <input
+            {...register('test', {
+              validate: {
+                type: () => 'invalid',
+                ref: (value) => `Invalid ${value}`,
+              },
+            })}
+          />
+          <span>{formState.errors.test?.types?.ref}</span>
+        </>
+      );
+    };
+
+    render(<App />);
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    expect(await screen.findByText('Invalid a')).toBeVisible();
+    fireEvent.change(input, { target: { value: 'b' } });
+    expect(await screen.findByText('Invalid b')).toBeVisible();
+  });
+
   it('update validate message arrays on change when collecting all criteria', async () => {
     const validate = (value: string) =>
       [

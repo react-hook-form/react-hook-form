@@ -1,3 +1,5 @@
+import { createFormControl } from '../../logic/createFormControl';
+import type { FieldError } from '../../types';
 import deepEqual from '../../utils/deepEqual';
 
 describe('deepEqual', () => {
@@ -280,5 +282,267 @@ describe('deepEqual', () => {
         true,
       ),
     ).toBeFalsy();
+    expect(
+      deepEqual({ type: 1 }, { type: 1, ref: undefined }, true),
+    ).toBeFalsy();
+  });
+
+  it.each([
+    ['a', 'b'],
+    [['a'], ['b']],
+    [
+      Object.assign(['a'], { name: 'rule' }),
+      Object.assign(['b'], { name: 'rule' }),
+    ],
+    [false, true],
+    [undefined, 'required'],
+  ])('compare a ref rule changing from %p to %p', (a, b) => {
+    const error = (ref: unknown) => ({
+      type: 'validate',
+      types: { type: 'a', message: 'b', name: 'c', focus: 'd', ref },
+    });
+
+    expect(deepEqual(error(a), error(b), true)).toBeFalsy();
+  });
+
+  it('compare a ref rule when the rules also include name', () => {
+    const error = (ref: string) => ({
+      type: 'validate',
+      types: { name: 'rule', ref },
+    });
+
+    expect(deepEqual(error('a'), error('b'), true)).toBeFalsy();
+  });
+
+  const fieldError = (message: string) => ({ type: 'required', message });
+
+  it.each([
+    {},
+    { types: { type: 'required' } },
+    { type: 'group' },
+    { type: fieldError('a'), message: fieldError('b'), types: fieldError('c') },
+  ])('compare a field named ref alongside %p', (siblings) => {
+    const a = { ...siblings, ref: fieldError('a') };
+    const b = { ...siblings, ref: fieldError('b') };
+
+    expect(deepEqual([a], [b], true)).toBeFalsy();
+    expect(deepEqual({ order: a }, { order: b }, true)).toBeFalsy();
+  });
+
+  class Failure extends Error implements FieldError {
+    name = 'Failure';
+
+    constructor(readonly type: string) {
+      super();
+    }
+  }
+
+  class NamedError implements FieldError {
+    name = 'test.0.ref';
+
+    constructor(readonly message: string) {}
+
+    get type() {
+      return 'required';
+    }
+  }
+
+  const focus = jest.fn();
+  const name = 'test.0.ref';
+
+  it.each([
+    [{ name: 'field' }, fieldError('a')],
+    [null, undefined],
+    [new Error('a'), new Error('b')],
+    [new Failure('required'), new Failure('validate')],
+    [new NamedError('a'), new NamedError('b')],
+    [
+      { name, type: 'required', ref: { name } },
+      { name, type: 'minLength', ref: { name } },
+    ],
+    [
+      { name, type: 'required', ref: undefined },
+      { name, type: 'minLength', ref: undefined },
+    ],
+    [
+      { ...fieldError('a'), name: 'field' },
+      { ...fieldError('b'), name: 'field' },
+    ],
+    [
+      { ...fieldError('a'), focus },
+      { ...fieldError('b'), focus },
+    ],
+    [
+      { type: 1, types: { rule: 'a' }, name: 'field' },
+      { type: 1, types: { rule: 'b' }, name: 'field' },
+    ],
+    [
+      { ownerDocument: { defaultView: fieldError('a') } },
+      { ownerDocument: { defaultView: fieldError('b') } },
+    ],
+    [
+      { name: fieldError('x'), focus: fieldError('a') },
+      { name: fieldError('x'), focus: fieldError('b') },
+    ],
+  ])('compare ref unless both sides are input references (%p, %p)', (a, b) => {
+    const left = { type: 'group', ref: a };
+    const right = { type: 'group', ref: b };
+
+    expect(deepEqual(left, right, true)).toBeFalsy();
+    expect(deepEqual(right, left, true)).toBeFalsy();
+  });
+
+  it.each(['nodeType', 'ownerDocument', 'name', 'focus'])(
+    'compare nested errors when an inherited %s getter throws',
+    (key) => {
+      const prototype = {
+        ...(key === 'ownerDocument' && { nodeType: 1 }),
+        get [key]() {
+          throw new Error(key);
+        },
+      };
+      const error = (message: string) => ({
+        ref: Object.assign(Object.create(prototype), { message }),
+      });
+
+      expect(deepEqual(error('a'), error('b'), true)).toBeFalsy();
+    },
+  );
+
+  it('ignore input refs under a group error with a child named types', () => {
+    const errors = () => ({
+      type: 'group',
+      types: { type: 'required', ref: document.createElement('input') },
+    });
+
+    expect(deepEqual(errors(), errors(), true)).toBeTruthy();
+  });
+
+  class ValueRef {
+    get name() {
+      return 'field';
+    }
+  }
+
+  it.each([
+    [{}, { type: 'radio', name: 'choice' }],
+    [{ rule: undefined }, { type: 'checkbox', name: 'choice' }],
+    [{ rule: [] }, { focus: jest.fn() }],
+    [{ rule: 'required' }, { name: 'field' }],
+    [{ rule: true }, new ValueRef()],
+    [
+      { rule: false },
+      { name: 'group', type: 'text', ref: jest.fn(), value: 'a' },
+    ],
+  ])('ignore input refs on errors with only types %p', (types, ref) => {
+    const error = { types, ref };
+    const unregistered = { types, ref: undefined };
+
+    expect(deepEqual(error, unregistered, true)).toBeTruthy();
+    expect(deepEqual(error, unregistered)).toBeFalsy();
+  });
+
+  it('ignore refs on null-prototype and array root errors', () => {
+    const errors = (ref: unknown) =>
+      Object.assign([{ type: 1, ref }], {
+        root: Object.assign(Object.create(null), { message: 'invalid', ref }),
+      });
+
+    expect(
+      deepEqual(errors(undefined), errors({ name: 'test' }), true),
+    ).toBeTruthy();
+  });
+
+  it('distinguish DOM refs from errors across realms', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frame = iframe.contentDocument!.defaultView!;
+      const error = Object.assign(new frame.Object(), {
+        type: 'required',
+        ref: frame.document.createElement('input'),
+      });
+
+      expect(
+        deepEqual(error, { type: 'required', ref: undefined }, true),
+      ).toBeTruthy();
+      for (const doc of [document, frame.document]) {
+        const ref = Object.defineProperty(doc.createElement('div'), 'focus', {
+          value: undefined,
+        });
+        expect(deepEqual({ ref }, { ref: undefined }, true)).toBeTruthy();
+      }
+      expect(
+        deepEqual(
+          { ref: new frame.Error('a') },
+          { ref: new frame.Error('b') },
+          true,
+        ),
+      ).toBeFalsy();
+    } finally {
+      iframe.remove();
+    }
+  });
+
+  it.each(['nodeType', 'ownerDocument'])(
+    'ignore custom refs with a throwing %s getter on change',
+    async (key) => {
+      const ref = () => ({
+        name: 'test',
+        ...(key === 'ownerDocument' && { nodeType: 1 }),
+        get [key]() {
+          throw new Error('detached');
+        },
+      });
+      const form = createFormControl<{ test: string }>({
+        mode: 'onChange',
+        resolver: () => ({
+          values: {},
+          errors: { test: { type: 'required', ref: ref() } },
+        }),
+      });
+      const callback = jest.fn();
+      const unsubscribe = form.subscribe({
+        formState: { errors: true },
+        callback,
+      });
+      const { onChange } = form.register('test');
+
+      try {
+        for (const value of ['a', 'b']) {
+          await onChange({ type: 'change', target: { name: 'test', value } });
+        }
+        expect(callback).toHaveBeenCalledTimes(1);
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
+
+  it('notify subscribers when a group error changes only under ref', async () => {
+    const form = createFormControl<{ order: { ref: string } }>({
+      mode: 'onChange',
+      resolver: ({ order }) => ({
+        values: {},
+        errors: {
+          order: { type: 'group', ref: fieldError(order.ref) },
+        },
+      }),
+    });
+    const messages: (string | undefined)[] = [];
+    const unsubscribe = form.subscribe({
+      formState: { errors: true },
+      callback: ({ errors }) => messages.push(errors?.order?.ref?.message),
+    });
+    const { onChange } = form.register('order');
+
+    for (const ref of ['a', 'b']) {
+      await onChange({
+        type: 'change',
+        target: { name: 'order', value: { ref } },
+      });
+    }
+    unsubscribe();
+    expect(messages).toEqual(['a', 'b']);
   });
 });

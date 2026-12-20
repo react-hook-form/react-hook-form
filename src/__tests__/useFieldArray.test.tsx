@@ -1052,6 +1052,77 @@ describe('useFieldArray', () => {
     });
 
     describe('with resolver row errors after array operations', () => {
+      it.each([{}, { types: { type: 'required' } }, { type: 'group' }])(
+        'update the error of a field named ref alongside %p after replace',
+        async (siblings) => {
+          const Form = () => {
+            const { control, trigger, formState } = useForm({
+              mode: 'onChange',
+              defaultValues: { test: [{ ref: 'a' }] },
+              resolver: ({ test }) => ({
+                values: {},
+                errors: {
+                  test: test.map(({ ref }) => ({
+                    ...siblings,
+                    ref: { type: 'validate', message: `Invalid ${ref}` },
+                  })),
+                },
+              }),
+            });
+            const { replace } = useFieldArray({ control, name: 'test' });
+
+            return (
+              <>
+                <button onClick={() => trigger()}>validate</button>
+                <button onClick={() => replace([{ ref: 'b' }])}>replace</button>
+                <span>{formState.errors.test?.[0]?.ref?.message}</span>
+              </>
+            );
+          };
+
+          render(<Form />);
+          fireEvent.click(screen.getByText('validate'));
+          expect(await screen.findByText('Invalid a')).toBeVisible();
+          fireEvent.click(screen.getByText('replace'));
+          expect(await screen.findByText('Invalid b')).toBeVisible();
+        },
+      );
+
+      it('update errors nested under ref.ownerDocument.defaultView after replace', async () => {
+        const row = <T,>(defaultView: T) => ({
+          ref: { ownerDocument: { defaultView } },
+        });
+        const { result } = renderHook(() => {
+          const { control, formState } = useForm({
+            mode: 'onChange',
+            defaultValues: { test: [row('')] },
+            resolver: ({ test }) => ({
+              values: {},
+              errors: {
+                test: test.map(({ ref }) =>
+                  row({
+                    type: 'required',
+                    message: ref.ownerDocument.defaultView,
+                  }),
+                ),
+              },
+            }),
+          });
+          const { replace } = useFieldArray({ control, name: 'test' });
+          return {
+            replace,
+            message:
+              formState.errors.test?.[0]?.ref?.ownerDocument?.defaultView
+                ?.message,
+          };
+        });
+
+        for (const value of ['a', 'b']) {
+          await act(async () => result.current.replace([row(value)]));
+          expect(result.current.message).toBe(value);
+        }
+      });
+
       type FormValues = {
         test: { value: string }[];
       };

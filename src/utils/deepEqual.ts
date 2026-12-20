@@ -1,13 +1,63 @@
 import isDateObject from './isDateObject';
+import isFunction from './isFunction';
 import isObject from './isObject';
 import isPlainObject from './isPlainObject';
 import isPrimitive from './isPrimitive';
+import isString from './isString';
+import isUndefined from './isUndefined';
 
 const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   keys.length === 0 &&
   !Array.isArray(object) &&
   Object.getPrototypeOf(object) !== null &&
   !isPlainObject(object);
+
+const hasOwn = (value: object, key: string) =>
+  Object.prototype.hasOwnProperty.call(value, key);
+
+// A field or validation rule can also be named "ref".
+const isFieldRef = (value: unknown) => {
+  if (isUndefined(value)) {
+    return true;
+  }
+
+  if (!isObject<Record<string, unknown>>(value)) {
+    return false;
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      if (value.nodeType === 1) {
+        const owner = value.ownerDocument as Document | undefined;
+        const elementCtor =
+          owner?.defaultView?.HTMLElement || window.HTMLElement;
+        if (isFunction(elementCtor) && value instanceof elementCtor) {
+          return true;
+        }
+      }
+    } catch {
+      // A detached custom ref can still expose a name or focus method.
+    }
+  }
+
+  try {
+    if (
+      value instanceof Error ||
+      Object.prototype.toString.call(value) === '[object Error]' ||
+      (((hasOwn(value, 'message') && isString(value.message)) ||
+        (hasOwn(value, 'types') && isObject(value.types)) ||
+        (hasOwn(value, 'ref') && !isFunction(value.ref))) &&
+        (isString(value.type) || typeof value.type === 'number'))
+    ) {
+      return false;
+    }
+
+    return isString(value.name) || isFunction(value.focus);
+  } catch {
+    // A custom getter may throw. Fall back to comparing the field values.
+    return false;
+  }
+};
 
 export default function deepEqual(
   object1: unknown,
@@ -74,9 +124,14 @@ export default function deepEqual(
       return false;
     }
 
-    if (!isErrorObject || key !== 'ref') {
-      const val2 = (object2 as Record<string, unknown>)[key];
+    const val2 = (object2 as Record<string, unknown>)[key];
 
+    if (
+      !isErrorObject ||
+      key !== 'ref' ||
+      !isFieldRef(val1) ||
+      !isFieldRef(val2)
+    ) {
       if (
         (isDateObject(val1) && isDateObject(val2)) ||
         ((isObject(val1) || Array.isArray(val1)) &&
