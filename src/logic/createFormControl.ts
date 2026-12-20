@@ -1541,19 +1541,32 @@ export function createFormControl<
       if (isFormScope) {
         const previousErrors = cloneObject(_formState.errors);
         const validationScopeCallId = ++_validationScopeCallId;
+        const names = [
+          ...new Set([
+            name,
+            ...convertToArrayPayload(field._f.deps || []),
+            ...[..._names.mount].filter(
+              (fieldName) =>
+                get(_formState.touchedFields, fieldName) ||
+                get(_formState.errors, fieldName),
+            ),
+          ]),
+        ] as InternalFieldName[];
 
-        isValid = _options.resolver
-          ? isEmptyObject(
-              await executeSchemaAndUpdateState(
-                undefined,
-                validationScopeCallId,
-              ),
-            )
-          : await executeBuiltInValidation({
-              fields: _fields,
-              eventType: event.type,
-              context: { valid: true, validationScopeCallId },
-            });
+        if (_options.resolver) {
+          isValid = isEmptyObject(
+            await executeSchemaAndUpdateState(names, validationScopeCallId),
+          );
+        } else {
+          await executeBuiltInValidation({
+            fields: Object.fromEntries(
+              names.map((fieldName) => [fieldName, get(_fields, fieldName)]),
+            ),
+            eventType: event.type,
+            context: { valid: true, validationScopeCallId },
+          });
+          _setValid();
+        }
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1564,14 +1577,6 @@ export function createFormControl<
           !isEmptyObject(fieldState) && _subjects.state.next(fieldState);
           return;
         }
-
-        field._f.deps &&
-          (!Array.isArray(field._f.deps) || field._f.deps.length > 0) &&
-          trigger(
-            field._f.deps as
-              | FieldPath<TFieldValues>
-              | FieldPath<TFieldValues>[],
-          );
 
         shouldRenderByFormErrors(previousErrors, isValid, fieldState);
         return;
