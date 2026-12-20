@@ -1,8 +1,11 @@
+import type React from 'react';
+
 import type {
   FieldArray as FieldArrayType,
   FieldArrayPath,
   FieldArrayProps,
   FieldValues,
+  SelectionLeafFieldArrayRenderProps,
 } from './types';
 import { useFieldArray } from './useFieldArray';
 
@@ -12,6 +15,10 @@ type FieldArray<
     FieldArrayPath<TFieldValues>,
 > = FieldArrayType<TFieldValues, TFieldArrayName>;
 
+/** Field array for an array selection, `name` is optional. */
+function FieldArray<T>(
+  props: SelectionLeafFieldArrayRenderProps<T>,
+): React.ReactElement;
 /**
  * Component based on `useFieldArray` hook to work with controlled component.
  *
@@ -44,11 +51,23 @@ type FieldArray<
  * }
  * ```
  */
-const FieldArray = <
+function FieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+>(props: FieldArrayProps<TFieldValues, TName>): React.ReactElement;
+function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
 >(
-  props: FieldArrayProps<TFieldValues, TName>,
-) => props.render(useFieldArray<TFieldValues, TName>(props));
+  props:
+    | FieldArrayProps<TFieldValues, TName>
+    | SelectionLeafFieldArrayRenderProps<any>,
+) {
+  return props.render(
+    useFieldArray<TFieldValues, TName>(
+      props as FieldArrayProps<TFieldValues, TName>,
+    ) as never,
+  );
+}
 
 export { FieldArray };

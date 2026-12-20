@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { DEFAULT_FORM_STATE, defaultOptions } from './logic/createFormControl';
+import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
 import shouldRenderFormState from './logic/shouldRenderFormState';
 import cloneObject from './utils/cloneObject';
@@ -8,6 +9,7 @@ import deepEqual from './utils/deepEqual';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFunction from './utils/isFunction';
+import isUndefined from './utils/isUndefined';
 import { FORM_ERROR_TYPE } from './constants';
 import { createFormControl } from './logic';
 import type {
@@ -141,11 +143,7 @@ export function useForm<
   };
   _previousProps.current = props;
 
-  const getCurrentFormState = () => ({
-    ...control._formState,
-    defaultValues:
-      control._defaultValues as FormState<TFieldValues>['defaultValues'],
-  });
+  const getCurrentFormState = () => getFormStateSnapshot(control);
 
   const { resyncIfNeeded, snapshot } = useResyncOnReconnect<
     FormState<TFieldValues>
@@ -158,11 +156,9 @@ export function useForm<
       next: (formState) =>
         shouldRenderFormState(formState, control._proxyFormState, true) &&
         updateFormState({
-          ...control._formState,
+          ...getCurrentFormState(),
           dirtyFields: cloneObject(control._formState.dirtyFields),
           touchedFields: cloneObject(control._formState.touchedFields),
-          defaultValues:
-            control._defaultValues as FormState<TFieldValues>['defaultValues'],
         }),
     });
 
@@ -248,6 +244,9 @@ export function useForm<
       _values.current = props.values;
       updateFormState((state) => ({ ...state }));
     } else {
+      if (isUndefined(props.values)) {
+        _values.current = undefined;
+      }
       control._resetDefaultValues();
     }
   }, [control, props.values]);

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
@@ -18,13 +19,20 @@ import type {
   FormState,
   InternalFieldName,
   Ref,
+  SelectionLeafControllerProps,
+  SelectionLeafControllerReturn,
   UseControllerProps,
   UseControllerReturn,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+/** Controller for a leaf selection, `name` is optional. */
+export function useController<T>(
+  props: SelectionLeafControllerProps<T>,
+): SelectionLeafControllerReturn<T>;
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.
  * Re-renders are isolated to the hook level.
@@ -43,24 +51,43 @@ export function useController<
   TTransformedValues = TFieldValues,
 >(
   props: UseControllerProps<TFieldValues, TName, TTransformedValues>,
+): UseControllerReturn<TFieldValues, TName>;
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  controllerProps:
+    | UseControllerProps<TFieldValues, TName, TTransformedValues>
+    | SelectionLeafControllerProps<any>,
 ): UseControllerReturn<TFieldValues, TName> {
+  const props = controllerProps as UseControllerProps<
+    TFieldValues,
+    TName,
+    TTransformedValues
+  >;
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
     TTransformedValues
   >();
   const {
-    name,
+    name: _name,
     disabled,
-    control = formControl,
+    control: _control = formControl,
     shouldUnregister,
-    defaultValue,
+    defaultValue: _defaultValue,
     exact = true,
   } = props;
+  const [control, name, scope, relativeName] = useScope(_control, _name);
   if (!control) {
     throw new Error('Missing control');
   }
   const isArrayField = isNameInFieldArray(control._names.array, name);
+  const rules = scopeRules(scope, props.rules, !relativeName);
+  const defaultValue = relativeName
+    ? _defaultValue
+    : mapItems(scope, _defaultValue, true);
 
   const defaultValueMemo = React.useMemo(() => {
     const resolved = get(control._defaultValues, name, defaultValue);
@@ -70,12 +97,16 @@ export function useController<
     ) as FieldPathValue<TFieldValues, TName>;
   }, [control, name, defaultValue]);
 
-  const value = useWatch({
+  const watchedValue = useWatch({
     control,
     name,
     defaultValue: defaultValueMemo,
     exact,
   });
+  const value = React.useMemo(
+    () => (relativeName ? watchedValue : mapItems(scope, watchedValue)),
+    [watchedValue, scope, relativeName],
+  );
 
   const formState = useFormState({
     control,
@@ -90,17 +121,17 @@ export function useController<
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...props.rules,
+      ...rules,
       value:
         _registeredName.current === name && !get(control._fields, name)
           ? undefined
-          : value,
+          : watchedValue,
       ...(isBoolean(props.disabled) ? { disabled: props.disabled } : {}),
     }),
   );
 
   _registeredName.current = name;
-  _props.current = props;
+  _props.current = { ...props, rules };
 
   const fieldState = React.useMemo(
     () =>
@@ -134,7 +165,16 @@ export function useController<
 
   const onChange = React.useCallback(
     (event: unknown) => {
-      const value = getEventValue(event) as FieldPathValue<TFieldValues, TName>;
+      const value = (
+        relativeName
+          ? getEventValue(event)
+          : mapItems(
+              scope,
+              getEventValue(event),
+              true,
+              get(control._formValues, name),
+            )
+      ) as FieldPathValue<TFieldValues, TName>;
 
       if (!get(control._fields, name)) {
         _registerProps.current = control.register(name, {
@@ -145,13 +185,13 @@ export function useController<
 
       return _registerProps.current.onChange({
         target: {
-          value: getEventValue(event),
+          value,
           name,
         },
         type: EVENTS.CHANGE,
       });
     },
-    [name, control],
+    [name, control, scope, relativeName],
   );
 
   const onBlur = React.useCallback(() => {
@@ -306,9 +346,9 @@ export function useController<
   return React.useMemo(
     () => ({
       field,
-      formState,
+      formState: scopeFormState(formState, scope, control),
       fieldState,
     }),
-    [field, formState, fieldState],
+    [field, formState, fieldState, scope, control],
   );
 }

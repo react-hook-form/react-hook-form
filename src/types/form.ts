@@ -24,6 +24,7 @@ import type {
   FieldPathValues,
 } from './path';
 import type { Resolver } from './resolvers';
+import type { UseFormSelect } from './select';
 import type { BivariantCallback, DeepMap, DeepPartial, Noop } from './utils';
 import type { RegisterOptions, ValidateForm } from './validator';
 
@@ -1018,6 +1019,7 @@ export type UseFormReturn<
   register: UseFormRegister<TFieldValues>;
   setFocus: UseFormSetFocus<TFieldValues>;
   subscribe: UseFormSubscribe<TFieldValues>;
+  select: UseFormSelect<TFieldValues, TContext, TTransformedValues>;
 };
 
 export type UseFormStateProps<
