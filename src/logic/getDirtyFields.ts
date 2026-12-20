@@ -1,28 +1,32 @@
-import type { FieldRefs } from '../types';
+import type { Field, FieldRefs, InternalNameSet } from '../types';
 import deepEqual from '../utils/deepEqual';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
-import isObject from '../utils/isObject';
 import isPrimitive from '../utils/isPrimitive';
+import isTraversable from '../utils/isTraversable';
 import isUndefined from '../utils/isUndefined';
-import objectHasFunction from '../utils/objectHasFunction';
 
-function isTraversable<T>(value: T): boolean {
-  return Array.isArray(value) || (isObject(value) && !objectHasFunction(value));
+function isRegisteredLeaf(
+  fieldRef: unknown,
+  fieldArrayNames?: InternalNameSet,
+): boolean {
+  return !!(
+    fieldRef &&
+    '_f' in (fieldRef as object) &&
+    !(fieldArrayNames && fieldArrayNames.has((fieldRef as Field)._f.name))
+  );
 }
 
-function isRegisteredLeaf(fieldRef: unknown): boolean {
-  return !!(fieldRef && '_f' in (fieldRef as object));
-}
+type DirtyFieldsTree = Record<string, unknown>;
 
-function isEmptyDirtyContainer(value: Record<string, any>): boolean {
+function isEmptyDirtyContainer(value: unknown): boolean {
   return Array.isArray(value)
     ? !value.some((item) => !isUndefined(item))
-    : !Object.keys(value).length;
+    : !Object.keys(value as DirtyFieldsTree).length;
 }
 
-function clearDirtyField(container: Record<string, any>, key: string) {
+function clearDirtyField(container: DirtyFieldsTree, key: string) {
   if (Array.isArray(container)) {
-    (container as any)[key] = undefined;
+    container[key] = undefined;
   } else {
     delete container[key];
   }
@@ -30,19 +34,22 @@ function clearDirtyField(container: Record<string, any>, key: string) {
 
 function markFieldsDirty<T>(
   data: T,
-  fields: Record<string, any> = {},
-  fieldRefs?: Record<string, any>,
-) {
+  fields: DirtyFieldsTree = {},
+  fieldRefs?: FieldRefs,
+  fieldArrayNames?: InternalNameSet,
+): DirtyFieldsTree {
   for (const key in data) {
     const value = data[key];
-    const fieldRef = fieldRefs && fieldRefs[key];
+    const fieldRef = fieldRefs && (fieldRefs[key] as FieldRefs | undefined);
 
-    if (
-      isTraversable(value) &&
-      (!Array.isArray(value) || !isRegisteredLeaf(fieldRef))
-    ) {
+    if (isTraversable(value) && !isRegisteredLeaf(fieldRef, fieldArrayNames)) {
       fields[key] = Array.isArray(value) ? [] : {};
-      markFieldsDirty(value, fields[key], fieldRef);
+      markFieldsDirty(
+        value,
+        fields[key] as DirtyFieldsTree,
+        fieldRef,
+        fieldArrayNames,
+      );
 
       if (isEmptyDirtyContainer(fields[key])) {
         clearDirtyField(fields, key);
@@ -58,43 +65,52 @@ function markFieldsDirty<T>(
 export default function getDirtyFields<T>(
   data: T,
   formValues: T,
-  dirtyFieldsFromValues?: Record<
-    Extract<keyof T, string>,
-    ReturnType<typeof markFieldsDirty> | boolean
-  >,
+  dirtyFieldsFromValues?: DirtyFieldsTree,
   fieldRefs?: FieldRefs,
-) {
+  fieldArrayNames?: InternalNameSet,
+): DirtyFieldsTree {
   if (!dirtyFieldsFromValues) {
-    dirtyFieldsFromValues = markFieldsDirty(formValues, {}, fieldRefs);
+    dirtyFieldsFromValues = markFieldsDirty(
+      formValues,
+      (Array.isArray(isNullOrUndefined(formValues) ? data : formValues)
+        ? []
+        : {}) as DirtyFieldsTree,
+      fieldRefs,
+      fieldArrayNames,
+    );
   }
 
   for (const key in data) {
     const value = data[key];
-    const fieldRef = fieldRefs && (fieldRefs as Record<string, any>)[key];
+    const fieldRef = fieldRefs && (fieldRefs[key] as FieldRefs | undefined);
 
-    if (
-      isTraversable(value) &&
-      (!Array.isArray(value) || !isRegisteredLeaf(fieldRef))
-    ) {
+    if (isTraversable(value) && !isRegisteredLeaf(fieldRef, fieldArrayNames)) {
       if (isUndefined(formValues) || isPrimitive(dirtyFieldsFromValues[key])) {
         dirtyFieldsFromValues[key] = markFieldsDirty(
           value,
-          Array.isArray(value) ? [] : {},
+          (Array.isArray(value) ? [] : {}) as DirtyFieldsTree,
           fieldRef,
+          fieldArrayNames,
         );
       } else {
         getDirtyFields(
           value,
           isNullOrUndefined(formValues) ? {} : formValues[key],
-          dirtyFieldsFromValues[key],
+          dirtyFieldsFromValues[key] as DirtyFieldsTree,
           fieldRef,
+          fieldArrayNames,
         );
       }
 
       if (isEmptyDirtyContainer(dirtyFieldsFromValues[key])) {
         clearDirtyField(dirtyFieldsFromValues, key);
       }
-    } else if (deepEqual(value, formValues[key])) {
+    } else if (
+      deepEqual(
+        value,
+        isNullOrUndefined(formValues) ? undefined : formValues[key],
+      )
+    ) {
       clearDirtyField(dirtyFieldsFromValues, key);
     } else {
       dirtyFieldsFromValues[key] = true;

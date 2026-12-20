@@ -12,7 +12,6 @@ import type {
 import type { EventType } from './events';
 import type { FieldArray } from './fieldArray';
 import type {
-  FieldName,
   FieldRefs,
   FieldValue,
   FieldValues,
@@ -25,6 +24,7 @@ import type {
   FieldPathValues,
 } from './path';
 import type { Resolver } from './resolvers';
+import type { UseFormSelect } from './select';
 import type {
   DeepMap,
   DeepPartial,
@@ -312,7 +312,7 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * <button onClick={() => getValues()}>getValues</button>
    *
    * <input {...register("name", {
-   *   validate: (value, formValues) => formValues.otherField === value;
+   *   validate: (value, formValues) => formValues.otherField === value
    * })} />
    * ```
    */
@@ -333,7 +333,7 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * <button onClick={() => getValues("name")}>getValues</button>
    *
    * <input {...register("name", {
-   *   validate: () => getValues('otherField') === "test";
+   *   validate: () => getValues('otherField') === "test"
    * })} />
    * ```
    */
@@ -357,7 +357,7 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * <button onClick={() => getValues(["name", "name1"])}>getValues</button>
    *
    * <input {...register("name", {
-   *   validate: () => getValues(["fieldA", "fieldB"]).includes("test");
+   *   validate: () => getValues(["fieldA", "fieldB"]).includes("test")
    * })} />
    * ```
    */
@@ -730,7 +730,7 @@ export type UseFormSetError<TFieldValues extends FieldValues> = (
  *
  * <button onClick={() => unregister("name")} />
  * // there are various keep options to retain formState
- * <button onClick={() => unregister("name", { keepErrors: true })} />
+ * <button onClick={() => unregister("name", { keepError: true })} />
  * ```
  */
 export type UseFormUnregister<TFieldValues extends FieldValues> = (
@@ -787,7 +787,7 @@ export type UseFormHandleSubmit<
  * @example
  * ```tsx
  * <input {...register("firstName", { required: true })} />
- * <button type="button" onClick={() => resetField("firstName"))}>Reset</button>
+ * <button type="button" onClick={() => resetField("firstName")}>Reset</button>
  * ```
  */
 export type UseFormResetField<TFieldValues extends FieldValues> = <
@@ -813,7 +813,7 @@ type ResetAction<TFieldValues> = (formValues: TFieldValues) => TFieldValues;
  * useEffect(() => {
  *   // reset the entire form after component mount or form defaultValues are ready
  *   reset({
- *     fieldA: "test"
+ *     fieldA: "test",
  *     fieldB: "test"
  *   });
  * }, [reset])
@@ -936,7 +936,6 @@ export type FromSubscribe<TFieldValues extends FieldValues> = <
     },
   ) => void;
   exact?: boolean;
-  reRenderRoot?: boolean;
 }) => () => void;
 
 export type Control<
@@ -951,6 +950,7 @@ export type Control<
     mount: boolean;
     action: boolean;
     actionArrayLengths: Map<InternalFieldName, number>;
+    fieldArrayVersion: number;
     watch: boolean;
   };
   _reset: UseFormReset<TFieldValues>;
@@ -971,7 +971,7 @@ export type Control<
   _setErrors: (errors: FieldErrors<TFieldValues>) => void;
   _setDisabledField: (props: {
     disabled?: boolean;
-    name: FieldName<any>;
+    name: InternalFieldName;
   }) => void;
   _runSchema: (names: InternalFieldName[]) => Promise<{ errors: FieldErrors }>;
   _updateIsValidating: (
@@ -1021,6 +1021,7 @@ export type UseFormReturn<
   register: UseFormRegister<TFieldValues>;
   setFocus: UseFormSetFocus<TFieldValues>;
   subscribe: UseFormSubscribe<TFieldValues>;
+  select: UseFormSelect<TFieldValues, TContext, TTransformedValues>;
 };
 
 export type UseFormStateProps<

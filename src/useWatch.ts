@@ -1,6 +1,8 @@
 import React from 'react';
 
+import { mapItems, pick, scopeDefaultValue } from './logic/createSelect';
 import generateWatchOutput from './logic/generateWatchOutput';
+import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
 import type {
   Control,
@@ -10,33 +12,33 @@ import type {
   FieldPathValues,
   FieldValues,
   InternalFieldName,
+  SelectionLeafControl,
   UseWatchProps,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
+import { useScope } from './useScope';
 
-/**
- * Subscribes to all form value changes and re-renders at the hook level.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch) • [Demo](https://codesandbox.io/s/react-hook-form-v7-ts-usewatch-h9i5e)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   defaultValue: {
- *     name: "data"
- *   },
- *   exact: false,
- * })
- * ```
- */
+/** Subscribe to the value of a leaf selection. */
+export function useWatch<T>(props: {
+  control: SelectionLeafControl<T>;
+  name?: '';
+  defaultValue?: T;
+  disabled?: boolean;
+  exact?: boolean;
+  compute?: undefined;
+}): T;
+/** Subscribe to the computed value of a leaf selection. */
+export function useWatch<T, TComputeValue>(props: {
+  control: SelectionLeafControl<T>;
+  name?: '';
+  defaultValue?: T;
+  disabled?: boolean;
+  exact?: boolean;
+  compute: (value: T) => TComputeValue;
+}): TComputeValue;
+/** Watches the entire form; re-renders when any value changes. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TTransformedValues = TFieldValues,
@@ -48,26 +50,7 @@ export function useWatch<
   exact?: boolean;
   compute?: undefined;
 }): DeepPartialSkipArrayKey<TFieldValues>;
-/**
- * Custom hook to subscribe to field changes and isolate re-rendering at the component level.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch) • [Demo](https://codesandbox.io/s/react-hook-form-v7-ts-usewatch-h9i5e)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   name: "fieldA",
- *   defaultValue: "default value",
- *   exact: false,
- * })
- * ```
- */
+/** Watches a single field by name. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -80,24 +63,7 @@ export function useWatch<
   exact?: boolean;
   compute?: undefined;
 }): FieldPathValue<TFieldValues, TFieldName>;
-/**
- * Custom hook to subscribe to field changes and use a compute function to produce state updates.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   compute: (formValues) => formValues.fieldA
- * })
- * ```
- */
+/** Watches the entire form and derives a value via `compute`. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TTransformedValues = TFieldValues,
@@ -110,27 +76,7 @@ export function useWatch<
   exact?: boolean;
   compute: (formValues: TFieldValues) => TComputeValue;
 }): TComputeValue;
-/**
- * Custom hook to subscribe to field changes and use a compute function to produce state updates.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   name: "fieldA",
- *   defaultValue: "default value",
- *   exact: false,
- *   compute: (fieldValue) => fieldValue === "data" ? fieldValue : null,
- * })
- * ```
- */
+/** Watches a single field and derives a value via `compute`. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -146,29 +92,7 @@ export function useWatch<
     fieldValue: FieldPathValue<TFieldValues, TFieldName>,
   ) => TComputeValue;
 }): TComputeValue;
-/**
- * Custom hook to subscribe to field changes and isolate re-rendering at the component level.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch) • [Demo](https://codesandbox.io/s/react-hook-form-v7-ts-usewatch-h9i5e)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   name: ["fieldA", "fieldB"],
- *   defaultValue: {
- *     fieldA: "data",
- *     fieldB: "data"
- *   },
- *   exact: false,
- * })
- * ```
- */
+/** Watches multiple fields by name array. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TFieldNames extends readonly FieldPath<TFieldValues>[] =
@@ -182,30 +106,7 @@ export function useWatch<
   exact?: boolean;
   compute?: undefined;
 }): FieldPathValues<TFieldValues, TFieldNames>;
-/**
- * Custom hook to subscribe to field changes and use a compute function to produce state updates.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch)
- *
- * @param props - DefaultValue, disabled subscription, and exact name matching.
- *
- * @example
- * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   control,
- *   name: ["fieldA", "fieldB"],
- *   defaultValue: {
- *     fieldA: "data",
- *     fieldB: 0
- *   },
- *   compute: ([fieldAValue, fieldBValue]) => fieldBValue === 2 ? fieldAValue : null,
- *   exact: false,
- * })
- * ```
- */
+/** Watches multiple fields and derives a value via `compute`. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
   TFieldNames extends readonly FieldPath<TFieldValues>[] =
@@ -222,58 +123,69 @@ export function useWatch<
     fieldValue: FieldPathValues<TFieldValues, TFieldNames>,
   ) => TComputeValue;
 }): TComputeValue;
-/**
- * Custom hook to subscribe to field changes and isolate re-rendering at the component level.
- *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch) • [Demo](https://codesandbox.io/s/react-hook-form-v7-ts-usewatch-h9i5e)
- *
- * @example
- * ```tsx
- * // Can skip passing down the control into useWatch if the form is wrapped with FormProvider
- * const values = useWatch()
- * ```
- */
+/** Watches the entire form; reads `control` from `FormProvider` context. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
 >(): DeepPartialSkipArrayKey<TFieldValues>;
 /**
- * Custom hook to subscribe to field changes and isolate re-rendering at the component level.
+ * Subscribes to field value changes and isolates re-renders to the hook level.
  *
- * @remarks
- *
- * [API](https://react-hook-form.com/docs/usewatch) • [Demo](https://codesandbox.io/s/react-hook-form-v7-ts-usewatch-h9i5e)
+ * @see [API](https://react-hook-form.com/docs/usewatch)
  *
  * @example
  * ```tsx
- * const { control } = useForm();
- * const values = useWatch({
- *   name: "fieldName",
- *   control,
- * })
+ * const email = useWatch({ control, name: "email" });
+ * const all   = useWatch({ control });
+ * const adult = useWatch({ control, name: "age", compute: (v) => v >= 18 });
  * ```
  */
 export function useWatch<TFieldValues extends FieldValues>(
-  props?: UseWatchProps<TFieldValues>,
+  watchProps?:
+    | UseWatchProps<TFieldValues>
+    | { control: SelectionLeafControl<any>; name?: '' },
 ) {
+  const props = watchProps as UseWatchProps<TFieldValues> | undefined;
   const formControl = useFormControlContext<TFieldValues>();
   const {
-    control = formControl,
-    name,
-    defaultValue,
+    control: _control = formControl,
+    name: _name,
+    defaultValue: _defaultValueProp,
     disabled,
     exact,
     compute,
   } = props || {};
+  const [control, name, scope, relativeName] = useScope(_control, _name);
+  if (!control) {
+    throw new Error('Missing control');
+  }
+  const defaultValue = scopeDefaultValue(
+    scope,
+    relativeName,
+    _defaultValueProp,
+  );
   const _defaultValue = React.useRef(defaultValue);
-  const _compute = React.useRef(compute);
-  const _computeFormValues = React.useRef<undefined | unknown>(undefined);
+  const _compute = React.useRef<((value: any) => unknown) | undefined>(compute);
 
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
 
-  _compute.current = compute;
+  _compute.current =
+    scope &&
+    (Array.isArray(relativeName)
+      ? relativeName.some(scope.sub!)
+      : scope.entries && !relativeName)
+      ? (value: any) => {
+          const output = Array.isArray(relativeName)
+            ? scope.getValues!(relativeName)
+            : scope.isItem
+              ? mapItems(scope, value)
+              : pick(
+                  scope,
+                  control._getWatch(undefined, _defaultValue.current),
+                );
+          return compute ? compute(output) : output;
+        }
+      : compute;
 
   const getInitialOutput = () => {
     const defaultValue = control._getWatch(
@@ -285,6 +197,7 @@ export function useWatch<TFieldValues extends FieldValues>(
   };
 
   const [value, updateValue] = React.useState(getInitialOutput);
+  const _computeFormValues = React.useRef<unknown>(value);
 
   const getCurrentOutput = React.useCallback(
     (values?: TFieldValues) => {
@@ -296,7 +209,9 @@ export function useWatch<TFieldValues extends FieldValues>(
         _defaultValue.current,
       );
 
-      return _compute.current ? _compute.current(formValues) : formValues;
+      return _compute.current
+        ? _compute.current(formValues as TFieldValues)
+        : formValues;
     },
     [control._formValues, control._names, name],
   );
@@ -313,14 +228,17 @@ export function useWatch<TFieldValues extends FieldValues>(
         );
 
         if (_compute.current) {
-          const computedFormValues = _compute.current(formValues);
+          const computedFormValues = _compute.current(
+            formValues as TFieldValues,
+          );
 
           if (!deepEqual(computedFormValues, _computeFormValues.current)) {
-            updateValue(computedFormValues);
+            updateValue(() => computedFormValues);
             _computeFormValues.current = computedFormValues;
           }
         } else {
-          updateValue(formValues);
+          updateValue(() => formValues);
+          _computeFormValues.current = formValues;
         }
       }
     },
@@ -348,8 +266,9 @@ export function useWatch<TFieldValues extends FieldValues>(
         !disabled,
         () => _getCurrentOutput.current(),
         (currentValue) => {
-          updateValue(currentValue);
-          _computeFormValues.current = currentValue;
+          const nextValue = cloneObject(currentValue);
+          updateValue(() => nextValue);
+          _computeFormValues.current = nextValue;
         },
       );
     }
@@ -367,7 +286,11 @@ export function useWatch<TFieldValues extends FieldValues>(
 
     return () => {
       unsubscribe();
-      snapshot(!disabled, () => _getCurrentOutput.current());
+      snapshot(!disabled, () =>
+        _compute.current
+          ? _computeFormValues.current
+          : _getCurrentOutput.current(),
+      );
     };
   }, [control, exact, name, disabled, resyncIfNeeded, snapshot]);
 
@@ -380,18 +303,16 @@ export function useWatch<TFieldValues extends FieldValues>(
   // Optimize: Check control reference first before expensive deepEqual
   const controlChanged = _prevControl.current !== control;
   const prevName = _prevName.current;
+  const nameChanged = React.useMemo(
+    () => !controlChanged && !deepEqual(prevName, name),
+    [controlChanged, name, prevName],
+  );
 
-  // `null`/`undefined` are valid watched values, so a boolean flag (rather
-  // than a sentinel return value) decides whether to return the freshly
-  // computed output instead of the possibly-stale state value.
-  const shouldReturnImmediate = React.useMemo(() => {
-    if (disabled) {
-      return false;
-    }
+  if (controlChanged || nameChanged) {
+    _defaultValue.current = defaultValue;
+  }
 
-    const nameChanged = !controlChanged && !deepEqual(prevName, name);
-    return controlChanged || nameChanged;
-  }, [disabled, controlChanged, name, prevName]);
+  const shouldReturnImmediate = !disabled && (controlChanged || nameChanged);
 
   return shouldReturnImmediate ? getCurrentOutput() : value;
 }

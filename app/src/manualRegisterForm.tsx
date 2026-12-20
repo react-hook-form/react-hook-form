@@ -21,7 +21,7 @@ const ManualRegisterForm: React.FC = () => {
     selectNumber: string;
     pattern: string;
     radio: string;
-    checkbox: string;
+    checkbox: boolean;
   }>();
   const onSubmit = () => {};
   renderCounter++;
@@ -146,7 +146,7 @@ const ManualRegisterForm: React.FC = () => {
       >
         <option value="">Select</option>
         <option value={1}>1</option>
-        <option value={2}>1</option>
+        <option value={2}>2</option>
       </select>
       {errors.selectNumber && <p>selectNumber error</p>}
       <input
@@ -201,7 +201,7 @@ const ManualRegisterForm: React.FC = () => {
         type="checkbox"
         name="checkbox"
         onChange={(e) =>
-          setValue('checkbox', e.target.value, {
+          setValue('checkbox', e.target.checked, {
             shouldValidate: true,
             shouldDirty: true,
           })

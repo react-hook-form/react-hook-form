@@ -7,12 +7,12 @@ import {
   waitFor,
 } from '@testing-library/react';
 
-import type { UseFormSubscribe } from '../../types';
+import type { Resolver, UseFormSubscribe } from '../../types';
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
 describe('subscribe', () => {
-  it('should properly handle multiple subscriptions', async () => {
+  it('properly handle multiple subscriptions', async () => {
     const callbackFn1 = jest.fn();
     const callbackFn2 = jest.fn();
 
@@ -77,7 +77,7 @@ describe('subscribe', () => {
     expect(callbackFn1).toHaveBeenCalledTimes(1);
   });
 
-  it('should only react to formState changes it subscribes to', async () => {
+  it('only react to formState changes it subscribes to', async () => {
     const callbackFn = jest.fn();
 
     const App = () => {
@@ -127,7 +127,7 @@ describe('subscribe', () => {
     expect(callbackFn).toHaveBeenCalledTimes(2);
   });
 
-  it('should allow subscribing to submit state updates', async () => {
+  it('allow subscribing to submit state updates', async () => {
     const callbackFn = jest.fn();
 
     const App = () => {
@@ -476,7 +476,7 @@ describe('subscribe', () => {
     );
   });
 
-  it('should not call subscribe callback when setValue is called with the same value and shouldDirty option', async () => {
+  it('not call subscribe callback when setValue is called with the same value and shouldDirty option', async () => {
     const callbackFn = jest.fn();
 
     const App = () => {
@@ -515,7 +515,7 @@ describe('subscribe', () => {
     expect(callbackFn).not.toHaveBeenCalled();
   });
 
-  it('should not call subscribe callback when setValue is called with the same value and shouldTouch/shouldValidate options', async () => {
+  it('not call subscribe callback when setValue is called with the same value and shouldTouch/shouldValidate options', async () => {
     const callbackFn = jest.fn();
 
     const App = () => {
@@ -559,7 +559,7 @@ describe('subscribe', () => {
     expect(callbackFn).not.toHaveBeenCalled();
   });
 
-  it('should call subscribe callback with a values snapshot', async () => {
+  it('call subscribe callback with a values snapshot', async () => {
     const callbackFn = jest.fn();
     let capturedValues: Record<string, unknown> | undefined;
 
@@ -600,7 +600,7 @@ describe('subscribe', () => {
     expect(capturedValues).toEqual({ test: 'hello' });
   });
 
-  it('should not leak the last changed field name into a reset triggered callback', async () => {
+  it('not leak the last changed field name into a reset triggered callback', async () => {
     const names: (string | undefined)[] = [];
 
     const App = () => {
@@ -642,7 +642,7 @@ describe('subscribe', () => {
     expect(names).toEqual([undefined, 'firstName', undefined]);
   });
 
-  it('should not leak a clearErrors field name into a later unrelated callback', async () => {
+  it('not leak a clearErrors field name into a later unrelated callback', async () => {
     const names: (string | undefined)[] = [];
 
     const App = () => {
@@ -685,7 +685,7 @@ describe('subscribe', () => {
     expect(names.at(-1)).toBeUndefined();
   });
 
-  it('should keep isDirty true when reset keeps values and updates defaultValues', async () => {
+  it('keep isDirty true when reset keeps values and updates defaultValues', async () => {
     const callbackFn = jest.fn();
 
     const App = () => {
@@ -754,10 +754,128 @@ describe('subscribe', () => {
       ),
     );
   });
+
+  describe('when a child subscribes in an effect', () => {
+    type FormValues = { name: string };
+
+    const callbackFn = jest.fn();
+
+    function ChildComp({
+      subscribe,
+    }: {
+      subscribe: UseFormSubscribe<FormValues>;
+    }) {
+      React.useEffect(() => {
+        return subscribe({
+          formState: { isValid: true },
+          callback: callbackFn,
+        });
+      }, [subscribe]);
+      return null;
+    }
+
+    const resolver: Resolver<FormValues> = async (values) => ({
+      values,
+      errors: {},
+    });
+
+    it('keep the initial isValid of valid default values', async () => {
+      const App = () => {
+        const { register, subscribe, formState } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { name: 'filled' },
+        });
+        return (
+          <form>
+            <input {...register('name', { required: true })} />
+            <ChildComp subscribe={subscribe} />
+            <button disabled={!formState.isValid}>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled());
+      expect(callbackFn).toHaveBeenCalledWith(
+        expect.objectContaining({ isValid: true }),
+      );
+    });
+
+    it('keep the initial isValid with a resolver', async () => {
+      const App = () => {
+        const { register, subscribe, formState } = useForm<FormValues>({
+          resolver,
+          defaultValues: { name: 'filled' },
+        });
+        return (
+          <form>
+            <input {...register('name')} />
+            <ChildComp subscribe={subscribe} />
+            <button disabled={!formState.isValid}>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled());
+    });
+
+    it('run the resolver once on mount with the values prop', async () => {
+      const resolverFn = jest.fn(resolver);
+
+      const App = () => {
+        const { register, subscribe, formState } = useForm<FormValues>({
+          resolver: resolverFn,
+          values: { name: 'filled' },
+        });
+        return (
+          <form>
+            <input {...register('name')} />
+            <ChildComp subscribe={subscribe} />
+            <button disabled={!formState.isValid}>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled());
+      expect(resolverFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('run the resolver once on mount in StrictMode', async () => {
+      const resolverFn = jest.fn(resolver);
+
+      const App = () => {
+        const { register, subscribe, formState } = useForm<FormValues>({
+          resolver: resolverFn,
+          defaultValues: { name: 'filled' },
+        });
+        return (
+          <form>
+            <input {...register('name')} />
+            <ChildComp subscribe={subscribe} />
+            <button disabled={!formState.isValid}>submit</button>
+          </form>
+        );
+      };
+
+      render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>,
+      );
+
+      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled());
+      expect(resolverFn).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('call setValue within subscribe', () => {
-  it('should update a dependent field when subscribed field changes', () => {
+  it('update a dependent field when subscribed field changes', () => {
     const callbackSpy = jest.fn();
 
     function App() {
@@ -1027,7 +1145,7 @@ describe('call setValue within subscribe', () => {
     expect(dirtyFieldsSpy).toMatchObject({ name: true, nameLength: true });
   });
 
-  it('should invoke the values callback only once per setValue call', () => {
+  it('invoke the values callback only once per setValue call', () => {
     const callbackFn = jest.fn();
 
     const App = () => {

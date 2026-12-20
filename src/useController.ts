@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
@@ -16,36 +17,33 @@ import type {
   FieldPath,
   FieldPathValue,
   FieldValues,
+  FormState,
   InternalFieldName,
+  Ref,
+  SelectionLeafControllerProps,
+  SelectionLeafControllerReturn,
   UseControllerProps,
   UseControllerReturn,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+/** Controller for a leaf selection, `name` is optional. */
+export function useController<T>(
+  props: SelectionLeafControllerProps<T>,
+): SelectionLeafControllerReturn<T>;
 /**
- * Custom hook to work with controlled component, this function provide you with both form and field level state. Re-render is isolated at the hook level.
+ * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.
+ * Re-renders are isolated to the hook level.
  *
- * @remarks
- * [API](https://react-hook-form.com/docs/usecontroller) • [Demo](https://codesandbox.io/s/usecontroller-0o8px)
- *
- * @param props - the path name to the form field value, and validation rules.
- *
- * @returns field properties, field and form state. {@link UseControllerReturn}
+ * @see [API](https://react-hook-form.com/docs/usecontroller)
  *
  * @example
  * ```tsx
- * function Input(props) {
- *   const { field, fieldState, formState } = useController(props);
- *   return (
- *     <div>
- *       <input {...field} placeholder={props.name} />
- *       <p>{fieldState.isTouched && "Touched"}</p>
- *       <p>{formState.isSubmitted ? "submitted" : ""}</p>
- *     </div>
- *   );
- * }
+ * const { field, fieldState } = useController({ control, name: "email" });
+ * return <input {...field} />;
  * ```
  */
 export function useController<
@@ -54,21 +52,43 @@ export function useController<
   TTransformedValues = TFieldValues,
 >(
   props: UseControllerProps<TFieldValues, TName, TTransformedValues>,
+): UseControllerReturn<TFieldValues, TName>;
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  controllerProps:
+    | UseControllerProps<TFieldValues, TName, TTransformedValues>
+    | SelectionLeafControllerProps<any>,
 ): UseControllerReturn<TFieldValues, TName> {
+  const props = controllerProps as UseControllerProps<
+    TFieldValues,
+    TName,
+    TTransformedValues
+  >;
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
     TTransformedValues
   >();
   const {
-    name,
+    name: _name,
     disabled,
-    control = formControl,
+    control: _control = formControl,
     shouldUnregister,
-    defaultValue,
+    defaultValue: _defaultValue,
     exact = true,
   } = props;
+  const [control, name, scope, relativeName] = useScope(_control, _name);
+  if (!control) {
+    throw new Error('Missing control');
+  }
   const isArrayField = isNameInFieldArray(control._names.array, name);
+  const rules = scopeRules(scope, props.rules, !relativeName);
+  const defaultValue = relativeName
+    ? _defaultValue
+    : mapItems(scope, _defaultValue, true);
 
   const defaultValueMemo = React.useMemo(() => {
     const resolved = get(
@@ -77,17 +97,21 @@ export function useController<
       get(control._defaultValues, name, defaultValue),
     );
 
-    return isUndefined(resolved)
-      ? getNullAncestorValue(control, name)
-      : resolved;
+    return (
+      isUndefined(resolved) ? getNullAncestorValue(control, name) : resolved
+    ) as FieldPathValue<TFieldValues, TName>;
   }, [control, name, defaultValue]);
 
-  const value = useWatch({
+  const watchedValue = useWatch({
     control,
     name,
     defaultValue: defaultValueMemo,
     exact,
-  }) as FieldPathValue<TFieldValues, TName>;
+  });
+  const value = React.useMemo(
+    () => (relativeName ? watchedValue : mapItems(scope, watchedValue)),
+    [watchedValue, scope, relativeName],
+  );
 
   const formState = useFormState({
     control,
@@ -96,17 +120,23 @@ export function useController<
   });
 
   const _props = React.useRef(props);
-  const _proxyRef = React.useRef<any>(null);
+  const _shouldUnregister = React.useRef(shouldUnregister);
+  const _proxyRef = React.useRef<Ref | null>(null);
 
+  const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
     control.register(name, {
-      ...props.rules,
-      value,
+      ...rules,
+      value:
+        _registeredName.current === name && !get(control._fields, name)
+          ? undefined
+          : watchedValue,
       ...(isBoolean(props.disabled) ? { disabled: props.disabled } : {}),
     }),
   );
 
-  _props.current = props;
+  _registeredName.current = name;
+  _props.current = { ...props, rules };
 
   const fieldState = React.useMemo(
     () =>
@@ -140,7 +170,16 @@ export function useController<
 
   const onChange = React.useCallback(
     (event: unknown) => {
-      const value = getEventValue(event);
+      const value = (
+        relativeName
+          ? getEventValue(event)
+          : mapItems(
+              scope,
+              getEventValue(event),
+              true,
+              get(control._formValues, name),
+            )
+      ) as FieldPathValue<TFieldValues, TName>;
 
       if (!get(control._fields, name)) {
         _registerProps.current = control.register(name, {
@@ -151,29 +190,39 @@ export function useController<
 
       return _registerProps.current.onChange({
         target: {
-          value: getEventValue(event),
-          name: name as InternalFieldName,
+          value,
+          name,
         },
         type: EVENTS.CHANGE,
       });
     },
-    [name, control],
+    [name, control, scope, relativeName],
   );
 
-  const onBlur = React.useCallback(
-    () =>
-      _registerProps.current.onBlur({
-        target: {
-          value: get(control._formValues, name),
-          name: name as InternalFieldName,
-        },
-        type: EVENTS.BLUR,
-      }),
-    [name, control._formValues],
-  );
+  const onBlur = React.useCallback(() => {
+    const value: FieldPathValue<TFieldValues, TName> = get(
+      control._formValues,
+      name,
+    );
+
+    if (!get(control._fields, name)) {
+      _registerProps.current = control.register(name, {
+        ..._props.current.rules,
+        value,
+      });
+    }
+
+    return _registerProps.current.onBlur({
+      target: {
+        value,
+        name,
+      },
+      type: EVENTS.BLUR,
+    });
+  }, [name, control]);
 
   const ref = React.useCallback(
-    (elm: any) => {
+    (elm: Partial<HTMLInputElement> | null) => {
       if (elm) {
         _proxyRef.current = {
           focus: () => isFunction(elm.focus) && elm.focus(),
@@ -182,13 +231,14 @@ export function useController<
             isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
           reportValidity: () =>
             isFunction(elm.reportValidity) && elm.reportValidity(),
-        };
+        } as Ref;
       }
 
-      const field = get(control._fields, name);
+      const field: Field | undefined = get(control._fields, name);
 
       if (field && field._f && elm) {
-        field._f.ref = _proxyRef.current;
+        field._f.ref = _proxyRef.current as Ref;
+        field._f._c = true;
       }
     },
     [control._fields, name],
@@ -209,27 +259,9 @@ export function useController<
   );
 
   React.useEffect(() => {
-    const _shouldUnregisterField =
-      control._options.shouldUnregister || shouldUnregister;
+    _shouldUnregister.current = shouldUnregister;
 
-    _registerProps.current = control.register(name, {
-      ..._props.current.rules,
-      ...(isBoolean(_props.current.disabled)
-        ? { disabled: _props.current.disabled }
-        : {}),
-    });
-
-    const updateMounted = (name: InternalFieldName, value: boolean) => {
-      const field: Field = get(control._fields, name);
-
-      if (field && field._f) {
-        field._f.mount = value;
-      }
-    };
-
-    updateMounted(name, true);
-
-    if (_shouldUnregisterField) {
+    if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
           shouldUnregister
@@ -246,10 +278,51 @@ export function useController<
       set(control._defaultValues, name, value);
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
+        control._subjects.state.next({ isDirty: control._getDirty() });
       }
+    } else if (
+      !isArrayField &&
+      !isUndefined(_props.current.defaultValue) &&
+      isUndefined(get(control._defaultValues, name))
+    ) {
+      set(
+        control._defaultValues,
+        name,
+        cloneObject(_props.current.defaultValue),
+      );
+      control._subjects.state.next({
+        defaultValues:
+          control._defaultValues as FormState<TFieldValues>['defaultValues'],
+      });
     }
+  }, [control, name, isArrayField, shouldUnregister]);
 
-    !isArrayField && control.register(name);
+  React.useEffect(() => {
+    _registerProps.current = control.register(name, {
+      ..._props.current.rules,
+      ...(isBoolean(_props.current.disabled)
+        ? { disabled: _props.current.disabled }
+        : {}),
+    });
+
+    const updateMounted = (name: InternalFieldName, value: boolean) => {
+      const field: Field = get(control._fields, name);
+
+      if (field && field._f) {
+        field._f.mount = value;
+        field._f._c = value;
+      }
+    };
+
+    updateMounted(name, true);
+
+    !isArrayField &&
+      control.register(name, {
+        ..._props.current.rules,
+        ...(isBoolean(_props.current.disabled)
+          ? { disabled: _props.current.disabled }
+          : {}),
+      });
 
     if (_proxyRef.current) {
       const field: Field = get(control._fields, name);
@@ -259,15 +332,18 @@ export function useController<
     }
 
     return () => {
+      const shouldUnregisterField =
+        control._options.shouldUnregister || _shouldUnregister.current;
+
       (
         isArrayField
-          ? _shouldUnregisterField && !control._state.action
-          : _shouldUnregisterField
+          ? shouldUnregisterField && !control._state.action
+          : shouldUnregisterField
       )
         ? control.unregister(name)
         : updateMounted(name, false);
     };
-  }, [name, control, isArrayField, shouldUnregister]);
+  }, [name, control, isArrayField]);
 
   React.useEffect(() => {
     control._setDisabledField({
@@ -279,9 +355,9 @@ export function useController<
   return React.useMemo(
     () => ({
       field,
-      formState,
+      formState: scopeFormState(formState, scope, control),
       fieldState,
     }),
-    [field, formState, fieldState],
+    [field, formState, fieldState, scope, control],
   );
 }

@@ -57,6 +57,11 @@ const items: Item[] = [
     slugs: ['/default-values', '/default-values-async'],
   },
   {
+    title: 'DevTool',
+    description: 'Should show form state in the DevTool panel',
+    slugs: ['/devtool', '/devtoolDemo'],
+  },
+  {
     title: 'FormState',
     description: 'Should return correct form state in different modes',
     slugs: ['/formState/onSubmit', '/formState/onBlur', '/formState/onChange'],

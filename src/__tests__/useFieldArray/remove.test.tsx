@@ -10,14 +10,26 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
-import type { Control, DeepMap, FieldError } from '../../types';
+import type {
+  Control,
+  DeepMap,
+  FieldError,
+  UseFormRegister,
+} from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import noop from '../../utils/noop';
 
-jest.useFakeTimers();
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 let i = 0;
 
@@ -28,7 +40,62 @@ describe('remove', () => {
     i = 0;
   });
 
-  it('should update isDirty formState when item removed', () => {
+  it('not copy deleted fields onto a surviving row rendered from useWatch', async () => {
+    type FormValues = {
+      items: {
+        id: string;
+        title?: string;
+        description?: { safeString: string };
+      }[];
+    };
+    const remaining = { id: 'b', description: { safeString: 'A description' } };
+    let getValues: () => FormValues;
+
+    const App = () => {
+      const methods = useForm<FormValues>({
+        defaultValues: {
+          items: [{ id: 'a', title: 'Test Position' }, remaining],
+        },
+      });
+      getValues = methods.getValues;
+      const { remove } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+      });
+      const items = useWatch({ control: methods.control, name: 'items' });
+
+      return (
+        <>
+          {items.map((item, index) => (
+            <Controller
+              key={item.id}
+              control={methods.control}
+              name={
+                item.description
+                  ? `items.${index}.description.safeString`
+                  : `items.${index}.title`
+              }
+              render={({ field }) => <input {...field} />}
+            />
+          ))}
+          <button onClick={() => remove(0)}>remove</button>
+        </>
+      );
+    };
+
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+    });
+
+    await waitFor(() => {
+      expect(getValues!()).toEqual({ items: [remaining] });
+      expect(screen.getAllByRole('textbox')).toHaveLength(1);
+      expect(screen.getByRole('textbox')).toHaveValue('A description');
+    });
+  });
+
+  it('update isDirty formState when item removed', async () => {
     let formState: any;
     const Component = () => {
       const {
@@ -77,16 +144,20 @@ describe('remove', () => {
 
     expect(formState.isDirty).toBeFalsy();
 
-    fireEvent.click(screen.getByRole('button', { name: /append/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /append/i }));
+    });
 
-    expect(formState.isDirty).toBeTruthy();
+    await waitFor(() => expect(formState.isDirty).toBeTruthy());
 
-    fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[1]);
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[1]);
+    });
 
-    expect(formState.isDirty).toBeFalsy();
+    await waitFor(() => expect(formState.isDirty).toBeFalsy());
   });
 
-  it('should not mark unrelated fields as dirty when removing from field array', async () => {
+  it('not mark unrelated fields as dirty when removing from field array', async () => {
     let dirtyInputs = {};
     const Component = () => {
       const {
@@ -126,7 +197,9 @@ describe('remove', () => {
 
     render(<Component />);
 
-    fireEvent.click(screen.getByRole('button', { name: /remove0/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /remove0/i }));
+    });
 
     await waitFor(() => {
       expect(dirtyInputs).not.toHaveProperty('name');
@@ -134,7 +207,7 @@ describe('remove', () => {
     });
   });
 
-  it('should update isValid formState when item removed', async () => {
+  it('update isValid formState when item removed', async () => {
     let formState: any;
     const Component = () => {
       const {
@@ -187,16 +260,20 @@ describe('remove', () => {
 
     render(<Component />);
 
-    fireEvent.click(screen.getByRole('button', { name: /append/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /append/i }));
+    });
 
     expect(await screen.findByText('notValid')).toBeVisible();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[1]);
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[1]);
+    });
 
     expect(await screen.findByText('isValid')).toBeVisible();
   });
 
-  it('should remove field according index', () => {
+  it('remove field according index', async () => {
     const { result } = renderHook(() => {
       const { control } = useForm({
         defaultValues: {
@@ -209,24 +286,24 @@ describe('remove', () => {
       });
     });
 
-    act(() => {
+    await act(async () => {
       result.current.append({ value: 'test' });
     });
 
-    act(() => {
+    await act(async () => {
       result.current.remove(1);
     });
 
     expect(result.current.fields).toEqual([{ id: '0', value: 'default' }]);
 
-    act(() => {
+    await act(async () => {
       result.current.remove(0);
     });
 
     expect(result.current.fields).toEqual([]);
   });
 
-  it('should remove all field', () => {
+  it('remove all field', async () => {
     const { result } = renderHook(() => {
       const { control } = useForm({
         defaultValues: {
@@ -239,18 +316,18 @@ describe('remove', () => {
       });
     });
 
-    act(() => {
+    await act(async () => {
       result.current.append({ value: 'test' });
     });
 
-    act(() => {
+    await act(async () => {
       result.current.remove();
     });
 
     expect(result.current.fields).toEqual([]);
   });
 
-  it('should remove specific fields when index is array', () => {
+  it('remove specific fields when index is array', () => {
     const { result } = renderHook(() => {
       const { control } = useForm({
         defaultValues: {
@@ -322,7 +399,7 @@ describe('remove', () => {
     },
   );
 
-  it('should remove values from formState.touchedFields', () => {
+  it('remove values from formState.touchedFields', () => {
     let touched: any;
 
     const Component = () => {
@@ -379,7 +456,7 @@ describe('remove', () => {
     expect(touched).toEqual({ test: [] });
   });
 
-  it('should remove specific field if isValid is true', async () => {
+  it('remove specific field if isValid is true', async () => {
     const Component = () => {
       const { register, formState, control } = useForm({
         mode: VALIDATION_MODE.onChange,
@@ -443,7 +520,7 @@ describe('remove', () => {
     expect(await screen.findByText('valid')).toBeVisible();
   });
 
-  it('should remove all field if isValid is true', async () => {
+  it('remove all field if isValid is true', async () => {
     let isValid = false;
     const Component = () => {
       const { register, formState, control } = useForm({
@@ -490,7 +567,7 @@ describe('remove', () => {
     await waitFor(() => expect(isValid).toBe(true));
   });
 
-  it('should remove error', async () => {
+  it('remove error', async () => {
     let errors: any;
     const Component = () => {
       const {
@@ -546,7 +623,7 @@ describe('remove', () => {
     expect(errors.test).toBeUndefined();
   });
 
-  it('should remove nested field array error', async () => {
+  it('remove nested field array error', async () => {
     type FormValues = {
       test: {
         nested: {
@@ -645,18 +722,22 @@ describe('remove', () => {
     fireEvent.click(screen.getByRole('button', { name: /submit/i }));
     expect(await screen.findByTestId('nested-error')).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: /nested delete/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nested delete/i }));
+    });
     await waitFor(() =>
       expect(screen.queryByTestId('nested-error')).not.toBeInTheDocument(),
     );
     expect(await screen.findByText('Valid: true')).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: /nested append/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nested append/i }));
+    });
 
     expect(screen.queryByTestId('nested-error')).not.toBeInTheDocument();
   });
 
-  it('should trigger reRender when user is watching the all field array', () => {
+  it('trigger reRender when user is watching the all field array', () => {
     const watched: any[] = [];
     const Component = () => {
       const { register, watch, control } = useForm<{
@@ -701,7 +782,7 @@ describe('remove', () => {
     ]);
   });
 
-  it('should return watched value with watch API', async () => {
+  it('return watched value with watch API', async () => {
     const renderedItems: any = [];
     const Component = () => {
       const { watch, register, control } = useForm<{
@@ -767,7 +848,7 @@ describe('remove', () => {
     );
   });
 
-  it('should remove dirtyFields fields with nested field inputs', () => {
+  it('remove dirtyFields fields with nested field inputs', () => {
     const { result } = renderHook(() => {
       const { register, formState, control } = useForm({
         defaultValues: {
@@ -804,7 +885,7 @@ describe('remove', () => {
     expect(result.current.formState.dirtyFields).toEqual({});
   });
 
-  it('should remove Controller by index without error', () => {
+  it('remove Controller by index without error', () => {
     const Component = () => {
       const { control, handleSubmit } = useForm<{
         test: {
@@ -867,7 +948,7 @@ describe('remove', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
   });
 
-  it("should not reset Controller's value during remove when Field Array name is already registered", async () => {
+  it("not reset Controller's value during remove when Field Array name is already registered", async () => {
     function Component() {
       const { control, handleSubmit } = useForm({
         defaultValues: {
@@ -924,8 +1005,65 @@ describe('remove', () => {
     ).toEqual('111');
   });
 
+  it('drop dirty state for removed rows so a re-added row matching defaults is pristine', async () => {
+    type FormValues = {
+      items: { value: string }[];
+    };
+
+    const App = () => {
+      const methods = useForm<FormValues>({
+        defaultValues: { items: [{ value: 'x' }] },
+      });
+      const { fields, append, remove } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+      });
+      // Track only the form-level flag (e.g. a Save button), the way most
+      // apps do — per-field state below is read via getFieldState.
+      const { isDirty } = useFormState({ control: methods.control });
+      const fieldDirty = fields.length
+        ? methods.getFieldState('items.0.value').isDirty
+        : false;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <Controller
+              key={field.id}
+              control={methods.control}
+              name={`items.${index}.value` as const}
+              render={({ field: { ...rest } }) => <input {...rest} />}
+            />
+          ))}
+          <p>{`form-dirty:${isDirty}`}</p>
+          <p>{`field-dirty:${fieldDirty}`}</p>
+          <button type="button" onClick={() => remove(0)}>
+            remove
+          </button>
+          <button type="button" onClick={() => append({ value: 'x' })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'changed' },
+    });
+
+    expect(screen.getByText('field-dirty:true')).toBeVisible();
+
+    fireEvent.click(screen.getByText('remove'));
+    fireEvent.click(screen.getByText('append'));
+
+    expect(screen.getByText('form-dirty:false')).toBeVisible();
+    expect(screen.getByText('field-dirty:false')).toBeVisible();
+  });
+
   describe('with resolver', () => {
-    it('should invoke resolver when formState.isValid true', async () => {
+    it('invoke resolver when formState.isValid true', async () => {
       const resolver = jest.fn().mockReturnValue({});
 
       const { result } = renderHook(() => {
@@ -955,7 +1093,7 @@ describe('remove', () => {
       );
     });
 
-    it('should not invoke resolver when formState.isValid false', () => {
+    it('not invoke resolver when formState.isValid false', () => {
       const resolver = jest.fn().mockReturnValue({});
 
       const { result } = renderHook(() => {
@@ -977,7 +1115,7 @@ describe('remove', () => {
       expect(resolver).toHaveBeenCalled();
     });
 
-    it('should remove the first index correctly', async () => {
+    it('remove the first index correctly', async () => {
       let output: unknown;
 
       type FormValues = {
@@ -1071,7 +1209,7 @@ describe('remove', () => {
       );
     });
 
-    it('should always place array root validation error under root key after remove', async () => {
+    it('always place array root validation error under root key after remove', async () => {
       const arrayRootError = {
         type: 'min',
         message: 'Need at least 1 item',
@@ -1114,7 +1252,7 @@ describe('remove', () => {
     });
   });
 
-  it('should remove correct value with async reset', async () => {
+  it('remove correct value with async reset', async () => {
     let output = {};
 
     function App() {
@@ -1193,7 +1331,7 @@ describe('remove', () => {
     );
   });
 
-  it('should not omit keyName when provided', async () => {
+  it('not omit keyName when provided', async () => {
     type FormValues = {
       test: {
         test: string;
@@ -1247,7 +1385,7 @@ describe('remove', () => {
     ).toBeVisible();
   });
 
-  it('should not omit keyName when provided and defaultValue is empty', async () => {
+  it('not omit keyName when provided and defaultValue is empty', async () => {
     type FormValues = {
       test: {
         test: string;
@@ -1312,7 +1450,7 @@ describe('remove', () => {
     ).toBeVisible();
   });
 
-  it('should not leave empty objects in watched values when removing from field array with values prop', async () => {
+  it('not leave empty objects in watched values when removing from field array with values prop', async () => {
     type FormValues = {
       items: { name: string; text: string }[];
     };
@@ -1424,7 +1562,7 @@ describe('remove', () => {
     }
   });
 
-  it('should not re-insert removed items when using values prop with keepDirtyValues', async () => {
+  it('not re-insert removed items when using values prop with keepDirtyValues', async () => {
     type FormValues = {
       test: { value?: string }[];
     };
@@ -1505,7 +1643,7 @@ describe('remove', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
   });
 
-  it('should not resize nested arrays when index-keyed children render the pre-remove arrangement', async () => {
+  it('not resize nested arrays when index-keyed children render the pre-remove arrangement', async () => {
     type NestedFormValues = {
       steps: { approvers: { value: string }[] }[];
     };
@@ -1573,7 +1711,7 @@ describe('remove', () => {
     ).toEqual([2, 1]);
   });
 
-  it('should not resurrect removed items when the list itself renders from useWatch', async () => {
+  it('not resurrect removed items when the list itself renders from useWatch', async () => {
     type NestedFormValues = {
       steps: { approvers: { value: string }[] }[];
     };
@@ -1642,7 +1780,7 @@ describe('remove', () => {
     ).toEqual([2, 1]);
   });
 
-  it('should treat a controlled field staged at a vacated index as the stale arrangement', async () => {
+  it('treat a controlled field staged at a vacated index as the stale arrangement', async () => {
     type FormValues = { test: { value: string }[] };
 
     let getValues: () => unknown = () => ({});
@@ -1701,5 +1839,272 @@ describe('remove', () => {
     expect(getValues()).toEqual({
       test: [{ value: 't0' }, { value: 't1' }],
     });
+  });
+
+  // `errors` and `dirtyFields` are re-indexed by _setFieldArray whether or not
+  // anything is subscribed to them, but `touchedFields` was gated behind
+  // _isTracked('touchedFields'). Touched flags are recorded on blur regardless
+  // of subscription, and getFieldState() reads them, so an unsubscribed form
+  // ended up reporting the touched flag against the wrong row after remove().
+  describe('touched fields re-indexing', () => {
+    const Component = ({ subscribe }: { subscribe: boolean }) => {
+      const { register, control, getFieldState, formState } = useForm<{
+        test: { value: string }[];
+      }>({
+        defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+      });
+      const { fields, remove } = useFieldArray({ control, name: 'test' });
+
+      if (subscribe) {
+        void formState.touchedFields;
+      }
+
+      return (
+        <div>
+          {fields.map((field, i) => (
+            <input
+              key={field.id}
+              {...register(`test.${i}.value` as const)}
+              placeholder={`test-${i}`}
+            />
+          ))}
+          <button type="button" onClick={() => remove(0)}>
+            remove
+          </button>
+          <p>{`touched0:${
+            getFieldState('test.0.value').isTouched ? 'yes' : 'no'
+          }`}</p>
+        </div>
+      );
+    };
+
+    const touchSecondRowThenRemoveFirst = async () => {
+      await act(async () => {
+        fireEvent.blur(screen.getByPlaceholderText('test-1'), {
+          target: { value: 'b' },
+        });
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+      });
+    };
+
+    it('move the touched flag onto the remaining row when subscribed', async () => {
+      render(<Component subscribe={true} />);
+
+      await touchSecondRowThenRemoveFirst();
+
+      expect(screen.getByText(/^touched0:/).textContent).toEqual(
+        'touched0:yes',
+      );
+    });
+
+    it('move the touched flag onto the remaining row when not subscribed', async () => {
+      render(<Component subscribe={false} />);
+
+      await touchSecondRowThenRemoveFirst();
+
+      expect(screen.getByText(/^touched0:/).textContent).toEqual(
+        'touched0:yes',
+      );
+    });
+  });
+
+  it.each([{ indexes: [0, -1] }, { indexes: [-1, 2, 0] }])(
+    'resolve $indexes against the original rows before removing them',
+    ({ indexes }) => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            test: [{ value: 'a' }, { value: 'b' }, { value: 'c' }],
+          },
+        });
+        return useFieldArray({ control: form.control, name: 'test' });
+      });
+      const middle = result.current.fields[1];
+      const original = [...indexes];
+
+      act(() => result.current.remove(indexes));
+
+      expect(result.current.fields).toEqual([middle]);
+      expect(indexes).toEqual(original);
+    },
+  );
+
+  it('keep errors and touched state on earlier rows when removing the last row', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+      });
+      const { remove } = useFieldArray({ control: form.control, name: 'test' });
+      return { form, remove };
+    });
+    const { form, remove } = result.current;
+    act(() => {
+      form.setValue('test.0.value', 'a', { shouldTouch: true });
+      form.setError('test.0.value', { type: 'required' });
+    });
+    act(() => remove(-1));
+
+    expect(form.getFieldState('test.0.value')).toMatchObject({
+      error: { type: 'required' },
+      isTouched: true,
+    });
+    expect(form.getValues('test')).toEqual([{ value: 'a' }]);
+  });
+
+  it('ignore duplicated indexes and keep the passed indexes unchanged', () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: { value: string }[] }>({
+        defaultValues: {
+          test: [
+            { value: 'a' },
+            { value: 'b' },
+            { value: 'c' },
+            { value: 'd' },
+          ],
+        },
+      });
+      const fieldArray = useFieldArray({ control: form.control, name: 'test' });
+
+      return { form, fieldArray };
+    });
+    const indexes = [3, 1, 1];
+
+    act(() => result.current.fieldArray.remove(indexes));
+
+    expect(indexes).toEqual([3, 1, 1]);
+    expect(result.current.form.getValues()).toEqual({
+      test: [{ value: 'a' }, { value: 'c' }],
+    });
+  });
+
+  describe('with rules on the field array', () => {
+    type FormValues = { items: { value: string }[] };
+
+    const Row = React.memo(function Row({
+      index,
+      register,
+    }: {
+      index: number;
+      register: UseFormRegister<FormValues>;
+    }) {
+      return (
+        <input {...register(`items.${index}.value`, { required: true })} />
+      );
+    });
+
+    it('keep validating the remaining rows when they do not re-render', async () => {
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const { register, control, handleSubmit } = useForm<FormValues>({
+          defaultValues: { items: [{ value: '' }, { value: 'b' }] },
+        });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'items',
+          rules: { minLength: 1 },
+        });
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            {fields.map((field, index) => (
+              <Row key={field.id} index={index} register={register} />
+            ))}
+            <button type="button" onClick={() => remove(1)}>
+              remove
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { label: 'without rules', outerRules: undefined },
+      { label: 'with rules', outerRules: { minLength: 1 } },
+    ])(
+      'not validate the nested field arrays of a removed row when the outer array is $label',
+      async ({ outerRules }) => {
+        type CartValues = {
+          cart: { name: string; variants: { size: string }[] }[];
+        };
+
+        const Variants = ({
+          control,
+          index,
+        }: {
+          control: Control<CartValues>;
+          index: number;
+        }) => {
+          useFieldArray({
+            control,
+            name: `cart.${index}.variants`,
+            rules: {
+              validate: (variants) => !!variants?.length || 'add a variant',
+            },
+          });
+
+          return null;
+        };
+
+        const onSubmit = jest.fn();
+        let isValid = false;
+
+        const App = () => {
+          const { control, handleSubmit, formState } = useForm<CartValues>({
+            mode: 'onChange',
+            defaultValues: {
+              cart: [
+                { name: 'a', variants: [{ size: 's' }] },
+                { name: 'b', variants: [{ size: 'm' }] },
+                { name: 'c', variants: [{ size: 'l' }] },
+              ],
+            },
+          });
+          const { fields, remove } = useFieldArray({
+            control,
+            name: 'cart',
+            rules: outerRules,
+          });
+          isValid = formState.isValid;
+
+          return (
+            <form onSubmit={handleSubmit(onSubmit)}>
+              {fields.map((field, index) => (
+                <Variants key={field.id} control={control} index={index} />
+              ))}
+              <button type="button" onClick={() => remove(2)}>
+                remove
+              </button>
+              <button>submit</button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+        });
+
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+        expect(isValid).toBe(true);
+      },
+    );
   });
 });

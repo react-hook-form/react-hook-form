@@ -1,6 +1,7 @@
 import type { FieldValues } from '../types';
 
 import isDateObject from './isDateObject';
+import isFileList from './isFileList';
 import { isObjectType } from './isObject';
 
 const isFileLike = (value: unknown) =>
@@ -15,7 +16,8 @@ export const flatten = (obj: FieldValues) => {
       isObjectType(obj[key]) &&
       obj[key] !== null &&
       !isDateObject(obj[key]) &&
-      !isFileLike(obj[key])
+      !isFileLike(obj[key]) &&
+      !isFileList(obj[key])
     ) {
       const nested = flatten(obj[key]);
 

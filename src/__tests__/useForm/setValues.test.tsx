@@ -5,13 +5,69 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 
 describe('setValues', () => {
-  it('should batch update multiple values', async () => {
+  it('validate unchanged values when shouldValidate is enabled', async () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { email: '' } }),
+    );
+    result.current.register('email', { required: 'Email is required' });
+    expect(result.current.formState.errors).toEqual({});
+
+    await act(async () => {
+      result.current.setValues({ email: '' }, { shouldValidate: true });
+    });
+
+    expect(result.current.formState.errors.email?.message).toBe(
+      'Email is required',
+    );
+  });
+
+  it('touch unchanged values when shouldTouch is enabled', async () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { email: '' } }),
+    );
+    result.current.register('email');
+    expect(result.current.formState.touchedFields).toEqual({});
+
+    await act(async () => {
+      result.current.setValues({ email: '' }, { shouldTouch: true });
+    });
+
+    expect(result.current.formState.touchedFields).toEqual({ email: true });
+  });
+
+  it('update dirty state for unchanged values when shouldDirty is enabled', async () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { email: '' } }),
+    );
+    result.current.register('email');
+    expect(result.current.formState.isDirty).toBe(false);
+    expect(result.current.formState.dirtyFields).toEqual({});
+
+    await act(async () => {
+      result.current.setValue('email', 'user@example.com');
+    });
+    expect(result.current.formState.isDirty).toBe(false);
+
+    await act(async () => {
+      result.current.setValues(
+        { email: 'user@example.com' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({ email: true });
+  });
+
+  it('batch update multiple values', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -31,7 +87,7 @@ describe('setValues', () => {
     });
   });
 
-  it('should support function updater', async () => {
+  it('support function updater', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -51,7 +107,7 @@ describe('setValues', () => {
     });
   });
 
-  it('should not notify subscribers when batch values are unchanged', async () => {
+  it('not notify subscribers when batch values are unchanged', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -78,7 +134,7 @@ describe('setValues', () => {
     expect(valueNotifications).toHaveLength(0);
   });
 
-  it('should notify subscribers only once for batch update', async () => {
+  it('notify subscribers only once for batch update', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -110,7 +166,7 @@ describe('setValues', () => {
     expect(valueNotifications).toHaveLength(1);
   });
 
-  it('should notify the batch update as a whole-form change (no stale name/type)', async () => {
+  it('notify the batch update as a whole-form change (no stale name/type)', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -155,7 +211,7 @@ describe('setValues', () => {
     expect(terminal.values).toEqual({ a: '10', b: '20' });
   });
 
-  it('should update controlled input value when setValues is called', async () => {
+  it('update controlled input value when setValues is called', async () => {
     const Component = () => {
       const { control, setValues } = useForm({
         defaultValues: {
@@ -193,7 +249,7 @@ describe('setValues', () => {
     expect(screen.getByRole('textbox')).toHaveValue('111');
   });
 
-  it('should update registered input value when setValues is called', async () => {
+  it('update registered input value when setValues is called', async () => {
     const Component = () => {
       const { register, setValues } = useForm({
         defaultValues: {
@@ -227,7 +283,7 @@ describe('setValues', () => {
     expect(screen.getByRole('textbox')).toHaveValue('111');
   });
 
-  it('should not leave a stale element behind when setValues shrinks a field array', async () => {
+  it('not leave a stale element behind when setValues shrinks a field array', async () => {
     const { result } = renderHook(() =>
       useForm<{ test: { name: string }[] }>({
         defaultValues: {
@@ -251,7 +307,7 @@ describe('setValues', () => {
     });
   });
 
-  it('should handle setValues shrinking a field array down to empty', async () => {
+  it('handle setValues shrinking a field array down to empty', async () => {
     const { result } = renderHook(() =>
       useForm<{ test: { name: string }[] }>({
         defaultValues: {
@@ -272,7 +328,7 @@ describe('setValues', () => {
     expect(result.current.getValues()).toEqual({ test: [] });
   });
 
-  it('should still propagate an explicitly set undefined value to a mounted field', async () => {
+  it('still propagate an explicitly set undefined value to a mounted field', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: string | undefined; b: string }>({
         defaultValues: { a: '1', b: '2' },
@@ -292,7 +348,7 @@ describe('setValues', () => {
     expect(result.current.getValues()).toEqual({ a: undefined, b: '2' });
   });
 
-  it('should update deep nested registered input values when setValues is called', async () => {
+  it('update deep nested registered input values when setValues is called', async () => {
     const Component = () => {
       const { register, setValues } = useForm({
         defaultValues: {
@@ -339,7 +395,7 @@ describe('setValues', () => {
     expect(screen.getByLabelText('city')).toHaveValue('New York');
   });
 
-  it('should preserve object references for untouched values instead of deep cloning per field', async () => {
+  it('not keep a reference to the values passed in', async () => {
     type FormValues = {
       a: { nested: string };
       b: { nested: string };
@@ -364,13 +420,75 @@ describe('setValues', () => {
     const values = result.current.getValues();
 
     expect(values).toEqual({ a: { nested: '10' }, b: { nested: '20' } });
-    // setValues must not deep-clone each field via the internal setValue call,
-    // so the exact objects passed in are kept by reference.
-    expect(values.a).toBe(nextA);
-    expect(values.b).toBe(nextB);
+    expect(values.a).not.toBe(nextA);
+    expect(values.b).not.toBe(nextB);
   });
 
-  it('should emit exactly one state notification for a setValues batch', async () => {
+  it('not mutate the values passed in when a nested field changes afterwards', async () => {
+    const nextValues = { user: { name: 'John' } };
+
+    const Component = () => {
+      const { register, setValues } = useForm({
+        defaultValues: { user: { name: '' } },
+      });
+
+      return (
+        <>
+          <input {...register('user.name')} aria-label="name" />
+          <button type="button" onClick={() => setValues(nextValues)}>
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    });
+
+    fireEvent.change(screen.getByLabelText('name'), {
+      target: { value: 'Jane' },
+    });
+
+    expect(screen.getByLabelText('name')).toHaveValue('Jane');
+    expect(nextValues).toEqual({ user: { name: 'John' } });
+  });
+
+  it('accept frozen values for a nested registered field', async () => {
+    const Component = () => {
+      const { register, setValues } = useForm({
+        defaultValues: { user: { name: '' } },
+      });
+
+      return (
+        <>
+          <input {...register('user.name')} aria-label="name" />
+          <button
+            type="button"
+            onClick={() =>
+              setValues(
+                Object.freeze({ user: Object.freeze({ name: 'John' }) }),
+              )
+            }
+          >
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveValue('John');
+  });
+
+  it('emit exactly one state notification for a setValues batch', async () => {
     const { result } = renderHook(() =>
       useForm<{ a: { nested: string }; b: string }>({
         defaultValues: { a: { nested: '1' }, b: 'x' },
@@ -399,7 +517,7 @@ describe('setValues', () => {
     expect(deliveredValues[0]).toEqual({ a: { nested: '10' }, b: 'y' });
   });
 
-  it('should propagate shouldValidate option to trigger validation and update isValid', async () => {
+  it('propagate shouldValidate option to trigger validation and update isValid', async () => {
     const { result } = renderHook(() =>
       useForm<{ firstName: string }>({
         defaultValues: { firstName: '' },
@@ -425,7 +543,7 @@ describe('setValues', () => {
     expect(result.current.getValues().firstName).toBe('John');
   });
 
-  it('should propagate shouldDirty and shouldTouch options', async () => {
+  it('propagate shouldDirty and shouldTouch options', async () => {
     const { result } = renderHook(() =>
       useForm<{ firstName: string; lastName: string }>({
         defaultValues: { firstName: '', lastName: '' },
@@ -457,7 +575,7 @@ describe('setValues', () => {
     });
   });
 
-  it('should clear errors and update isValid when revalidating with setValues', async () => {
+  it('clear errors and update isValid when revalidating with setValues', async () => {
     const { result } = renderHook(() =>
       useForm<{ email: string }>({
         defaultValues: { email: '' },
@@ -510,7 +628,7 @@ describe('setValues', () => {
     expect(result.current.getValues().email).toBe('test@example.com');
   });
 
-  it('should validate multiple fields and update isValid correctly', async () => {
+  it('validate multiple fields and update isValid correctly', async () => {
     const { result } = renderHook(() =>
       useForm<{ username: string; email: string; age: number }>({
         defaultValues: { username: '', email: '', age: 0 },
@@ -573,7 +691,7 @@ describe('setValues', () => {
     expect(result.current.formState.errors.username).toBeDefined();
   });
 
-  it('should update a multiple select registered under an array value', async () => {
+  it('update a multiple select registered under an array value', async () => {
     const Component = () => {
       const { register, setValues } = useForm<{ tags: string[] }>({
         defaultValues: { tags: ['a'] },
@@ -606,7 +724,7 @@ describe('setValues', () => {
     ).toEqual(['b', 'c']);
   });
 
-  it('should update a checkbox group registered under an array value', async () => {
+  it('update a checkbox group registered under an array value', async () => {
     const Component = () => {
       const { register, setValues } = useForm<{ choices: string[] }>({
         defaultValues: { choices: ['a'] },
@@ -643,7 +761,7 @@ describe('setValues', () => {
     expect(screen.getByLabelText('b')).toBeChecked();
   });
 
-  it('should clear a multiple select when an empty array is provided', async () => {
+  it('clear a multiple select when an empty array is provided', async () => {
     const Component = () => {
       const { register, setValues } = useForm<{ tags: string[] }>({
         defaultValues: { tags: ['a'] },
@@ -673,7 +791,7 @@ describe('setValues', () => {
     expect(select.selectedOptions).toHaveLength(0);
   });
 
-  it('should not validate when shouldValidate is not provided', async () => {
+  it('not validate when shouldValidate is not provided', async () => {
     const { result } = renderHook(() =>
       useForm<{ firstName: string }>({
         defaultValues: { firstName: '' },
@@ -698,5 +816,365 @@ describe('setValues', () => {
     expect(result.current.getValues().firstName).toBe('John');
     // isValid might still be false because validation wasn't re-run
     expect(result.current.formState.isValid).toBe(false);
+  });
+
+  it('render the rows of a field array grown by setValues', async () => {
+    const App = () => {
+      const { register, control, setValues } = useForm<{
+        items: { name: string }[];
+      }>({
+        defaultValues: { items: [{ name: 'a' }] },
+      });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.name`)} />
+          ))}
+          <button
+            type="button"
+            onClick={() => setValues({ items: [{ name: 'x' }, { name: 'y' }] })}
+          >
+            load
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findAllByRole('textbox')).toHaveLength(2);
+    expect(screen.getAllByRole('textbox')[1]).toHaveValue('y');
+  });
+
+  it('keep the field array ids when setValues leaves the array unchanged (#14102)', () => {
+    const { result } = renderHook(() => {
+      const { setValues, control } = useForm({
+        defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return { setValues, fields };
+    });
+    const ids = result.current.fields.map((field) => field.id);
+
+    act(() => {
+      result.current.setValues((values) => ({ ...values, note: 'x' }));
+    });
+
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+  });
+
+  it('validate the rules of an unchanged field array with shouldValidate', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { note: '', items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { fields } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+        rules: { minLength: { value: 3, message: 'at least 3 items' } },
+      });
+
+      return { methods, fields, errors: methods.formState.errors };
+    });
+
+    const ids = result.current.fields.map((field) => field.id);
+
+    await act(async () => {
+      result.current.methods.setValues((values) => ({ ...values, note: 'x' }), {
+        shouldValidate: true,
+      });
+    });
+
+    expect(result.current.fields.map((field) => field.id)).toEqual(ids);
+    expect(result.current.errors.items?.root?.message).toBe('at least 3 items');
+  });
+
+  it('remove the rows of a field array shrunk by setValues', async () => {
+    const onSubmit = jest.fn();
+    const App = () => {
+      const { register, control, setValues, handleSubmit } = useForm<{
+        items: { name: string }[];
+      }>({
+        defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.name`)} />
+          ))}
+          <button
+            type="button"
+            onClick={() => setValues({ items: [{ name: 'x' }] })}
+          >
+            load
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'load' }));
+
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+
+    fireEvent.input(screen.getByRole('textbox'), {
+      target: { value: 'typed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        { items: [{ name: 'typed' }] },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('validate a field array with rules once when setValues resizes it', async () => {
+    const validate = jest.fn(() => true);
+    const App = () => {
+      const { register, control, setValues } = useForm<{
+        items: { name: string }[];
+      }>({
+        defaultValues: { items: [{ name: 'a' }] },
+      });
+      const { fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { validate },
+      });
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.name`)} />
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setValues(
+                { items: [{ name: 'x' }, { name: 'y' }] },
+                { shouldValidate: true },
+              )
+            }
+          >
+            load
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findAllByRole('textbox')).toHaveLength(2);
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(1));
+  });
+
+  it('mark the form dirty when shouldDirty fills an empty field array', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm<{ items: { name: string }[] }>({
+        defaultValues: { items: [] },
+      });
+      useFieldArray({ control: methods.control, name: 'items' });
+      methods.formState.isDirty;
+      methods.formState.dirtyFields;
+      return methods;
+    });
+
+    await act(async () => {
+      result.current.setValues(
+        { items: [{ name: 'x' }] },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({
+      items: [{ name: true }],
+    });
+    expect(result.current.formState.isDirty).toBe(true);
+  });
+
+  it.each([false, true])(
+    'track unregistered values when shouldDirty is set (mounted sibling: %s)',
+    async (mountedSibling) => {
+      const { result } = renderHook(() => {
+        const methods = useForm({
+          defaultValues: { firstStep: 'before', nextStep: 'before' },
+        });
+        if (mountedSibling) methods.register('firstStep');
+        methods.formState.isDirty;
+        methods.formState.dirtyFields;
+        return methods;
+      });
+
+      await act(async () => {
+        result.current.setValues(
+          { firstStep: 'before', nextStep: 'after' },
+          { shouldDirty: true },
+        );
+      });
+
+      expect(result.current.getValues('nextStep')).toBe('after');
+      expect(result.current.formState.isDirty).toBe(true);
+      expect(result.current.formState.dirtyFields).toEqual({ nextStep: true });
+
+      await act(async () => {
+        result.current.setValues(
+          { firstStep: 'before', nextStep: 'before' },
+          { shouldDirty: true },
+        );
+      });
+
+      expect(result.current.formState.isDirty).toBe(false);
+      expect(result.current.formState.dirtyFields).toEqual({});
+    },
+  );
+
+  it.each([undefined, false])(
+    'keep dirty state unchanged with shouldDirty=%s for unregistered values',
+    async (shouldDirty) => {
+      const { result } = renderHook(() => {
+        const methods = useForm({ defaultValues: { draft: 'before' } });
+        methods.formState.isDirty;
+        methods.formState.dirtyFields;
+        return methods;
+      });
+
+      await act(async () => {
+        result.current.setValues({ draft: 'after' }, { shouldDirty });
+      });
+
+      expect(result.current.getValues('draft')).toBe('after');
+      expect(result.current.formState.isDirty).toBe(false);
+      expect(result.current.formState.dirtyFields).toEqual({});
+    },
+  );
+  it.each(['isDirty', 'dirtyFields'] as const)(
+    'updates an unregistered value with only %s subscribed',
+    async (subscription) => {
+      const { result } = renderHook(() => {
+        const methods = useForm({
+          defaultValues: { draft: 'before', other: '' },
+        });
+        methods.formState[subscription];
+        return methods;
+      });
+      await act(async () => {
+        result.current.setValues({ draft: 'after' }, { shouldDirty: true });
+      });
+      expect(result.current.formState[subscription]).toEqual(
+        subscription === 'isDirty' ? true : { draft: true },
+      );
+      await act(async () => {
+        result.current.setValues({ draft: 'before' }, { shouldDirty: true });
+      });
+      expect(result.current.formState[subscription]).toEqual(
+        subscription === 'isDirty' ? false : {},
+      );
+    },
+  );
+
+  it('updates only the supplied subtree and preserves unrelated dirty fields', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: { profile: { city: 'before', name: 'same' }, other: '' },
+      });
+      methods.formState.isDirty;
+      methods.formState.dirtyFields;
+      return methods;
+    });
+    await act(async () => {
+      result.current.setValues({ other: 'dirty' }, { shouldDirty: true });
+      result.current.setValues(
+        { profile: { city: 'after', name: 'same' } },
+        { shouldDirty: true },
+      );
+    });
+    expect(result.current.formState.dirtyFields).toEqual({
+      profile: { city: true },
+      other: true,
+    });
+    await act(async () => {
+      result.current.setValues(
+        { profile: { city: 'before', name: 'same' } },
+        { shouldDirty: true },
+      );
+    });
+    expect(result.current.formState.dirtyFields).toEqual({ other: true });
+    expect(result.current.formState.isDirty).toBe(true);
+    await act(async () => {
+      result.current.setValues({ other: '' }, { shouldDirty: true });
+    });
+    expect(result.current.formState.dirtyFields).toEqual({});
+    expect(result.current.formState.isDirty).toBe(false);
+  });
+
+  it('tracks nested unregistered arrays and clears removed values', async () => {
+    const { result } = renderHook(() => {
+      const methods = useForm({
+        defaultValues: {
+          items: [{ value: 'before' }],
+          optional: 'before' as string | undefined,
+        },
+      });
+      methods.formState.isDirty;
+      methods.formState.dirtyFields;
+      return methods;
+    });
+    await act(async () => {
+      result.current.setValues(
+        { items: [{ value: 'after' }], optional: undefined },
+        { shouldDirty: true },
+      );
+    });
+    expect(result.current.formState.dirtyFields).toEqual({
+      items: [{ value: true }],
+      optional: true,
+    });
+    await act(async () => {
+      result.current.setValues(
+        { items: [{ value: 'before' }], optional: 'before' },
+        { shouldDirty: true },
+      );
+    });
+    expect(result.current.formState.dirtyFields).toEqual({});
+    expect(result.current.formState.isDirty).toBe(false);
+  });
+
+  it('notify dirty-state subscribers once for a batch of unregistered values', () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { first: '', second: '' } }),
+    );
+    const callback = jest.fn();
+    const unsubscribe = result.current.subscribe({
+      formState: { values: true, isDirty: true, dirtyFields: true },
+      callback,
+    });
+
+    act(() => {
+      result.current.setValues(
+        { first: 'one', second: 'two' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      isDirty: true,
+      dirtyFields: { first: true, second: true },
+      values: { first: 'one', second: 'two' },
+    });
+    unsubscribe();
   });
 });

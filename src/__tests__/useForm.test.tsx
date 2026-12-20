@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   renderHook,
+  type RenderHookOptions,
   screen,
   waitFor,
   waitForElementToBeRemoved,
@@ -20,6 +21,7 @@ import type {
   ResolverResult,
   SubmitHandler,
   UseFormGetFieldState,
+  UseFormProps,
   UseFormRegister,
   UseFormReturn,
   UseFormUnregister,
@@ -36,7 +38,13 @@ import {
   useFormState,
 } from '../';
 
-jest.useFakeTimers();
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 // Activity is a React 19.2+ API. Only run Activity-dependent tests when the
 // installed React actually provides it.
@@ -49,7 +57,7 @@ const itWithActivity = Activity ? it : it.skip;
 
 describe('useForm', () => {
   describe('when component unMount', () => {
-    it('should call unSubscribe', () => {
+    it('call unSubscribe', () => {
       const { result, unmount } = renderHook(() => useForm<{ test: string }>());
 
       result.current.register('test');
@@ -58,7 +66,7 @@ describe('useForm', () => {
       expect(result.current.getValues()).toEqual({});
     });
 
-    it('should remain array field values when inputs gets unmounted', () => {
+    it('remain array field values when inputs gets unmounted', () => {
       const { result, unmount } = renderHook(() =>
         useForm<{ test: string[] }>(),
       );
@@ -74,7 +82,7 @@ describe('useForm', () => {
       });
     });
 
-    it('should not unregister errors when unmounted', async () => {
+    it('not unregister errors when unmounted', async () => {
       const { result, unmount } = renderHook(() =>
         useForm<{
           test: string;
@@ -98,7 +106,7 @@ describe('useForm', () => {
       expect(result.current.formState.errors.test).toBeDefined();
     });
 
-    it('should only unregister errors when unregister method invoked', async () => {
+    it('only unregister errors when unregister method invoked', async () => {
       const { result } = renderHook(() =>
         useForm<{
           test: string;
@@ -124,7 +132,7 @@ describe('useForm', () => {
       expect(result.current.formState.errors.test).not.toBeDefined();
     });
 
-    it('should not unregister touched', () => {
+    it('not unregister touched', () => {
       let formState: any;
       const Component = () => {
         const { register, formState: tempFormState } = useForm<{
@@ -157,7 +165,7 @@ describe('useForm', () => {
       expect(formState.isDirty).toBeFalsy();
     });
 
-    it('should update dirtyFields during unregister', () => {
+    it('update dirtyFields during unregister', () => {
       let formState: any;
       const Component = () => {
         const { register, formState: tempFormState } = useForm<{
@@ -187,7 +195,7 @@ describe('useForm', () => {
       expect(formState.isDirty).toBeTruthy();
     });
 
-    it('should only validate input which are mounted even with shouldUnregister: false', async () => {
+    it('only validate input which are mounted even with shouldUnregister: false', async () => {
       const Component = () => {
         const [show, setShow] = React.useState(true);
         const {
@@ -269,7 +277,7 @@ describe('useForm', () => {
         );
       };
 
-      it('should remove and unregister inputs when inputs gets unmounted', async () => {
+      it('remove and unregister inputs when inputs gets unmounted', async () => {
         let submittedData: FormValues;
 
         const Component = () => {
@@ -328,7 +336,7 @@ describe('useForm', () => {
       });
     });
 
-    it('should not mutate defaultValues', () => {
+    it('not mutate defaultValues', () => {
       const defaultValues = {
         test: {
           test: '123',
@@ -388,7 +396,7 @@ describe('useForm', () => {
       });
     });
 
-    it('should not register or shallow defaultValues into submission data', () => {
+    it('not register or shallow defaultValues into submission data', () => {
       let data = {};
 
       const App = () => {
@@ -416,7 +424,7 @@ describe('useForm', () => {
       expect(data).toEqual({});
     });
 
-    it('should keep validation during unmount', async () => {
+    it('keep validation during unmount', async () => {
       const onSubmit = jest.fn();
 
       function Component() {
@@ -478,7 +486,7 @@ describe('useForm', () => {
       expect(screen.getByText('max length')).toBeVisible();
     });
 
-    it('should only unregister inputs when all checkboxes are unmounted', async () => {
+    it('only unregister inputs when all checkboxes are unmounted', async () => {
       let result: Record<string, string> | undefined = undefined;
 
       const Component = () => {
@@ -528,7 +536,7 @@ describe('useForm', () => {
   });
 
   describe('when errors changes', () => {
-    it('should display the latest error message', async () => {
+    it('display the latest error message', async () => {
       const Form = () => {
         const {
           register,
@@ -577,7 +585,7 @@ describe('useForm', () => {
       await waitFor(() => expect(span.textContent).toBe('data'));
     });
 
-    it('should display the latest error message with errors prop', () => {
+    it('display the latest error message with errors prop', () => {
       const Form = () => {
         type FormValues = {
           test1: string;
@@ -629,7 +637,7 @@ describe('useForm', () => {
       expect(test1Input).toHaveFocus();
     });
 
-    it("shouldn't focus the input of the error defined in the errors prop if shouldFocusError is false", () => {
+    it('not focus the input of the error defined in the errors prop if shouldFocusError is false', () => {
       const formErrors = {
         test1: { type: 'test1', message: 'test1 error' },
       };
@@ -657,6 +665,241 @@ describe('useForm', () => {
       const alert1 = screen.getAllByRole('alert')[0];
       expect(alert1.textContent).toBe('test1 error');
       expect(renderRes.baseElement).toHaveFocus();
+    });
+
+    it('recompute isValid when the errors prop is emptied', async () => {
+      type FormValues = { test1: string };
+
+      const Form = ({ errors }: { errors: FieldErrors<FormValues> }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { test1: 'value' },
+          errors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input {...register('test1', { required: true })} type="text" />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </div>
+        );
+      };
+
+      const { rerender } = render(<Form errors={{}} />);
+
+      await waitFor(() => expect(screen.getByText('valid')).toBeVisible());
+
+      rerender(
+        <Form errors={{ test1: { type: 'server', message: 'taken' } }} />,
+      );
+
+      await waitFor(() => expect(screen.getByText('invalid')).toBeVisible());
+
+      rerender(<Form errors={{}} />);
+
+      await waitFor(() => expect(screen.getByText('valid')).toBeVisible());
+    });
+
+    it('keep isValid false while the errors prop holds an error', async () => {
+      type FormValues = { test1: string };
+
+      const Form = ({ errors }: { errors: FieldErrors<FormValues> }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { test1: 'value' },
+          errors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input {...register('test1', { required: true })} type="text" />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </div>
+        );
+      };
+
+      render(<Form errors={{ test1: { type: 'server', message: 'taken' } }} />);
+
+      await waitFor(() => expect(screen.getByText('invalid')).toBeVisible());
+    });
+
+    it('keep isValid false when the errors prop is emptied but the rules still fail', async () => {
+      type FormValues = { test1: string };
+
+      const Form = ({ errors }: { errors: FieldErrors<FormValues> }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { test1: '' },
+          errors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input {...register('test1', { required: true })} type="text" />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </div>
+        );
+      };
+
+      const { rerender } = render(
+        <Form errors={{ test1: { type: 'server', message: 'taken' } }} />,
+      );
+
+      await waitFor(() => expect(screen.getByText('invalid')).toBeVisible());
+
+      rerender(<Form errors={{}} />);
+
+      await waitFor(() => expect(screen.getByText('invalid')).toBeVisible());
+    });
+
+    it('not mutate the errors prop when validation adds or clears an error', async () => {
+      type FormValues = { email: string; name: string };
+      const serverErrors: FieldErrors<FormValues> = {
+        email: { type: 'server', message: 'email taken' },
+      };
+
+      const Form = () => {
+        const {
+          register,
+          clearErrors,
+          formState: { errors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input {...register('name', { required: 'name required' })} />
+            <p>{errors.name?.message}</p>
+            <button onClick={() => clearErrors('email')}>clear</button>
+          </div>
+        );
+      };
+
+      render(<Form />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'x' },
+      });
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '' },
+      });
+      expect(await screen.findByText('name required')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(serverErrors).toEqual({
+        email: { type: 'server', message: 'email taken' },
+      });
+    });
+
+    it.each([
+      [
+        'validate on change',
+        () => {
+          fireEvent.change(screen.getByRole('textbox'), {
+            target: { value: 'x' },
+          });
+          fireEvent.change(screen.getByRole('textbox'), {
+            target: { value: '' },
+          });
+        },
+        'street required',
+      ],
+      [
+        'submit',
+        () => fireEvent.click(screen.getByRole('button', { name: 'submit' })),
+        'street required',
+      ],
+      [
+        'clear an error',
+        () => fireEvent.click(screen.getByRole('button', { name: 'clear' })),
+        'no city error',
+      ],
+    ])('%s with a frozen errors prop', async (_, action, message) => {
+      type FormValues = { address: { city: string; street: string } };
+      const onSubmit = jest.fn();
+
+      const Form = ({ errors }: { errors: FieldErrors<FormValues> }) => {
+        const {
+          register,
+          handleSubmit,
+          clearErrors,
+          formState: { errors: formErrors, isSubmitting },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          errors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <input
+              {...register('address.street', { required: 'street required' })}
+            />
+            <p>{formErrors.address?.street?.message}</p>
+            <p>{formErrors.address?.city?.message || 'no city error'}</p>
+            <p>{isSubmitting ? 'submitting' : 'idle'}</p>
+            <button type="button" onClick={() => clearErrors('address.city')}>
+              clear
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<Form errors={{}} />);
+
+      rerender(
+        <Form
+          errors={Object.freeze({
+            address: Object.freeze({
+              city: Object.freeze({ type: 'server', message: 'unknown city' }),
+            }),
+          })}
+        />,
+      );
+      expect(screen.getByText('unknown city')).toBeVisible();
+
+      action();
+
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(screen.getByText('idle')).toBeVisible();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('validate a createFormControl whose errors option is frozen', async () => {
+      type FormValues = { address: { city: string; street: string } };
+      const { register, trigger, getFieldState } =
+        createFormControl<FormValues>({
+          errors: Object.freeze({
+            address: Object.freeze({
+              city: Object.freeze({ type: 'server', message: 'unknown city' }),
+            }),
+          }),
+        });
+
+      register('address.street', { required: 'street required' });
+
+      expect(await trigger('address.street')).toBe(false);
+      expect(getFieldState('address.street').error?.message).toBe(
+        'street required',
+      );
+      expect(getFieldState('address.city').error?.message).toBe('unknown city');
     });
   });
 
@@ -698,7 +941,7 @@ describe('useForm', () => {
     let methods: UseFormReturn<{ test: string }>;
 
     describe('onSubmit mode', () => {
-      it('should not contain error if value is valid', async () => {
+      it('not contain error if value is valid', async () => {
         const onSubmit = jest.fn();
 
         render(<Component onSubmit={onSubmit} />);
@@ -721,7 +964,7 @@ describe('useForm', () => {
         expect(alert.textContent).toBe('');
       });
 
-      it('should not contain error if name is invalid', async () => {
+      it('not contain error if name is invalid', async () => {
         const onSubmit = jest.fn();
 
         render(<Component onSubmit={onSubmit} />);
@@ -744,7 +987,7 @@ describe('useForm', () => {
         expect(alert.textContent).toBe('');
       });
 
-      it('should contain error if value is invalid with revalidateMode is onChange', async () => {
+      it('contain error if value is invalid with revalidateMode is onChange', async () => {
         const onSubmit = jest.fn();
 
         render(<Component onSubmit={onSubmit} />);
@@ -766,7 +1009,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should not call reRender method if the current error is the same as the previous error', async () => {
+      it('not call reRender method if the current error is the same as the previous error', async () => {
         render(<Component />);
 
         const input = screen.getByRole('textbox');
@@ -784,7 +1027,7 @@ describe('useForm', () => {
         expect(screen.getByRole('alert').textContent).toBe('required');
       });
 
-      it('should set name to formState.touchedFields when formState.touchedFields is defined', async () => {
+      it('set name to formState.touchedFields when formState.touchedFields is defined', async () => {
         const onSubmit = jest.fn();
 
         render(<Component onSubmit={onSubmit} rules={{}} />);
@@ -808,7 +1051,7 @@ describe('useForm', () => {
       });
 
       // check https://github.com/react-hook-form/react-hook-form/issues/2153
-      it('should perform correct behavior when reValidateMode is onBlur', async () => {
+      it('perform correct behavior when reValidateMode is onBlur', async () => {
         const onSubmit = jest.fn();
 
         const Component = () => {
@@ -855,7 +1098,7 @@ describe('useForm', () => {
     });
 
     describe('onChange', () => {
-      it('should display error with onChange', async () => {
+      it('display error with onChange', async () => {
         render(<Component mode="onChange" />);
 
         fireEvent.change(screen.getByRole('textbox'), {
@@ -877,7 +1120,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should display error with onSubmit', async () => {
+      it('display error with onSubmit', async () => {
         render(<Component mode="onChange" />);
 
         fireEvent.click(screen.getByRole('button'));
@@ -887,7 +1130,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should not display error with onBlur', async () => {
+      it('not display error with onBlur', async () => {
         render(<Component mode="onChange" />);
 
         fireEvent.blur(screen.getByRole('textbox'), {
@@ -901,7 +1144,7 @@ describe('useForm', () => {
     });
 
     describe('onBlur', () => {
-      it('should display error with onBlur', async () => {
+      it('display error with onBlur', async () => {
         render(<Component mode="onBlur" />);
 
         fireEvent.blur(screen.getByRole('textbox'), {
@@ -915,7 +1158,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should display error with onSubmit', async () => {
+      it('display error with onSubmit', async () => {
         render(<Component mode="onBlur" />);
 
         fireEvent.click(screen.getByRole('button'));
@@ -925,7 +1168,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should not display error with onChange', async () => {
+      it('not display error with onChange', async () => {
         render(<Component mode="onBlur" />);
 
         fireEvent.input(screen.getByRole('textbox'), {
@@ -939,7 +1182,7 @@ describe('useForm', () => {
     });
 
     describe('with watch', () => {
-      it('should be return undefined or null value', () => {
+      it('be return undefined or null value', () => {
         const { result } = renderHook(() =>
           useForm<{
             test: string | null;
@@ -965,7 +1208,7 @@ describe('useForm', () => {
         expect(test1).toBeUndefined();
       });
 
-      it('should be called reRender method if isWatchAllRef is true', async () => {
+      it('be called reRender method if isWatchAllRef is true', async () => {
         let watchedField: any;
         const Component = () => {
           const { register, handleSubmit, watch } = useForm<{
@@ -988,7 +1231,7 @@ describe('useForm', () => {
         expect(watchedField).toEqual({ test: 'test' });
       });
 
-      it('should be called reRender method if field is watched', async () => {
+      it('be called reRender method if field is watched', async () => {
         let watchedField: any;
         const Component = () => {
           const { register, handleSubmit, watch } = useForm<{
@@ -1011,7 +1254,7 @@ describe('useForm', () => {
         expect(watchedField).toBe('test');
       });
 
-      it('should be called reRender method if array field is watched', async () => {
+      it('be called reRender method if array field is watched', async () => {
         let watchedField: any;
         const Component = () => {
           const { register, handleSubmit, watch } = useForm<{
@@ -1038,7 +1281,7 @@ describe('useForm', () => {
     });
 
     describe('with resolver', () => {
-      it('should contain error if value is invalid with resolver', async () => {
+      it('contain error if value is invalid with resolver', async () => {
         const resolver = jest.fn(async (data: any) => {
           if (data.test) {
             return { values: data, errors: {} };
@@ -1077,7 +1320,7 @@ describe('useForm', () => {
         expect(methods.formState.isValid).toBeFalsy();
       });
 
-      it('with sync resolver it should contain error if value is invalid with resolver', async () => {
+      it('with sync resolver it contain error if value is invalid with resolver', async () => {
         const resolver = jest.fn((data: any) => {
           if (data.test) {
             return { values: data, errors: {} };
@@ -1113,7 +1356,7 @@ describe('useForm', () => {
         expect(resolver).toHaveBeenCalled();
       });
 
-      it('should make isValid change to false if it contain error that is not related name with onChange mode', async () => {
+      it('make isValid change to false if it contain error that is not related name with onChange mode', async () => {
         const resolver = jest.fn(async (data: any) => {
           if (data.test) {
             return { values: data, errors: {} };
@@ -1148,7 +1391,7 @@ describe('useForm', () => {
         expect(screen.getByRole('alert').textContent).toBe('');
       });
 
-      it("should call the resolver with the field being validated when an input's value change", async () => {
+      it("call the resolver with the field being validated when an input's value change", async () => {
         const resolver = jest.fn((values: any) => ({ values, errors: {} }));
         const onSubmit = jest.fn();
 
@@ -1232,7 +1475,7 @@ describe('useForm', () => {
         );
       });
 
-      it('should call the resolver with the field being validated when `trigger` is called', async () => {
+      it('call the resolver with the field being validated when `trigger` is called', async () => {
         const resolver = jest.fn((values: any) => ({ values, errors: {} }));
         const defaultValues = { test: { sub: 'test' }, test1: 'test1' };
 
@@ -1302,7 +1545,7 @@ describe('useForm', () => {
   });
 
   describe('when mode or reValidateMode changes', () => {
-    it('should use updated mode and reValidateMode inside of onChange handler', async () => {
+    it('use updated mode and reValidateMode inside of onChange handler', async () => {
       const resolver = jest.fn(async (data: any) => ({
         values: data,
         errors: {},
@@ -1380,7 +1623,7 @@ describe('useForm', () => {
   });
 
   describe('updateValid', () => {
-    it('should be called resolver with default values if default value is defined', async () => {
+    it('be called resolver with default values if default value is defined', async () => {
       type FormValues = {
         test: string;
       };
@@ -1436,7 +1679,7 @@ describe('useForm', () => {
       );
     });
 
-    it('should be called resolver with field values if value is undefined', async () => {
+    it('be called resolver with field values if value is undefined', async () => {
       type FormValues = {
         test: string;
       };
@@ -1475,7 +1718,7 @@ describe('useForm', () => {
   });
 
   describe('mode with onTouched', () => {
-    it('should validate form only when input is been touched', async () => {
+    it('validate form only when input is been touched', async () => {
       const Component = () => {
         const {
           register,
@@ -1526,7 +1769,7 @@ describe('useForm', () => {
       expect(await screen.findByText('This is required.')).toBeVisible();
     });
 
-    it('should validate onFocusout event', async () => {
+    it('validate onFocusout event', async () => {
       const Component = () => {
         const {
           register,
@@ -1579,7 +1822,7 @@ describe('useForm', () => {
   });
 
   describe('with schema validation', () => {
-    it('should trigger and clear errors for group errors object', async () => {
+    it('trigger and clear errors for group errors object', async () => {
       let errorsObject = {};
 
       const Component = () => {
@@ -1657,7 +1900,7 @@ describe('useForm', () => {
       await waitFor(() => expect(errorsObject).toEqual({}));
     });
 
-    it('should not clear errors for non checkbox parent inputs', async () => {
+    it('not clear errors for non checkbox parent inputs', async () => {
       let errorsObject = {};
 
       const Component = () => {
@@ -1733,7 +1976,7 @@ describe('useForm', () => {
       );
     });
 
-    it('should have formState.isValid equals true with defined default values after executing resolver', async () => {
+    it('have formState.isValid equals true with defined default values after executing resolver', async () => {
       const Toggle = () => {
         const [toggle, setToggle] = React.useState(false);
 
@@ -1816,7 +2059,7 @@ describe('useForm', () => {
   });
 
   describe('when input is not registered', () => {
-    it('trigger should not throw warn', async () => {
+    it('trigger not throw warn', async () => {
       const { result } = renderHook(() =>
         useForm<{
           test: string;
@@ -1829,7 +2072,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should update isValidating form and field states correctly', async () => {
+  it('update isValidating form and field states correctly', async () => {
     jest.useFakeTimers();
 
     let formState = {} as FormState<FieldValues>;
@@ -1916,7 +2159,7 @@ describe('useForm', () => {
     screen.getByText('stateValidation: false');
   });
 
-  it('should update isValidating without subscribing to validatingFields', async () => {
+  it('update isValidating without subscribing to validatingFields', async () => {
     const App = () => {
       const {
         register,
@@ -1965,7 +2208,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should correctly handle multiple async validation triggers', async () => {
+  it('correctly handle multiple async validation triggers', async () => {
     jest.useFakeTimers();
 
     let formState = {} as FormState<FieldValues>;
@@ -2043,7 +2286,7 @@ describe('useForm', () => {
     expect(getFieldState('lastName').isValidating).toBe(false);
   });
 
-  it('should update isValidating to true when using with resolver', async () => {
+  it('update isValidating to true when using with resolver', async () => {
     jest.useFakeTimers();
 
     let formState = {} as FormState<FieldValues>;
@@ -2117,7 +2360,7 @@ describe('useForm', () => {
     expect(getFieldState('firstName').isValidating).toBe(false);
   });
 
-  it('should remove field from validatingFields on unregister', async () => {
+  it('remove field from validatingFields on unregister', async () => {
     jest.useFakeTimers();
     let unregister: UseFormUnregister<FieldValues>;
     let formState = {} as FormState<FieldValues>;
@@ -2160,7 +2403,7 @@ describe('useForm', () => {
     expect(formState.validatingFields).toEqual({});
   });
 
-  it('should update defaultValues async', async () => {
+  it('update defaultValues async', async () => {
     const App = () => {
       const {
         register,
@@ -2202,7 +2445,88 @@ describe('useForm', () => {
     });
   });
 
-  it('should update async default values for controlled components', async () => {
+  it('keeps a reset and subsequent edits when async default values arrive late', async () => {
+    const saved = { name: 'Jane' };
+    let resolveDefaults!: (values: typeof saved) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof saved>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+    act(() => result.current.reset(saved));
+    act(() => result.current.setValue('name', 'Janet'));
+
+    await act(async () => resolveDefaults({ name: 'Bill' }));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual({ name: 'Janet' });
+    expect(result.current.formState.defaultValues).toEqual(saved);
+  });
+
+  it('loads async default values after a state-only reset', async () => {
+    const values = { name: 'Bill' };
+    let resolveDefaults!: (data: typeof values) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof values>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+
+    act(() =>
+      result.current.reset(undefined, {
+        keepValues: true,
+        keepDefaultValues: true,
+      }),
+    );
+
+    await act(async () => resolveDefaults(values));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual(values);
+    expect(result.current.formState.defaultValues).toEqual(values);
+  });
+
+  it('does not revive invalidated async defaults after a state-only reset', async () => {
+    const saved = { name: 'Jane' };
+    let resolveDefaults!: (data: typeof saved) => void;
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: () =>
+          new Promise<typeof saved>((resolve) => {
+            resolveDefaults = resolve;
+          }),
+      }),
+    );
+
+    expect(result.current.formState.isLoading).toBe(true);
+
+    act(() => result.current.reset(saved));
+    act(() =>
+      result.current.reset(undefined, {
+        keepValues: true,
+        keepDefaultValues: true,
+      }),
+    );
+    act(() => result.current.setValue('name', 'Janet'));
+
+    await act(async () => resolveDefaults({ name: 'Bill' }));
+
+    expect(result.current.formState.isLoading).toBe(false);
+    expect(result.current.getValues()).toEqual({ name: 'Janet' });
+    expect(result.current.formState.defaultValues).toEqual(saved);
+  });
+
+  it('update async default values for controlled components', async () => {
     const App = () => {
       const { control } = useForm<{
         test: string;
@@ -2237,7 +2561,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should update async form values', async () => {
+  it('update async form values', async () => {
     type FormValues = {
       test: string;
     };
@@ -2283,7 +2607,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should submit mounted values from values prop when shouldUnregister is true', async () => {
+  it('submit mounted values from values prop when shouldUnregister is true', async () => {
     const onSubmit = jest.fn();
     const onInvalid = jest.fn();
 
@@ -2324,7 +2648,7 @@ describe('useForm', () => {
     expect(onInvalid).not.toHaveBeenCalled();
   });
 
-  it('should use values prop over defaultValues with shouldUnregister and Controller (#12697)', async () => {
+  it('use values prop over defaultValues with shouldUnregister and Controller (#12697)', async () => {
     const App = () => {
       const { control, handleSubmit } = useForm<{
         firstName: string;
@@ -2357,7 +2681,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should only update async form values which are not interacted', async () => {
+  it('only update async form values which are not interacted', async () => {
     type FormValues = {
       test: string;
       test1: string;
@@ -2422,7 +2746,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should not update isLoading when literal defaultValues are provided', async () => {
+  it('not update isLoading when literal defaultValues are provided', async () => {
     const { result } = renderHook(() =>
       useForm({ defaultValues: { test: 'default' } }),
     );
@@ -2430,7 +2754,7 @@ describe('useForm', () => {
     expect(result.current.formState.isLoading).toBe(false);
   });
 
-  it('should update form values when values updates even with the same values', async () => {
+  it('update form values when values updates even with the same values', async () => {
     type FormValues = {
       firstName: string;
     };
@@ -2495,7 +2819,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should update form values when rerendered values reuse an object reference', async () => {
+  it('update form values when rerendered values reuse an object reference', async () => {
     type FormValues = {
       home: { street: string };
       work: { street: string };
@@ -2518,7 +2842,7 @@ describe('useForm', () => {
     expect(result.current.getValues('work.street')).toBe('a');
   });
 
-  it('should keep defaultValues if set keep default values is true on reset option', async () => {
+  it('keep defaultValues if set keep default values is true on reset option', async () => {
     type FormValues = {
       firstName: string;
     };
@@ -2558,7 +2882,7 @@ describe('useForm', () => {
     screen.getByText('false');
   });
 
-  it('should change defaultValues if not reset options presented', async () => {
+  it('change defaultValues if not reset options presented', async () => {
     type FormValues = {
       firstName: string;
     };
@@ -2597,7 +2921,7 @@ describe('useForm', () => {
     screen.getByText('false');
   });
 
-  it('should disable the entire form inputs', async () => {
+  it('disable the entire form inputs', async () => {
     function App() {
       const { register } = useForm({
         disabled: true,
@@ -2627,7 +2951,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should disable the entire form', () => {
+  it('disable the entire form', () => {
     const App = () => {
       const [disabled, setDisabled] = useState(false);
       const { register, control } = useForm({
@@ -2688,7 +3012,7 @@ describe('useForm', () => {
     expect(screen.getByTestId('controller')).not.toBeDisabled();
   });
 
-  it('should disable form inputs separately from its form', async () => {
+  it('disable form inputs separately from its form', async () => {
     function App() {
       const { register } = useForm({
         disabled: false,
@@ -2724,7 +3048,7 @@ describe('useForm', () => {
     });
   });
 
-  it('should be able to disable the entire form', async () => {
+  it('be able to disable the entire form', async () => {
     const App = () => {
       const [disabled, setDisabled] = useState(false);
       const { register, handleSubmit } = useForm({
@@ -2801,7 +3125,50 @@ describe('useForm', () => {
     });
   });
 
-  it('should allow submitting a form with disabled form fields', async () => {
+  it('disable inputs that do not re-render when the form is disabled', async () => {
+    type FormValues = { text: string; radio: string };
+
+    const Inputs = React.memo(function Inputs({
+      register,
+    }: {
+      register: UseFormRegister<FormValues>;
+    }) {
+      return (
+        <>
+          <input {...register('text')} />
+          <input type="radio" value="a" {...register('radio')} />
+          <input type="radio" value="b" {...register('radio')} />
+        </>
+      );
+    });
+
+    const App = () => {
+      const [disabled, setDisabled] = useState(false);
+      const { register } = useForm<FormValues>({ disabled });
+
+      return (
+        <form>
+          <Inputs register={register} />
+          <button type="button" onClick={() => setDisabled(true)}>
+            disable
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox')).toBeDisabled();
+      screen
+        .getAllByRole('radio')
+        .forEach((radio) => expect(radio).toBeDisabled());
+    });
+  });
+
+  it('allow submitting a form with disabled form fields', async () => {
     function App() {
       const { register, getFieldState, formState, handleSubmit } = useForm();
 
@@ -2889,7 +3256,7 @@ describe('useForm', () => {
       expect(input.value).toBe('abc');
     });
 
-    it('should reset useController value on remount with defaultValues', async () => {
+    it('reset useController value on remount with defaultValues', async () => {
       type FormValues = {
         firstName: string;
         lastName: string;
@@ -2972,7 +3339,7 @@ describe('useForm', () => {
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     });
 
-    it('should re-initialise when formControl prop reference changes (e.g. HMR/Fast Refresh)', async () => {
+    it('re-initialise when formControl prop reference changes (e.g. HMR/Fast Refresh)', async () => {
       type FormValues = {
         firstName: string;
       };
@@ -3082,6 +3449,252 @@ describe('useForm', () => {
         expect(screen.getByText('firstName is required')).toBeVisible();
       },
     );
+
+    describe('initial form state', () => {
+      function renderForm<T extends FieldValues>(
+        props: UseFormProps<T>,
+        options?: RenderHookOptions<unknown>,
+      ) {
+        let initial!: FormState<T>;
+        const { result, unmount } = renderHook(() => {
+          const form = useForm(props);
+          initial ??= form.formState;
+          return form;
+        }, options);
+
+        return { initial, result, unmount };
+      }
+
+      it('shares the initial form state with useFormState in StrictMode', () => {
+        const options = {
+          defaultValues: { firstName: 'Bill' },
+          disabled: true,
+          errors: { firstName: { type: 'server' } },
+        };
+        const { formControl } = createFormControl(options);
+        const onRender = jest.fn();
+
+        renderHook(
+          () => {
+            const { control, formState } = useForm({ formControl });
+            const state = useFormState({ control });
+
+            onRender(
+              [formState, state].map(({ defaultValues, disabled, errors }) => ({
+                defaultValues,
+                disabled,
+                errors,
+              })),
+            );
+          },
+          { wrapper: React.StrictMode },
+        );
+
+        expect(onRender).toHaveBeenNthCalledWith(1, [options, options]);
+        expect(onRender).toHaveBeenLastCalledWith([options, options]);
+      });
+
+      it('shares default values and tracks readiness for each hook', () => {
+        const defaultValues = { firstName: 'Bill' };
+        const { formControl } = createFormControl({ defaultValues });
+        const first = renderForm({ formControl });
+        const second = renderForm({ formControl });
+
+        for (const { initial, result } of [first, second]) {
+          expect(initial.defaultValues).toEqual(defaultValues);
+          expect(initial.isReady).toBe(false);
+          expect(result.current.formState.isReady).toBe(true);
+        }
+      });
+
+      it('reflects field changes, submission and errors made before mount', async () => {
+        const { formControl, subscribe, setValue, handleSubmit, setError } =
+          createFormControl<{ firstName: string }>({ disabled: true });
+        const unsubscribe = subscribe({
+          formState: { isDirty: true },
+          callback: noop,
+        });
+        setValue('firstName', 'Bill', { shouldDirty: true, shouldTouch: true });
+        unsubscribe();
+        await handleSubmit(noop)();
+        setError('firstName', { type: 'server' });
+
+        const { initial, result } = renderForm({ formControl });
+
+        const expected = {
+          dirtyFields: { firstName: true },
+          touchedFields: { firstName: true },
+          isDirty: true,
+          errors: { firstName: { type: 'server' } },
+          submitCount: 1,
+          isSubmitted: true,
+          isSubmitSuccessful: true,
+          disabled: true,
+        };
+        expect(initial).toMatchObject(expected);
+        expect(result.current.formState).toMatchObject(expected);
+      });
+
+      function readDefaults<T extends FieldValues>({
+        isLoading,
+        defaultValues,
+      }: FormState<T>) {
+        return { isLoading, defaultValues };
+      }
+
+      function remountWhileLoading() {
+        type Values = { name: string };
+        const resolvers: ((values: Values) => void)[] = [];
+        const { formControl } = createFormControl({
+          defaultValues: () =>
+            new Promise<Values>((resolve) => {
+              resolvers.push(resolve);
+            }),
+        });
+
+        renderForm({ formControl }).unmount();
+        const onRender = jest.fn();
+        const { result } = renderHook(() => {
+          onRender();
+          return useForm({ formControl });
+        });
+        expect(result.current.formState.isLoading).toBe(true);
+
+        return { result, first: resolvers[0], latest: resolvers[1], onRender };
+      }
+
+      it('keeps loading when an earlier request resolves before the latest', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+        expect(result.current.getValues()).toEqual({});
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('ignores async defaults from a previous mount that finish last', async () => {
+        const { result, first, latest, onRender } = remountWhileLoading();
+        const values = { name: 'Jane' };
+
+        await act(async () => latest(values));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(values);
+
+        onRender.mockClear();
+        await act(async () => first({ name: 'Bill' }));
+        expect(onRender).not.toHaveBeenCalled();
+        expect(result.current.getValues()).toEqual(values);
+        expect(result.current.formState.defaultValues).toEqual(values);
+      });
+
+      it('keeps a reset while overlapping async defaults are pending', async () => {
+        const { result, first, latest } = remountWhileLoading();
+        const saved = { name: 'Janet' };
+
+        act(() => result.current.reset(saved));
+        await act(async () => first({ name: 'Bill' }));
+        expect(result.current.formState.isLoading).toBe(true);
+
+        await act(async () => latest({ name: 'Jane' }));
+        expect(result.current.formState.isLoading).toBe(false);
+        expect(result.current.getValues()).toEqual(saved);
+        expect(result.current.formState.defaultValues).toEqual(saved);
+      });
+
+      it('keeps resolved async default values on remount', async () => {
+        const values = { firstName: 'Bill' };
+        let resolveValues!: (data: typeof values) => void;
+        const { formControl } = createFormControl({
+          defaultValues: () =>
+            new Promise<typeof values>((resolve) => {
+              resolveValues = resolve;
+            }),
+        });
+        const { initial, result, unmount } = renderForm({ formControl });
+
+        expect(readDefaults(initial)).toStrictEqual({
+          isLoading: true,
+          defaultValues: undefined,
+        });
+
+        await act(async () => resolveValues(values));
+        const loaded = { isLoading: false, defaultValues: values };
+        expect(readDefaults(result.current.formState)).toEqual(loaded);
+        unmount();
+
+        const remounted = renderForm({ formControl });
+        expect(readDefaults(remounted.initial)).toEqual(loaded);
+        expect(readDefaults(remounted.result.current.formState)).toEqual(
+          loaded,
+        );
+
+        const updated = { firstName: 'Jane' };
+        await act(async () => resolveValues(updated));
+        expect(readDefaults(remounted.result.current.formState)).toEqual({
+          isLoading: false,
+          defaultValues: updated,
+        });
+      });
+
+      it('resets only once and respects keepDefaultValues in StrictMode', () => {
+        const defaultValues = { firstName: 'Bill' };
+        const { formControl } = createFormControl({ defaultValues });
+        const reset = jest.spyOn(formControl, 'reset');
+        const { initial, result } = renderForm(
+          {
+            formControl,
+            defaultValues: { firstName: 'Jane' },
+            resetOptions: { keepDefaultValues: true },
+          },
+          { wrapper: React.StrictMode },
+        );
+
+        expect(reset).toHaveBeenCalledTimes(1);
+        expect(initial.defaultValues).toEqual(defaultValues);
+        expect(initial.isDirty).toBe(true);
+        expect(result.current.getValues()).toEqual({ firstName: 'Jane' });
+        expect(result.current.formState.defaultValues).toEqual(defaultValues);
+      });
+
+      it('keeps defaults reset before mount while async values load', () => {
+        const cached = { name: 'cached' };
+        const { formControl, reset } = createFormControl({
+          defaultValues: () => new Promise<typeof cached>(noop),
+        });
+        reset(cached);
+
+        const { result } = renderHook(() => {
+          const { formState, control } = useForm({ formControl });
+          return [
+            readDefaults(formState),
+            readDefaults(useFormState({ control })),
+          ];
+        });
+
+        const expected = { isLoading: true, defaultValues: cached };
+        expect(result.current).toEqual([expected, expected]);
+      });
+
+      it.each([true, false])(
+        'prefers explicit errors and disabled=%s',
+        (disabled) => {
+          const { formControl } = createFormControl<{ firstName: string }>({
+            disabled: !disabled,
+            errors: { firstName: { type: 'required' } },
+          });
+          const errors = { firstName: { type: 'server' } };
+
+          const { initial } = renderForm({ formControl, errors, disabled });
+
+          expect(initial).toMatchObject({ errors, disabled });
+        },
+      );
+    });
   });
 
   describe('When using defaultValues', () => {
@@ -3117,7 +3730,7 @@ describe('useForm', () => {
       );
     }
 
-    it('formState.defaultValues and useFormState().defaultValues should be equal after reset', () => {
+    it('formState.defaultValues and useFormState().defaultValues be equal after reset', () => {
       render(<App />);
 
       fireEvent.click(screen.getByText('reset'));
@@ -3131,7 +3744,697 @@ describe('useForm', () => {
   });
 
   describe('form level validation', () => {
-    it('should return form level error', async () => {
+    it.each([
+      {
+        description: 'an error message',
+        invalidResult: 'Name is required',
+        expectedErrors: {
+          form: {
+            message: 'Name is required',
+            type: 'validate',
+          },
+        },
+      },
+      {
+        description: 'an error object',
+        invalidResult: {
+          name: {
+            message: 'Name is required',
+            type: 'required',
+          },
+        },
+        expectedErrors: {
+          form: {
+            name: {
+              message: 'Name is required',
+              type: 'required',
+            },
+          },
+        },
+      },
+    ])(
+      'should report form-level validation failure for $description',
+      async ({ invalidResult, expectedErrors }) => {
+        let shouldReturnError = true;
+        const { result } = renderHook(() => {
+          const form = useForm<{ name: string }>({
+            defaultValues: { name: '' },
+            validate: () => (shouldReturnError ? invalidResult : true),
+          });
+
+          form.formState.isValid;
+          form.formState.errors;
+
+          return form;
+        });
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(false);
+        });
+
+        expect(result.current.formState.isValid).toBe(false);
+        expect(result.current.formState.errors).toMatchObject(expectedErrors);
+
+        shouldReturnError = false;
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(true);
+        });
+
+        expect(result.current.formState.isValid).toBe(true);
+        expect(result.current.formState.errors.form).toBeUndefined();
+      },
+    );
+
+    it('use the default validation type for a form-level field error', async () => {
+      const { result } = renderHook(() =>
+        useForm<{ firstName: string }>({
+          validate: () => ({
+            firstName: { message: 'First name is invalid' },
+          }),
+        }),
+      );
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(false);
+      });
+
+      expect(result.current.getErrors('form.firstName')).toMatchObject({
+        type: 'validate',
+        message: 'First name is invalid',
+      });
+    });
+
+    it('treat an empty form-level error object as valid', async () => {
+      const { result } = renderHook(() =>
+        useForm<{ name: string }>({
+          validate: () => ({}),
+        }),
+      );
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(true);
+      });
+    });
+
+    it('replace previous form-level errors with the latest result', async () => {
+      let validateLastName = true;
+      const { result } = renderHook(() =>
+        useForm<{ firstName: string; lastName: string }>({
+          validate: () => ({
+            firstName: {
+              message: 'First name is invalid',
+              type: 'validate',
+            },
+            ...(validateLastName
+              ? {
+                  lastName: {
+                    message: 'Last name is invalid',
+                    type: 'validate',
+                  },
+                }
+              : {}),
+          }),
+        }),
+      );
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(false);
+      });
+
+      expect(result.current.getErrors('form.lastName')).toBeDefined();
+
+      validateLastName = false;
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(false);
+      });
+
+      expect(result.current.getErrors('form.firstName')).toBeDefined();
+      expect(result.current.getErrors('form.lastName')).toBeUndefined();
+    });
+
+    it('drop previous form-level field errors when validate returns a message', async () => {
+      let returnMessage = false;
+      const { result } = renderHook(() =>
+        useForm<{ firstName: string }>({
+          validate: () =>
+            returnMessage
+              ? 'Form is invalid'
+              : {
+                  firstName: {
+                    message: 'First name is invalid',
+                    type: 'validate',
+                  },
+                },
+        }),
+      );
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(false);
+      });
+
+      expect(result.current.getErrors('form.firstName')).toBeDefined();
+
+      returnMessage = true;
+
+      await act(async () => {
+        expect(await result.current.trigger()).toBe(false);
+      });
+
+      expect(result.current.getErrors('form')).toMatchObject({
+        message: 'Form is invalid',
+        type: 'validate',
+      });
+      expect(result.current.getErrors('form.firstName')).toBeUndefined();
+    });
+
+    it('keep the latest form-level errors when an older async validate resolves last', async () => {
+      const resolvers: Record<string, (result: true | string) => void> = {};
+
+      const App = () => {
+        const {
+          register,
+          formState: { errors, isValid },
+        } = useForm<{ username: string }>({
+          mode: 'onChange',
+          defaultValues: { username: '' },
+          validate: ({ formValues }) =>
+            new Promise((resolve) => {
+              resolvers[formValues.username] = resolve;
+            }),
+        });
+
+        return (
+          <form>
+            <input {...register('username')} />
+            <p>{errors.form?.message}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        resolvers[''](true);
+      });
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'ab' },
+      });
+
+      await act(async () => {
+        resolvers.ab(true);
+      });
+      await act(async () => {
+        resolvers.a('"a" is taken');
+      });
+
+      expect(screen.queryByText('"a" is taken')).not.toBeInTheDocument();
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('ignore an older trigger form-level result that resolves after a newer one', async () => {
+      const resolvers: ((result: true | string) => void)[] = [];
+      const { result } = renderHook(() => {
+        const form = useForm<{ username: string }>({
+          validate: () =>
+            new Promise((resolve) => {
+              resolvers.push(resolve);
+            }),
+        });
+        form.formState.isValid;
+        return form;
+      });
+
+      await act(async () => {
+        resolvers.splice(0).forEach((resolve) => resolve(true));
+      });
+
+      let first!: Promise<boolean>;
+      let second!: Promise<boolean>;
+
+      act(() => {
+        first = result.current.trigger();
+        second = result.current.trigger();
+      });
+
+      await act(async () => {
+        resolvers[1](true);
+      });
+      await act(async () => {
+        resolvers[0]('stale');
+      });
+
+      expect(await first).toBe(true);
+      expect(await second).toBe(true);
+      expect(result.current.getErrors('form')).toBeUndefined();
+      expect(result.current.formState.isValid).toBe(true);
+    });
+
+    it('still apply a slow form-level validate result when no newer call started', async () => {
+      const resolvers: ((result: true | string) => void)[] = [];
+      const { result } = renderHook(() =>
+        useForm<{ username: string }>({
+          validate: () =>
+            new Promise((resolve) => {
+              resolvers.push(resolve);
+            }),
+        }),
+      );
+
+      let pending!: Promise<boolean>;
+
+      act(() => {
+        pending = result.current.trigger();
+      });
+
+      await act(async () => {
+        resolvers[0]('taken');
+      });
+
+      expect(await pending).toBe(false);
+      expect(result.current.getErrors('form')).toEqual(
+        expect.objectContaining({ message: 'taken' }),
+      );
+    });
+
+    it('keep the form error when an older isValid check settles last', async () => {
+      const pending = new Map<string, (result: boolean | string) => void>();
+      const form = createFormControl({
+        defaultValues: { name: 'taken' },
+        validate: ({ eventType, formValues }) => {
+          if (eventType === 'valid') {
+            return new Promise<boolean | string>((resolve) => {
+              pending.set(formValues.name, resolve);
+            });
+          }
+
+          return formValues.name === 'taken' ? 'Name is taken' : true;
+        },
+      });
+
+      expect(await form.trigger()).toBe(false);
+
+      form.setValues({ name: 'available' });
+      const older = form.control._setValid(true);
+
+      form.setValues({ name: 'taken' });
+      const newer = form.control._setValid(true);
+
+      pending.get('taken')!('Name is taken');
+      await newer;
+
+      expect(form.getErrors().form?.message).toBe('Name is taken');
+
+      pending.get('available')!(true);
+      await older;
+
+      expect(form.getErrors().form?.message).toBe('Name is taken');
+    });
+
+    it('apply the blur form-level result when the change isValid check starts after it', async () => {
+      const calls: {
+        username: string;
+        resolve: (result: true | string) => void;
+      }[] = [];
+
+      const App = () => {
+        const {
+          register,
+          formState: { errors, isValid },
+        } = useForm<{ username: string }>({
+          mode: 'all',
+          defaultValues: { username: '' },
+          validate: ({ formValues }) =>
+            new Promise((resolve) => {
+              calls.push({ username: formValues.username, resolve });
+            }),
+        });
+
+        return (
+          <form>
+            <input {...register('username')} />
+            <p>{errors.form ? errors.form.message : 'no form error'}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      const answer = (username: string) =>
+        username === 'taken' ? '"taken" is taken' : true;
+
+      while (calls.length) {
+        const { username, resolve } = calls.shift()!;
+        await act(async () => {
+          resolve(answer(username));
+        });
+      }
+      expect(screen.getByText('valid')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'taken' },
+      });
+      fireEvent.blur(screen.getByRole('textbox'));
+
+      while (calls.length) {
+        const { username, resolve } = calls.shift()!;
+        await act(async () => {
+          resolve(answer(username));
+        });
+      }
+
+      expect(screen.getByText('invalid')).toBeVisible();
+      expect(screen.getByText('"taken" is taken')).toBeVisible();
+    });
+
+    describe('when a newer validate starts while the submit validates', () => {
+      const setup = async (mode?: Mode, taken = 'taken') => {
+        const calls: {
+          username: string;
+          resolve: (result: true | string) => void;
+        }[] = [];
+        const onValid = jest.fn();
+        const onInvalid = jest.fn();
+
+        const App = () => {
+          const {
+            register,
+            handleSubmit,
+            formState: { errors, isValid },
+          } = useForm<{ username: string }>({
+            mode,
+            defaultValues: { username: '' },
+            validate: ({ formValues }) =>
+              new Promise((resolve) => {
+                calls.push({ username: formValues.username, resolve });
+              }),
+          });
+
+          return (
+            <form onSubmit={handleSubmit(onValid, onInvalid)}>
+              <input {...register('username')} />
+              <p>{errors.form ? errors.form.message : 'no form error'}</p>
+              <p>{isValid ? 'valid' : 'invalid'}</p>
+              <button>submit</button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        const answer = (username: string) =>
+          username === taken ? `"${taken}" is taken` : true;
+
+        // Settling a change's validate starts its isValid check,
+        // so drain until none is left
+        const settleRest = async () => {
+          while (calls.length) {
+            const { username, resolve } = calls.shift()!;
+            await act(async () => {
+              resolve(answer(username));
+            });
+          }
+        };
+
+        await settleRest();
+        expect(screen.getByText('valid')).toBeVisible();
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'taken' },
+        });
+        fireEvent.click(screen.getByRole('button'));
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'taken1' },
+        });
+
+        expect(calls.map(({ username }) => username)).toEqual([
+          'taken',
+          'taken',
+          'taken1',
+        ]);
+        const [older, submit, newer] = calls.splice(0);
+
+        return { older, submit, newer, onValid, onInvalid, settleRest };
+      };
+
+      it('not submit the value when the submit settles before the newer validate', async () => {
+        const { older, submit, newer, onValid, onInvalid, settleRest } =
+          await setup('onChange');
+
+        await act(async () => {
+          submit.resolve('"taken" is taken');
+        });
+
+        expect(onValid).not.toHaveBeenCalled();
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('"taken" is taken')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+
+        await act(async () => {
+          older.resolve('"taken" is taken');
+        });
+        await act(async () => {
+          newer.resolve(true);
+        });
+        await settleRest();
+
+        expect(screen.getByText('no form error')).toBeVisible();
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('not submit the value when the newer validate settles first', async () => {
+        const { older, submit, newer, onValid, onInvalid, settleRest } =
+          await setup('onChange');
+
+        await act(async () => {
+          newer.resolve(true);
+        });
+        await act(async () => {
+          older.resolve('"taken" is taken');
+        });
+        await act(async () => {
+          submit.resolve('"taken" is taken');
+        });
+
+        expect(onValid).not.toHaveBeenCalled();
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+
+        await settleRest();
+
+        expect(screen.getByText('no form error')).toBeVisible();
+      });
+
+      it('not submit the value when an isValid check starts during the submit', async () => {
+        const { older, submit, newer, onValid, onInvalid, settleRest } =
+          await setup();
+
+        await act(async () => {
+          older.resolve('"taken" is taken');
+        });
+        await act(async () => {
+          submit.resolve('"taken" is taken');
+        });
+
+        expect(onValid).not.toHaveBeenCalled();
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('"taken" is taken')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+
+        await act(async () => {
+          newer.resolve(true);
+        });
+        await settleRest();
+
+        expect(screen.getByText('no form error')).toBeVisible();
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('submit the value its own validate accepted when the newer validate rejects', async () => {
+        const { older, submit, newer, onValid, onInvalid, settleRest } =
+          await setup('onChange', 'taken1');
+
+        await act(async () => {
+          older.resolve(true);
+        });
+        await act(async () => {
+          submit.resolve(true);
+        });
+
+        expect(onValid).toHaveBeenCalledTimes(1);
+        expect(onValid).toHaveBeenCalledWith(
+          { username: 'taken' },
+          expect.anything(),
+        );
+        expect(onInvalid).not.toHaveBeenCalled();
+
+        await act(async () => {
+          newer.resolve('"taken1" is taken');
+        });
+        await settleRest();
+
+        expect(screen.getByText('"taken1" is taken')).toBeVisible();
+        expect(screen.getByText('invalid')).toBeVisible();
+      });
+    });
+
+    it.each([
+      { description: 'an empty object', validResult: {} },
+      {
+        description: 'an undefined error entry',
+        validResult: { name: undefined },
+      },
+    ])(
+      'should clear previous form-level errors and allow submission for $description',
+      async ({ validResult }) => {
+        let shouldReturnError = true;
+        const onValid = jest.fn();
+        const onInvalid = jest.fn();
+        const { result } = renderHook(() => {
+          const form = useForm<{ name: string }>({
+            defaultValues: { name: 'test' },
+            validate: () =>
+              shouldReturnError
+                ? { name: { message: 'Name is invalid', type: 'validate' } }
+                : validResult,
+          });
+
+          form.formState.isValid;
+          form.formState.errors;
+
+          return form;
+        });
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(false);
+          await result.current.handleSubmit(onValid, onInvalid)();
+        });
+
+        expect(result.current.formState.isValid).toBe(false);
+        expect(result.current.formState.errors.form).toBeDefined();
+        expect(onValid).not.toHaveBeenCalled();
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+
+        shouldReturnError = false;
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(true);
+        });
+
+        expect(result.current.formState.isValid).toBe(true);
+        expect(result.current.formState.errors.form).toBeUndefined();
+
+        await act(async () => {
+          await result.current.handleSubmit(onValid, onInvalid)();
+        });
+
+        expect(onValid).toHaveBeenCalledTimes(1);
+        expect(onValid).toHaveBeenCalledWith({ name: 'test' }, undefined);
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('run form level validation once per nested field traversal', async () => {
+      const validateForm = jest.fn(() => true);
+      const validateField = jest.fn(() => true);
+      const onValid = jest.fn();
+      const { result } = renderHook(() =>
+        useForm<{ rows: { value: string }[] }>({
+          validate: validateForm,
+        }),
+      );
+
+      // Register nested paths so each operation traverses multiple field levels.
+      for (let index = 0; index < 100; index++) {
+        result.current.register(`rows.${index}.value`, {
+          validate: validateField,
+        });
+      }
+
+      await act(async () => {
+        await result.current.trigger();
+      });
+
+      expect(validateForm).toHaveBeenCalledTimes(1);
+      expect(validateField).toHaveBeenCalledTimes(100);
+
+      await act(async () => {
+        await result.current.trigger('rows');
+      });
+
+      expect(validateForm).toHaveBeenCalledTimes(2);
+      expect(validateField).toHaveBeenCalledTimes(200);
+
+      await act(async () => {
+        await result.current.handleSubmit(onValid)();
+      });
+
+      expect(validateForm).toHaveBeenCalledTimes(3);
+      expect(validateField).toHaveBeenCalledTimes(300);
+      expect(onValid).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await result.current.trigger();
+      });
+
+      expect(validateForm).toHaveBeenCalledTimes(4);
+      expect(validateField).toHaveBeenCalledTimes(400);
+    });
+
+    it('not show form level errors before submit when only isValid is checked', async () => {
+      const App = () => {
+        const {
+          register,
+          formState: { errors, isValid },
+          handleSubmit,
+        } = useForm({
+          validate: ({ formValues }) =>
+            formValues.firstName ? true : 'required',
+          defaultValues: {
+            firstName: '',
+          },
+        });
+
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('firstName')} />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+            <p>{errors.form?.message}</p>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+      expect(screen.queryByText('required')).not.toBeInTheDocument();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'test' },
+      });
+
+      expect(await screen.findByText('valid')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '' },
+      });
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+      expect(screen.queryByText('required')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('required')).toBeVisible();
+    });
+
+    it('return form level error', async () => {
       const App = () => {
         const {
           register,
@@ -3174,7 +4477,7 @@ describe('useForm', () => {
       );
     });
 
-    it('should use error message from object return value', async () => {
+    it('use error message from object return value', async () => {
       const App = () => {
         const {
           register,
@@ -3218,7 +4521,7 @@ describe('useForm', () => {
       );
     });
 
-    it('should preserve custom error type from object return value', async () => {
+    it('preserve custom error type from object return value', async () => {
       let capturedErrors: any;
 
       const App = () => {
@@ -3260,7 +4563,7 @@ describe('useForm', () => {
       );
     });
 
-    it('should clear object return errors when form becomes valid', async () => {
+    it('clear object return errors when form becomes valid', async () => {
       const App = () => {
         const {
           register,
@@ -3308,5 +4611,197 @@ describe('useForm', () => {
         expect(screen.getByTestId('msg').textContent).toBe(''),
       );
     });
+
+    it('keep running a stable validate function on every change', async () => {
+      const validate = jest.fn(
+        ({ formValues }: { formValues: { firstName: string } }) =>
+          formValues.firstName ? true : 'required',
+      );
+
+      const App = () => {
+        const {
+          register,
+          formState: { errors },
+          handleSubmit,
+        } = useForm({
+          mode: 'onChange',
+          defaultValues: {
+            firstName: 'foo',
+          },
+          validate,
+        });
+
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('firstName')} />
+            <p data-testid="msg">{errors.form?.message}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '' },
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('msg').textContent).toBe('required'),
+      );
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'test' },
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('msg').textContent).toBe(''),
+      );
+
+      expect(validate).toHaveBeenCalled();
+    });
+
+    it('run the latest validate function after a re-render', async () => {
+      const App = () => {
+        const [banned, setBanned] = React.useState('nothing');
+        const {
+          register,
+          formState: { errors },
+          handleSubmit,
+        } = useForm({
+          defaultValues: {
+            firstName: 'foo',
+          },
+          validate: ({ formValues }) =>
+            formValues.firstName === banned ? `${banned} is banned` : true,
+        });
+
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('firstName')} />
+            <p data-testid="msg">{errors.form?.message}</p>
+            <button type="button" onClick={() => setBanned('foo')}>
+              ban
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'ban' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('msg').textContent).toBe('foo is banned'),
+      );
+    });
+
+    it('run a validate function supplied only after the first render', async () => {
+      const validate = jest.fn(() => 'form is invalid');
+
+      const App = () => {
+        const [enabled, setEnabled] = React.useState(false);
+        const {
+          register,
+          formState: { errors },
+          handleSubmit,
+        } = useForm({
+          defaultValues: {
+            firstName: 'foo',
+          },
+          ...(enabled ? { validate } : {}),
+        });
+
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('firstName')} />
+            <p data-testid="msg">{errors.form?.message}</p>
+            <button type="button" onClick={() => setEnabled(true)}>
+              enable
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'enable' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('msg').textContent).toBe('form is invalid'),
+      );
+      expect(validate).toHaveBeenCalled();
+    });
+
+    it('stop running a validate function removed after the first render', async () => {
+      const validate = jest.fn(() => 'form is invalid');
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const [enabled, setEnabled] = React.useState(true);
+        const {
+          register,
+          formState: { errors },
+          handleSubmit,
+        } = useForm({
+          defaultValues: {
+            firstName: 'foo',
+          },
+          ...(enabled ? { validate } : {}),
+        });
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <input {...register('firstName')} />
+            <p data-testid="msg">{errors.form?.message}</p>
+            <button type="button" onClick={() => setEnabled(false)}>
+              disable
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('msg').textContent).toBe('form is invalid'),
+      );
+
+      validate.mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: 'disable' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(screen.getByTestId('msg').textContent).toBe('');
+      expect(validate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('reset the form when the values prop is re-added after being removed', () => {
+    const App = ({ values }: { values?: { firstName: string } }) => {
+      const { register } = useForm({ values });
+
+      return <input {...register('firstName')} aria-label="firstName" />;
+    };
+
+    const { rerender } = render(<App values={{ firstName: 'foo' }} />);
+
+    expect(screen.getByLabelText('firstName')).toHaveValue('foo');
+
+    rerender(<App />);
+    fireEvent.change(screen.getByLabelText('firstName'), {
+      target: { value: 'bar' },
+    });
+    expect(screen.getByLabelText('firstName')).toHaveValue('bar');
+
+    rerender(<App values={{ firstName: 'foo' }} />);
+    expect(screen.getByLabelText('firstName')).toHaveValue('foo');
   });
 });

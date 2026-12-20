@@ -6,7 +6,7 @@ import isString from './utils/isString';
 import { safeJSONStringify } from './utils/json';
 import noop from './utils/noop';
 import type { FieldValues, FormProps } from './types';
-import { useFormContext } from './useFormContext';
+import { useFormControlContext } from './useFormControlContext';
 
 const POST_REQUEST = 'post';
 
@@ -15,35 +15,31 @@ function defaultValidateStatus(status: number) {
 }
 
 /**
- * Form component to manage submission.
+ * Form component that handles submission, including optional `action` fetch and server error wiring.
  *
- * @param props - to setup submission detail. {@link FormProps}
- *
- * @returns form component or headless render prop.
+ * @see [API](https://react-hook-form.com/docs/useform/form)
  *
  * @example
  * ```tsx
- * function App() {
- *   const { control, formState: { errors } } = useForm();
- *
- *   return (
- *     <Form action="/api" control={control}>
- *       <input {...register("name")} />
- *       <p>{errors?.root?.server && 'Server error'}</p>
- *       <button>Submit</button>
- *     </Form>
- *   );
- * }
+ * <Form action="/api" control={control}>
+ *   <input {...register("name")} />
+ *   <p>{errors?.root?.server && 'Server error'}</p>
+ *   <button>Submit</button>
+ * </Form>
  * ```
  */
 export function Form<
   TFieldValues extends FieldValues,
   TTransformedValues = TFieldValues,
 >(props: FormProps<TFieldValues, TTransformedValues>): React.ReactNode {
-  const methods = useFormContext<TFieldValues, unknown, TTransformedValues>();
+  const formControl = useFormControlContext<
+    TFieldValues,
+    unknown,
+    TTransformedValues
+  >();
   const [mounted, setMounted] = React.useState(false);
   const {
-    control = methods.control,
+    control = formControl,
     onSubmit = noop,
     children,
     action,
@@ -56,6 +52,9 @@ export function Form<
     validateStatus = defaultValidateStatus,
     ...rest
   } = props;
+  if (!control) {
+    throw new Error('Missing control');
+  }
 
   const handleSubmit = React.useMemo(() => {
     return control.handleSubmit(async (data, event) => {
@@ -74,22 +73,54 @@ export function Form<
 
       if (isString(action)) {
         try {
-          const shouldStringifySubmissionData =
-            (headers &&
-              headers['Content-Type'] &&
-              headers['Content-Type'].includes('json')) ||
-            (encType && encType.includes('json'));
+          const isMultipart = (value: string) =>
+            /^\s*multipart\/form-data\s*(;|$)/i.test(value);
+          const contentType =
+            encType && !isMultipart(encType) ? encType : undefined;
+          const hasContentType = (type: RegExp) =>
+            contentType
+              ? type.test(contentType)
+              : (headers &&
+                  Object.entries(headers).some(
+                    ([name, value]) =>
+                      name.toLowerCase() === 'content-type' && type.test(value),
+                  )) ||
+                (encType && type.test(encType));
+
+          let body: BodyInit = formData;
+
+          if (hasContentType(/json/i)) {
+            body = formDataJson;
+          } else if (
+            hasContentType(/^\s*application\/x-www-form-urlencoded\s*(;|$)/i)
+          ) {
+            body = new URLSearchParams(
+              Array.from(formData, ([name, value]) => [
+                name,
+                isString(value) ? value : value.name,
+              ]),
+            );
+          } else if (hasContentType(/^\s*text\/plain\s*(;|$)/i)) {
+            body = Array.from(
+              formData,
+              ([name, value]) =>
+                `${name}=${isString(value) ? value : value.name}\r\n`,
+            ).join('');
+          }
 
           const response = await fetch(action, {
             method,
             headers: {
-              ...headers,
-              ...(encType &&
-                encType !== 'multipart/form-data' && {
-                  'Content-Type': encType,
-                }),
+              ...Object.fromEntries(
+                Object.entries(headers || {}).filter(
+                  ([name, value]) =>
+                    name.toLowerCase() !== 'content-type' ||
+                    (!contentType && !isMultipart(value)),
+                ),
+              ),
+              ...(contentType && { 'Content-Type': contentType }),
             },
-            body: shouldStringifySubmissionData ? formDataJson : formData,
+            body,
           });
 
           if (response && !validateStatus(response.status)) {

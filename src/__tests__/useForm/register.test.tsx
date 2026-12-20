@@ -1,4 +1,6 @@
 import React from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import {
   act,
   fireEvent,
@@ -16,7 +18,9 @@ import type {
   Resolver,
   ResolverResult,
   UseFormRegister,
+  UseFormReturn,
 } from '../../types';
+import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { FormProvider, useFormContext } from '../../useFormContext';
 import isFunction from '../../utils/isFunction';
@@ -24,7 +28,112 @@ import isString from '../../utils/isString';
 import noop from '../../utils/noop';
 
 describe('register', () => {
-  it('should support register passed to ref', async () => {
+  it('omit disabled multiple-select options on change and submit', async () => {
+    let methods: UseFormReturn<{ choices: string[] }>;
+    const onSubmit = jest.fn();
+    const Component = () => {
+      methods = useForm({ defaultValues: { choices: [] as string[] } });
+      return (
+        <select multiple {...methods.register('choices')}>
+          <option value="enabled">Enabled</option>
+          <option value="disabled" disabled>
+            Disabled
+          </option>
+          <optgroup label="disabled group" disabled>
+            <option value="group-disabled">Group disabled</option>
+          </optgroup>
+          <optgroup label="enabled group">
+            <option value="group-enabled">Group enabled</option>
+          </optgroup>
+        </select>
+      );
+    };
+
+    render(<Component />);
+    const select = screen.getByRole('listbox') as HTMLSelectElement;
+    for (const option of select.options) option.selected = true;
+    fireEvent.change(select);
+
+    expect(methods!.getValues('choices')).toEqual(['enabled', 'group-enabled']);
+    await act(async () => {
+      await methods.handleSubmit(onSubmit)();
+    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { choices: ['enabled', 'group-enabled'] },
+      undefined,
+    );
+  });
+
+  it('preserve explicit disabled multiple-select default values and setValue assignments', async () => {
+    let methods: UseFormReturn<{ choices: string[] }>;
+    const onSubmit = jest.fn();
+    const Component = () => {
+      methods = useForm({
+        defaultValues: { choices: ['disabled', 'group-disabled'] },
+      });
+      return (
+        <select multiple {...methods.register('choices')}>
+          <option value="enabled">Enabled</option>
+          <option value="disabled" disabled>
+            Disabled
+          </option>
+          <optgroup label="disabled group" disabled>
+            <option value="group-disabled">Group disabled</option>
+          </optgroup>
+        </select>
+      );
+    };
+
+    render(<Component />);
+    expect(methods!.getValues('choices')).toEqual([
+      'disabled',
+      'group-disabled',
+    ]);
+    act(() =>
+      methods.setValue('choices', ['enabled', 'disabled', 'group-disabled']),
+    );
+    expect(methods!.getValues('choices')).toEqual([
+      'enabled',
+      'disabled',
+      'group-disabled',
+    ]);
+    await act(async () => {
+      await methods.handleSubmit(onSubmit)();
+    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { choices: ['enabled', 'disabled', 'group-disabled'] },
+      undefined,
+    );
+  });
+
+  it('fail required validation when only disabled multiple-select options remain selected', async () => {
+    let methods: UseFormReturn<{ choices: string[] }>;
+    const Component = () => {
+      methods = useForm({
+        defaultValues: { choices: ['disabled', 'group-disabled'] },
+      });
+      return (
+        <select multiple {...methods.register('choices', { required: true })}>
+          <option value="enabled">Enabled</option>
+          <option value="disabled" disabled>
+            Disabled
+          </option>
+          <optgroup label="disabled group" disabled>
+            <option value="group-disabled">Group disabled</option>
+          </optgroup>
+        </select>
+      );
+    };
+
+    render(<Component />);
+    fireEvent.change(screen.getByRole('listbox'));
+    expect(methods!.getValues('choices')).toEqual([]);
+    await act(async () => {
+      expect(await methods.trigger('choices')).toBe(false);
+    });
+    expect(methods!.getFieldState('choices').error?.type).toBe('required');
+  });
+  it('support register passed to ref', async () => {
     const { result } = renderHook(() =>
       useForm<{ test: string }>({
         defaultValues: {
@@ -125,7 +234,7 @@ describe('register', () => {
     },
   );
 
-  it('should determine checkbox group by type of reference value', async () => {
+  it('determine checkbox group by type of reference value', async () => {
     const callback = jest.fn();
     const Component = () => {
       const { register, handleSubmit } = useForm<{
@@ -160,7 +269,7 @@ describe('register', () => {
     );
   });
 
-  it('should re-render if errors occurred with resolver when formState.isValid is defined', async () => {
+  it('re-render if errors occurred with resolver when formState.isValid is defined', async () => {
     const Component = () => {
       const resolver: Resolver<{ test: string }> = async () => {
         return {
@@ -191,7 +300,7 @@ describe('register', () => {
     expect(screen.getByRole('alert').textContent).toBe('false');
   });
 
-  it('should be set default value when item is remounted again', async () => {
+  it('be set default value when item is remounted again', async () => {
     const { result, unmount } = renderHook(() => useForm<{ test: string }>());
 
     result.current.register('test');
@@ -210,7 +319,7 @@ describe('register', () => {
   });
 
   // issue: https://github.com/react-hook-form/react-hook-form/issues/2298
-  it('should reset isValid formState after reset with valid value in initial render', async () => {
+  it('reset isValid formState after reset with valid value in initial render', async () => {
     const Component = () => {
       const { register, reset, formState } = useForm<{
         issue: string;
@@ -241,7 +350,7 @@ describe('register', () => {
     });
   });
 
-  it('should update isValid correctly with custom registered input', async () => {
+  it('update isValid correctly with custom registered input', async () => {
     function Component() {
       const {
         register,
@@ -297,7 +406,7 @@ describe('register', () => {
     expect(await screen.findByText('true')).toBeVisible();
   });
 
-  it('should custom register with value and can be updated', async () => {
+  it('custom register with value and can be updated', async () => {
     const App = () => {
       const [inputValue, setInput] = React.useState(1);
       const [data, setData] = React.useState('');
@@ -346,7 +455,7 @@ describe('register', () => {
     expect(await screen.findByText('1234')).toBeVisible();
   });
 
-  it('should not affect or check against defaultChecked inputs', async () => {
+  it('not affect or check against defaultChecked inputs', async () => {
     type FormValues = Partial<{
       radio: string;
       checkbox: string[];
@@ -396,7 +505,7 @@ describe('register', () => {
   });
 
   describe('when defaultValue is provided', () => {
-    it('should check checkbox by default when value matches', async () => {
+    it('check checkbox by default when value matches', async () => {
       type FormValues = Partial<{
         checkbox: string;
       }>;
@@ -423,7 +532,7 @@ describe('register', () => {
       );
     });
 
-    it('should not check checkboxes when defaultValue is empty array', async () => {
+    it('not check checkboxes when defaultValue is empty array', async () => {
       type FormValues = Partial<{
         checkbox: string[];
       }>;
@@ -450,7 +559,7 @@ describe('register', () => {
       );
     });
 
-    it('should only check checkboxes when array defaultValue includes input value', async () => {
+    it('only check checkboxes when array defaultValue includes input value', async () => {
       type FormValues = Partial<{
         checkbox: string[];
       }>;
@@ -484,7 +593,7 @@ describe('register', () => {
     });
   });
 
-  it('should remove input value and reference with shouldUnregister: true', () => {
+  it('remove input value and reference with shouldUnregister: true', () => {
     type FormValue = {
       test: string;
     };
@@ -527,7 +636,7 @@ describe('register', () => {
     ]);
   });
 
-  it('should keep defaultValue with shouldUnregister: true when input unmounts', () => {
+  it('keep defaultValue with shouldUnregister: true when input unmounts', () => {
     type FormValue = {
       test: string;
     };
@@ -564,7 +673,7 @@ describe('register', () => {
     );
   });
 
-  it('should skip register absent fields which are checkbox/radio inputs', async () => {
+  it('skip register absent fields which are checkbox/radio inputs', async () => {
     let data: unknown;
 
     const App = () => {
@@ -617,7 +726,7 @@ describe('register', () => {
   });
 
   describe('register disabled', () => {
-    it('should return undefined for disabled inputs', async () => {
+    it('return undefined for disabled inputs', async () => {
       let output = {};
       const defaultValues = {
         test: true,
@@ -660,7 +769,7 @@ describe('register', () => {
       });
     });
 
-    it('should still show all inputs which has disabled set to true', async () => {
+    it('still show all inputs which has disabled set to true', async () => {
       let outputData: object = {};
       const watchedData: object[] = [];
 
@@ -738,7 +847,7 @@ describe('register', () => {
       );
     });
 
-    it('should validate value after toggling enabled/disabled on input', async () => {
+    it('validate value after toggling enabled/disabled on input', async () => {
       const defaultValue = 'Test';
       const validate = jest.fn();
       const submit = jest.fn();
@@ -784,7 +893,7 @@ describe('register', () => {
       );
     });
 
-    it('should not throw errors with disabled input', async () => {
+    it('not throw errors with disabled input', async () => {
       const message = 'Must have at least one checked!';
 
       function Checkbox() {
@@ -845,7 +954,7 @@ describe('register', () => {
       );
     });
 
-    it('should affect a group of checked attribute with disabled attribute', () => {
+    it('affect a group of checked attribute with disabled attribute', () => {
       const App = () => {
         const { register } = useForm();
         const options = [
@@ -887,7 +996,7 @@ describe('register', () => {
       ).toBeFalsy();
     });
 
-    it('should affect a single checked attribute with disabled attribute', () => {
+    it('affect a single checked attribute with disabled attribute', () => {
       const App = () => {
         const { register } = useForm<{
           test: boolean;
@@ -938,7 +1047,7 @@ describe('register', () => {
       ).toBeTruthy();
     });
 
-    it('should work correctly with toggle disabled attribute and validation', async () => {
+    it('work correctly with toggle disabled attribute and validation', async () => {
       type FormValues = {
         test: string;
       };
@@ -1007,7 +1116,7 @@ describe('register', () => {
       expect(await screen.findByText('{"test":"a"}')).toBeVisible();
     });
 
-    it('should update isValid when toggling disabled state with required field in onChange mode', async () => {
+    it('update isValid when toggling disabled state with required field in onChange mode', async () => {
       let isValidValue = false;
 
       const App = () => {
@@ -1085,7 +1194,7 @@ describe('register', () => {
   });
 
   describe('register valueAs', () => {
-    it('should return number value with valueAsNumber', async () => {
+    it('return number value with valueAsNumber', async () => {
       let output = {};
       const Component = () => {
         const { register, handleSubmit } = useForm<{
@@ -1125,7 +1234,7 @@ describe('register', () => {
       await waitFor(() => expect(output).toEqual({ test: 12345, test1: true }));
     });
 
-    it('should return undefined value with setValueAs', async () => {
+    it('return undefined value with setValueAs', async () => {
       let output = {};
       const Component = () => {
         const { register, handleSubmit } = useForm<{
@@ -1159,7 +1268,7 @@ describe('register', () => {
       expect(output).toEqual({ test: undefined });
     });
 
-    it('should return NaN when value is valid', async () => {
+    it('return NaN when value is valid', async () => {
       let output = {};
       const Component = () => {
         const { register, handleSubmit } = useForm<{
@@ -1187,7 +1296,7 @@ describe('register', () => {
       await waitFor(() => expect(output).toEqual({ test: NaN }));
     });
 
-    it('should validate input before the valueAs', async () => {
+    it('validate input before the valueAs', async () => {
       const Component = () => {
         const {
           register,
@@ -1240,7 +1349,7 @@ describe('register', () => {
       expect(await screen.findByText('Number length')).toBeVisible();
     });
 
-    it('should be able to validate against formValues', async () => {
+    it('be able to validate against formValues', async () => {
       const App = () => {
         const {
           register,
@@ -1292,7 +1401,7 @@ describe('register', () => {
       await waitFor(() => screen.findByText('No error'));
     });
 
-    it('should send valueAs fields to schema validation', () => {
+    it('send valueAs fields to schema validation', () => {
       let output: any;
 
       const Component = () => {
@@ -1350,7 +1459,7 @@ describe('register', () => {
       });
     });
 
-    it('should send valueAs fields to in build validator', async () => {
+    it('send valueAs fields to in build validator', async () => {
       const Component = () => {
         const {
           register,
@@ -1408,7 +1517,7 @@ describe('register', () => {
       expect(screen.queryByText('test1 error')).not.toBeInTheDocument();
     });
 
-    it('should send valueAs fields to resolver', async () => {
+    it('send valueAs fields to resolver', async () => {
       const Component = () => {
         const resolver: Resolver<{ test: number; test1: number }> = async (
           data,
@@ -1492,7 +1601,7 @@ describe('register', () => {
       expect(screen.queryByText('test1 error')).not.toBeInTheDocument();
     });
 
-    it('should still validate with an error existed', async () => {
+    it('still validate with an error existed', async () => {
       function App() {
         const {
           register,
@@ -1540,7 +1649,7 @@ describe('register', () => {
     });
   });
 
-  it('should not register nested input', () => {
+  it('not register nested input', () => {
     const watchedValue: unknown[] = [];
     let inputs: unknown;
 
@@ -1613,6 +1722,7 @@ describe('register', () => {
     expect(inputs).toEqual({
       test: {
         _f: {
+          _c: true,
           mount: true,
           name: 'test',
           ref: {
@@ -1625,7 +1735,7 @@ describe('register', () => {
   });
 
   describe('when setValueAs is presented with inputs', () => {
-    it('should not update inputs correctly with useForm defaultValues', () => {
+    it('not update inputs correctly with useForm defaultValues', () => {
       const App = () => {
         const { register } = useForm({
           defaultValues: {
@@ -1648,7 +1758,7 @@ describe('register', () => {
       );
     });
 
-    it('should not update inputs correctly with reset', () => {
+    it('not update inputs correctly with reset', () => {
       const App = () => {
         const { register, reset } = useForm();
 
@@ -1674,7 +1784,7 @@ describe('register', () => {
       );
     });
 
-    it('should populate input as string and submit as datetime object ', async () => {
+    it('populate input as string and submit as datetime object ', async () => {
       let submitData: unknown;
 
       const App = () => {
@@ -1714,7 +1824,7 @@ describe('register', () => {
     });
   });
 
-  it('should not throw error when register with non input ref', () => {
+  it('not throw error when register with non input ref', () => {
     const App = () => {
       const { register } = useForm();
 
@@ -1728,7 +1838,7 @@ describe('register', () => {
     render(<App />);
   });
 
-  it('should be able to register input/textarea/select when embedded deeply', async () => {
+  it('be able to register input/textarea/select when embedded deeply', async () => {
     let submitData: unknown;
 
     const Select = React.forwardRef<HTMLDivElement>((_, ref) => {
@@ -1810,7 +1920,7 @@ describe('register', () => {
     ).toEqual('textarea');
   });
 
-  it('should trigger deps validation', async () => {
+  it('trigger deps validation', async () => {
     const App = () => {
       const { register, getValues, formState } = useForm<{
         firstName: string;
@@ -1853,7 +1963,7 @@ describe('register', () => {
     await waitForElementToBeRemoved(screen.queryByText('error'));
   });
 
-  it('should trigger deps validation with schema validation', async () => {
+  it('trigger deps validation with schema validation', async () => {
     const App = () => {
       type Form = {
         firstName: string;
@@ -1926,7 +2036,134 @@ describe('register', () => {
     );
   });
 
-  it('should trigger custom onChange event', async () => {
+  it('revalidate deps on setValue with shouldValidate', async () => {
+    const App = () => {
+      const { register, setValue, getValues, formState } = useForm<{
+        password: string;
+        confirmPassword: string;
+      }>({
+        mode: 'onChange',
+      });
+
+      return (
+        <div>
+          <input
+            {...register('password', {
+              deps: ['confirmPassword'],
+              required: true,
+            })}
+          />
+          <input
+            {...register('confirmPassword', {
+              validate: (value, formValues) =>
+                value === formValues.password || 'passwords do not match',
+            })}
+          />
+          {formState.errors.confirmPassword && <p>passwords do not match</p>}
+          <button
+            type={'button'}
+            onClick={() =>
+              setValue('password', getValues('confirmPassword'), {
+                shouldValidate: true,
+              })
+            }
+          >
+            match password
+          </button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getAllByRole('textbox')[1], {
+      target: { value: 'secret' },
+    });
+
+    fireEvent.change(screen.getAllByRole('textbox')[0], {
+      target: { value: 'other' },
+    });
+
+    expect(await screen.findByText('passwords do not match')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'match password' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('passwords do not match'),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('revalidate deps on setValue with shouldValidate and resolver', async () => {
+    type Form = {
+      password: string;
+      confirmPassword: string;
+    };
+
+    const resolver: Resolver<Form> = async (values) => {
+      const errors: FieldErrors<Form> = {};
+
+      if (values.confirmPassword !== values.password) {
+        errors.confirmPassword = {
+          type: 'validate',
+          message: 'passwords do not match',
+        };
+      }
+
+      return {
+        values,
+        errors,
+      };
+    };
+
+    const App = () => {
+      const { register, setValue, getValues, formState } = useForm<Form>({
+        mode: 'onChange',
+        resolver,
+      });
+
+      return (
+        <div>
+          <input {...register('password', { deps: ['confirmPassword'] })} />
+          <input {...register('confirmPassword')} />
+          {formState.errors.confirmPassword && <p>passwords do not match</p>}
+          <button
+            type={'button'}
+            onClick={() =>
+              setValue('password', getValues('confirmPassword'), {
+                shouldValidate: true,
+              })
+            }
+          >
+            match password
+          </button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getAllByRole('textbox')[1], {
+      target: { value: 'secret' },
+    });
+
+    fireEvent.change(screen.getAllByRole('textbox')[0], {
+      target: { value: 'other' },
+    });
+
+    expect(await screen.findByText('passwords do not match')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'match password' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('passwords do not match'),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('trigger custom onChange event', async () => {
     const onChange = jest.fn();
 
     const App = () => {
@@ -1966,7 +2203,7 @@ describe('register', () => {
     );
   });
 
-  it('should trigger custom onBlur event', async () => {
+  it('trigger custom onBlur event', async () => {
     const onBlur = jest.fn();
 
     const App = () => {
@@ -2002,7 +2239,7 @@ describe('register', () => {
     );
   });
 
-  it('should not programmatically set input file value with FileList', async () => {
+  it('not programmatically set input file value with FileList', async () => {
     function App() {
       const { register, watch } = useForm();
       const moreDetail = watch('toggle');
@@ -2042,7 +2279,7 @@ describe('register', () => {
     expect(await screen.findByPlaceholderText('test')).toBeVisible();
   });
 
-  it('should set value before custom onChange', () => {
+  it('set value before custom onChange', () => {
     const test = jest.fn();
 
     const App = () => {
@@ -2067,6 +2304,574 @@ describe('register', () => {
 
     expect(test).toHaveBeenCalledWith({
       test: 'test',
+    });
+  });
+
+  it('stop enforcing a validation rule removed at runtime', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    const App = ({ required }: { required: boolean }) => {
+      const { register, handleSubmit } = useForm<{ test: string }>({
+        defaultValues: { test: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          <input
+            {...register('test', required ? { required: 'required' } : {})}
+          />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    const { rerender } = render(<App required={true} />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => expect(onInvalid).toHaveBeenCalledTimes(1));
+    expect(onValid).not.toHaveBeenCalled();
+
+    rerender(<App required={false} />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith({ test: '' }, expect.anything()),
+    );
+  });
+
+  it('stop enforcing a validate function removed at runtime', async () => {
+    let trigger: (() => Promise<boolean>) | undefined;
+
+    const App = ({ withValidate }: { withValidate: boolean }) => {
+      const { register, trigger: formTrigger } = useForm<{ test: string }>({
+        defaultValues: { test: '' },
+      });
+
+      trigger = () => formTrigger('test');
+
+      return (
+        <input
+          {...register(
+            'test',
+            withValidate ? { validate: () => 'invalid' } : {},
+          )}
+        />
+      );
+    };
+
+    const { rerender } = render(<App withValidate={true} />);
+
+    await act(async () => {
+      await expect(trigger!()).resolves.toBe(false);
+    });
+
+    rerender(<App withValidate={false} />);
+
+    await act(async () => {
+      await expect(trigger!()).resolves.toBe(true);
+    });
+  });
+
+  it('stop triggering deps removed at runtime', async () => {
+    const App = ({ withDeps }: { withDeps: boolean }) => {
+      const {
+        register,
+        formState: { errors },
+      } = useForm<{ password: string; confirm: string }>({
+        mode: 'onChange',
+      });
+
+      return (
+        <div>
+          <input
+            {...register('password', withDeps ? { deps: ['confirm'] } : {})}
+          />
+          <input {...register('confirm', { required: 'required' })} />
+          {errors.confirm && <p>{errors.confirm.message}</p>}
+        </div>
+      );
+    };
+
+    const { rerender } = render(<App withDeps={true} />);
+
+    rerender(<App withDeps={false} />);
+
+    fireEvent.change(screen.getAllByRole('textbox')[0], {
+      target: { value: 'test' },
+    });
+
+    await act(async () => {});
+
+    expect(screen.queryByText('required')).not.toBeInTheDocument();
+  });
+
+  describe('when a server-rendered input is edited before hydration', () => {
+    it('keep the typed text as the field value', async () => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: 'default' } });
+        return <input {...methods.register('test')} />;
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const input = container.querySelector('input') as HTMLInputElement;
+      input.value = 'typed';
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(input.value).toBe('typed');
+      expect(methods!.getValues('test')).toBe('typed');
+      expect(methods!.getFieldState('test').isDirty).toBe(true);
+    });
+
+    it('keep the typed text through the values reset with keepDirtyValues', async () => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({
+          values: { test: 'server' },
+          resetOptions: { keepDirtyValues: true },
+        });
+        return <input {...methods.register('test')} />;
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const input = container.querySelector('input') as HTMLInputElement;
+      input.value = 'typed';
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(input.value).toBe('typed');
+      expect(methods!.getValues('test')).toBe('typed');
+    });
+
+    it('keep the checkbox state as the field value', async () => {
+      let methods: UseFormReturn<{ test: boolean }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: false } });
+        return <input type="checkbox" {...methods.register('test')} />;
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const checkbox = container.querySelector('input') as HTMLInputElement;
+      checkbox.checked = true;
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(checkbox.checked).toBe(true);
+      expect(methods!.getValues('test')).toBe(true);
+    });
+
+    it('keep the selected options as the field values', async () => {
+      let methods: UseFormReturn<{ single: string; multiple: string[] }>;
+
+      function App() {
+        methods = useForm({
+          defaultValues: { single: 'a', multiple: ['a'] },
+        });
+        return (
+          <>
+            <select {...methods.register('single')}>
+              <option value="a">A</option>
+              <option value="b">B</option>
+              <option value="c">C</option>
+            </select>
+            <select multiple {...methods.register('multiple')}>
+              <option value="a">A</option>
+              <option value="b">B</option>
+              <option value="c">C</option>
+            </select>
+          </>
+        );
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const [single, multiple] = container.querySelectorAll('select');
+      single.value = 'c';
+      multiple.options[1].selected = true;
+      multiple.options[2].selected = true;
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(single.value).toBe('c');
+      expect(methods!.getValues()).toEqual({
+        single: 'c',
+        multiple: ['b', 'c'],
+      });
+      expect(methods!.getFieldState('single').isDirty).toBe(true);
+      expect(methods!.getFieldState('multiple').isDirty).toBe(true);
+    });
+
+    it.each([true, false])(
+      'still set the default value into an untouched select with optgroup disabled=%s',
+      async (disabled) => {
+        let methods: UseFormReturn<{ test: string }>;
+
+        function App() {
+          methods = useForm({ defaultValues: { test: 'c' } });
+          return (
+            <select {...methods.register('test')}>
+              <optgroup label="Group" disabled={disabled}>
+                <option value="a">A</option>
+              </optgroup>
+              <option value="b">B</option>
+              <option value="c">C</option>
+            </select>
+          );
+        }
+
+        const container = document.createElement('div');
+        container.innerHTML = renderToString(<App />);
+        const select = container.querySelector('select') as HTMLSelectElement;
+
+        expect(select.value).toBe(disabled ? 'b' : 'a');
+
+        await act(async () => {
+          hydrateRoot(container, <App />);
+        });
+
+        expect(select.value).toBe('c');
+        expect(methods!.getValues('test')).toBe('c');
+        expect(methods!.getFieldState('test').isDirty).toBe(false);
+      },
+    );
+
+    it('keep a select edited before hydration when an optgroup is disabled', async () => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: 'c' } });
+        return (
+          <select {...methods.register('test')}>
+            <optgroup label="Group" disabled>
+              <option value="a">A</option>
+            </optgroup>
+            <option value="b">B</option>
+            <option value="c">C</option>
+            <option value="d">D</option>
+          </select>
+        );
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const select = container.querySelector('select') as HTMLSelectElement;
+      select.value = 'd';
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(select.value).toBe('d');
+      expect(methods!.getValues('test')).toBe('d');
+      expect(methods!.getFieldState('test').isDirty).toBe(true);
+    });
+
+    it.each([undefined, 'd'])(
+      'respect a select with an explicitly selected option and pre-hydration value %s',
+      async (editedValue) => {
+        let methods: UseFormReturn<{ test: string }>;
+
+        function App() {
+          methods = useForm({ defaultValues: { test: 'c' } });
+          return (
+            <select {...methods.register('test')} defaultValue="b">
+              <optgroup label="Group" disabled>
+                <option value="a">A</option>
+              </optgroup>
+              <option value="b">B</option>
+              <option value="c">C</option>
+              <option value="d">D</option>
+            </select>
+          );
+        }
+
+        const container = document.createElement('div');
+        container.innerHTML = renderToString(<App />);
+        const select = container.querySelector('select') as HTMLSelectElement;
+
+        expect(select.options[1].defaultSelected).toBe(true);
+        if (editedValue) {
+          select.value = editedValue;
+        }
+
+        await act(async () => {
+          hydrateRoot(container, <App />);
+        });
+
+        expect(select.value).toBe(editedValue || 'c');
+        expect(methods!.getValues('test')).toBe(editedValue || 'c');
+        expect(methods!.getFieldState('test').isDirty).toBe(!!editedValue);
+      },
+    );
+
+    it('still set the default values into selects nobody changed', async () => {
+      let methods: UseFormReturn<{
+        single: string;
+        multiple: string[];
+        listbox: string;
+        placeholder: string;
+      }>;
+
+      function App() {
+        methods = useForm({
+          defaultValues: {
+            single: 'b',
+            multiple: ['b'],
+            listbox: 'b',
+            placeholder: 'b',
+          },
+        });
+        return (
+          <>
+            <select {...methods.register('single')}>
+              <option value="a">A</option>
+              <option value="b">B</option>
+            </select>
+            <select multiple {...methods.register('multiple')}>
+              <option value="a">A</option>
+              <option value="b">B</option>
+            </select>
+            <select size={3} {...methods.register('listbox')}>
+              <option value="a">A</option>
+              <option value="b">B</option>
+            </select>
+            <select {...methods.register('placeholder')}>
+              <option value="" disabled>
+                Pick one
+              </option>
+              <option value="a">A</option>
+              <option value="b">B</option>
+            </select>
+          </>
+        );
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(methods!.getValues()).toEqual({
+        single: 'b',
+        multiple: ['b'],
+        listbox: 'b',
+        placeholder: 'b',
+      });
+      expect(methods!.formState.dirtyFields).toEqual({});
+    });
+
+    it('still set the default values into range and color inputs nobody changed', async () => {
+      let methods: UseFormReturn<{
+        text: string;
+        range: string;
+        color: string;
+      }>;
+
+      function App() {
+        methods = useForm({
+          defaultValues: { text: 'default', range: '35', color: '#ff0000' },
+        });
+        return (
+          <>
+            <input {...methods.register('text')} />
+            <input type="range" {...methods.register('range')} />
+            <input type="color" {...methods.register('color')} />
+          </>
+        );
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const [text, range, color] = container.querySelectorAll('input');
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(text.value).toBe('default');
+      expect(range.value).toBe('35');
+      expect(color.value).toBe('#ff0000');
+      expect(methods!.getValues()).toEqual({
+        text: 'default',
+        range: '35',
+        color: '#ff0000',
+      });
+      expect(methods!.formState.dirtyFields).toEqual({});
+    });
+
+    it.each([
+      ['value=20', { defaultValue: '20' }],
+      ['min=10 and value=5', { min: '10', defaultValue: '5' }],
+      ['max=80 and value=150', { max: '80', defaultValue: '150' }],
+    ])(
+      'still set the default value into an untouched range with %s',
+      async (_, attributes) => {
+        let methods: UseFormReturn<{ test: string }>;
+
+        function App() {
+          methods = useForm({ defaultValues: { test: '40' } });
+          return (
+            <input type="range" {...attributes} {...methods.register('test')} />
+          );
+        }
+
+        const container = document.createElement('div');
+        container.innerHTML = renderToString(<App />);
+        const range = container.querySelector('input') as HTMLInputElement;
+
+        await act(async () => {
+          hydrateRoot(container, <App />);
+        });
+
+        expect(range.value).toBe('40');
+        expect(methods!.getValues('test')).toBe('40');
+        expect(methods!.getFieldState('test').isDirty).toBe(false);
+      },
+    );
+
+    it('still set the default value into an untouched color with an upper case value', async () => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: '#ff0000' } });
+        return (
+          <input
+            type="color"
+            defaultValue="#00FF00"
+            {...methods.register('test')}
+          />
+        );
+      }
+
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<App />);
+      const color = container.querySelector('input') as HTMLInputElement;
+
+      expect(color.value).toBe('#00ff00');
+
+      await act(async () => {
+        hydrateRoot(container, <App />);
+      });
+
+      expect(color.value).toBe('#ff0000');
+      expect(methods!.getValues('test')).toBe('#ff0000');
+      expect(methods!.getFieldState('test').isDirty).toBe(false);
+    });
+
+    it('still set a reset value into an input edited after the form is ready', async () => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: 'default' } });
+        return <input {...methods.register('test')} />;
+      }
+
+      render(<App />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+      fireEvent.input(input, { target: { value: 'typed' } });
+
+      act(() => methods!.reset({ test: 'reset' }));
+
+      expect(input.value).toBe('reset');
+      expect(methods!.getValues('test')).toBe('reset');
+    });
+  });
+
+  describe('when registering past the end of an array', () => {
+    it('should not add a row to a plain array when registered without a value', () => {
+      const { result } = renderHook(() =>
+        useForm<{ items: { name: string }[] }>({
+          defaultValues: { items: [] },
+        }),
+      );
+
+      result.current.register('items.0.name');
+
+      expect(result.current.getValues('items')).toEqual([]);
+    });
+
+    it('should not add a row to a plain array from a Controller without a value', () => {
+      let getValues: () => unknown;
+
+      const Component = () => {
+        const { control, getValues: _getValues } = useForm<{
+          items: { name: string }[];
+        }>({
+          defaultValues: { items: [] },
+        });
+        getValues = () => _getValues('items');
+
+        return (
+          <Controller
+            control={control}
+            name="items.0.name"
+            render={({ field }) => (
+              <input {...field} value={field.value ?? ''} />
+            )}
+          />
+        );
+      };
+
+      render(<Component />);
+
+      expect(getValues!()).toEqual([]);
+    });
+
+    it('should not add a field array row but still update isValid', async () => {
+      const Component = () => {
+        const {
+          control,
+          register,
+          getValues,
+          formState: { isValid },
+        } = useForm<{ test: { value: string }[] }>({
+          mode: 'onChange',
+          defaultValues: { test: [] },
+        });
+        useFieldArray({ control, name: 'test' });
+
+        return (
+          <>
+            <button
+              type="button"
+              onClick={() => register('test.0.value', { required: true })}
+            >
+              Register
+            </button>
+            <p>{JSON.stringify(getValues('test'))}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </>
+        );
+      };
+
+      render(<Component />);
+
+      expect(await screen.findByText('valid')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+      expect(screen.getByText('[]')).toBeVisible();
     });
   });
 });

@@ -13,7 +13,11 @@ import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
 describe('clearErrors', () => {
-  it('should remove error', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('remove error', () => {
     const { result } = renderHook(() => useForm<{ input: string }>());
     act(() => {
       result.current.register('input');
@@ -28,7 +32,7 @@ describe('clearErrors', () => {
     expect(result.current.formState.errors).toEqual({});
   });
 
-  it('should remove nested error', () => {
+  it('remove nested error', () => {
     const { result } = renderHook(() =>
       useForm<{ input: { nested: string } }>(),
     );
@@ -43,7 +47,7 @@ describe('clearErrors', () => {
     expect(result.current.formState.errors.input?.nested).toBeUndefined();
   });
 
-  it('should remove deep nested error and set it to undefined', async () => {
+  it('remove deep nested error and set it to undefined', async () => {
     let currentErrors = {};
 
     const Component = () => {
@@ -91,7 +95,7 @@ describe('clearErrors', () => {
     expect(currentErrors).toEqual({});
   });
 
-  it('should remove specified errors', () => {
+  it('remove specified errors', () => {
     const { result } = renderHook(() =>
       useForm<{
         input: string;
@@ -167,7 +171,7 @@ describe('clearErrors', () => {
     });
   });
 
-  it('should remove all error', () => {
+  it('remove all error', () => {
     const { result } = renderHook(() =>
       useForm<{ input: string; input1: string; input2: string }>(),
     );
@@ -203,7 +207,7 @@ describe('clearErrors', () => {
     expect(result.current.formState.errors).toEqual({});
   });
 
-  it('should prevent the submission if there is a custom error', async () => {
+  it('prevent the submission if there is a custom error', async () => {
     const submit = jest.fn();
     const { result } = renderHook(() =>
       useForm<{ data: string; whatever: string }>(),
@@ -226,7 +230,7 @@ describe('clearErrors', () => {
     expect(submit).toHaveBeenCalled();
   });
 
-  it('should update isValid to true with setError', async () => {
+  it('update isValid to true with setError', async () => {
     const App = () => {
       const {
         formState: { isValid },
@@ -271,7 +275,7 @@ describe('clearErrors', () => {
     expect(await screen.findByText('no')).toBeVisible();
   });
 
-  it('should be able to clear root error', () => {
+  it('be able to clear root error', () => {
     const App = () => {
       const { clearErrors } = useForm();
 
@@ -286,7 +290,7 @@ describe('clearErrors', () => {
     render(<App />);
   });
 
-  it('should only notify subscribers for the cleared field when using exact: true', async () => {
+  it('only notify subscribers for the cleared field when using exact: true', async () => {
     let renderCountA = 0;
     let renderCountB = 0;
 
@@ -373,7 +377,7 @@ describe('clearErrors', () => {
     expect(afterClearErrorRenderB).toBe(afterSetErrorRenderB);
   });
 
-  it('should cancel a pending delayError timer so the cleared error does not come back', async () => {
+  it('cancel a pending delayError timer so the cleared error does not come back', async () => {
     jest.useFakeTimers();
 
     const message = 'too long.';
@@ -433,5 +437,147 @@ describe('clearErrors', () => {
     expect(screen.getByText(message)).toBeVisible();
 
     jest.useRealTimers();
+  });
+
+  it('cancel pending delayError timers for nested fields when their parent is cleared', async () => {
+    jest.useFakeTimers();
+
+    const message = 'too long.';
+
+    const App = () => {
+      const {
+        register,
+        clearErrors,
+        formState: { errors },
+      } = useForm<{ parent: { child: string } }>({
+        delayError: 500,
+        mode: 'onChange',
+      });
+
+      return (
+        <div>
+          <input {...register('parent.child', { maxLength: 4 })} />
+          <button type="button" onClick={() => clearErrors('parent')}>
+            clear
+          </button>
+          {errors.parent?.child && <p>{message}</p>}
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    // Schedule a delayed error, then clear the parent before the delay elapses.
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '123456' },
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+    jest.useRealTimers();
+  });
+
+  it('not cancel a pending delayError timer for a field that only shares a name prefix', async () => {
+    jest.useFakeTimers();
+
+    const message = 'too long.';
+
+    const App = () => {
+      const {
+        register,
+        clearErrors,
+        formState: { errors },
+      } = useForm<{ test: string; test1: string }>({
+        delayError: 500,
+        mode: 'onChange',
+      });
+
+      return (
+        <div>
+          <input {...register('test', { maxLength: 4 })} />
+          <input {...register('test1', { maxLength: 4 })} />
+          <button type="button" onClick={() => clearErrors('test')}>
+            clear
+          </button>
+          {errors.test1 && <p>{message}</p>}
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.change(screen.getAllByRole('textbox')[1], {
+        target: { value: '123456' },
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(screen.getByText(message)).toBeVisible();
+
+    jest.useRealTimers();
+  });
+
+  it('clear the native validation message of the cleared fields', async () => {
+    const App = () => {
+      const { register, handleSubmit, clearErrors } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { first: 'bill', last: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          <input {...register('first', { required: 'first required' })} />
+          <input {...register('last', { required: 'last required' })} />
+          <button>submit</button>
+          <button type="button" onClick={() => clearErrors('first')}>
+            clear first
+          </button>
+          <button type="button" onClick={() => clearErrors('last')}>
+            clear last
+          </button>
+          <button type="button" onClick={() => clearErrors()}>
+            clear all
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const last = screen.getAllByRole<HTMLInputElement>('textbox')[1];
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(last.validationMessage).toBe('last required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear first' }));
+
+    expect(last.validationMessage).toBe('last required');
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear last' }));
+
+    expect(last.validationMessage).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(last.validationMessage).toBe('last required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear all' }));
+
+    expect(last.validationMessage).toBe('');
   });
 });

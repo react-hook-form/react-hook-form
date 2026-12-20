@@ -13,22 +13,29 @@ import { Controller } from '../../controller';
 import type { Control } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useWatch } from '../../useWatch';
 import get from '../../utils/get';
 import isFunction from '../../utils/isFunction';
 import noop from '../../utils/noop';
 import sleep from '../../utils/sleep';
 
-jest.useFakeTimers();
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('setValue', () => {
-  it('should not setValue for unmounted state with shouldUnregister', () => {
+  it('not setValue for unmounted state with shouldUnregister', () => {
     const { result } = renderHook(() => useForm<{ test1: string }>());
 
     result.current.register('test1');
     result.current.setValue('test1', 'data');
   });
 
-  it('should empty string when value is null or undefined when registered field is HTMLElement', () => {
+  it('empty string when value is null or undefined when registered field is HTMLElement', () => {
     const { result } = renderHook(() =>
       useForm<{ test?: string | null }>({
         defaultValues: {
@@ -54,7 +61,7 @@ describe('setValue', () => {
     expect(elm).not.toHaveValue();
   });
 
-  it('should set value of radio input correctly', async () => {
+  it('set value of radio input correctly', async () => {
     const { result } = renderHook(() => useForm<{ test: string }>());
 
     result.current.register('test');
@@ -73,7 +80,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set value of file input correctly if value is FileList', async () => {
+  it('set value of file input correctly if value is FileList', async () => {
     const { result } = renderHook(() => useForm<{ test: FileList }>());
 
     result.current.register('test');
@@ -99,7 +106,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should overwrite File values for unregistered fields', () => {
+  it('overwrite File values for unregistered fields', () => {
     const { result } = renderHook(() => useForm<{ avatar: File }>());
     const fileA = new File(['a'], 'a.svg', { type: 'image/svg+xml' });
     const fileB = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
@@ -110,7 +117,7 @@ describe('setValue', () => {
     expect(result.current.getValues('avatar')).toBe(fileB);
   });
 
-  it('should set value of multiple checkbox input correctly', async () => {
+  it('set value of multiple checkbox input correctly', async () => {
     const { result } = renderHook(() => useForm<{ test: string[] }>());
 
     const { ref } = result.current.register('test');
@@ -148,7 +155,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set value of single checkbox input correctly', async () => {
+  it('set value of single checkbox input correctly', async () => {
     const { result } = renderHook(() => useForm<{ test: string }>());
 
     result.current.register('test');
@@ -167,7 +174,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set value of multiple checkbox input correctly as a child', async () => {
+  it('set value of multiple checkbox input correctly as a child', async () => {
     const { result } = renderHook(() =>
       useForm<{ parent: { test: string[] } }>(),
     );
@@ -210,7 +217,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set value of single checkbox input correctly as a child', async () => {
+  it('set value of single checkbox input correctly as a child', async () => {
     const { result } = renderHook(() =>
       useForm<{ parent: { test: string } }>(),
     );
@@ -242,7 +249,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set value of multiple select correctly', async () => {
+  it('set value of multiple select correctly', async () => {
     const { result } = renderHook(() => useForm<{ test: string[] }>());
     const { ref } = result.current.register('test');
 
@@ -266,7 +273,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should update nested controlled input', () => {
+  it('update nested controlled input', () => {
     function App() {
       const { setValue, control } = useForm({
         defaultValues: {
@@ -309,7 +316,7 @@ describe('setValue', () => {
     );
   });
 
-  it('should set object array value', () => {
+  it('set object array value', () => {
     const { result } = renderHook(() =>
       useForm<{
         test: {
@@ -345,7 +352,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set unmountFieldsState value when shouldUnregister is set to false', async () => {
+  it('set unmountFieldsState value when shouldUnregister is set to false', async () => {
     const { result } = renderHook(() =>
       useForm<{
         test: string;
@@ -365,7 +372,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set nested value correctly ', () => {
+  it('set nested value correctly ', () => {
     const { result } = renderHook(() =>
       useForm<{
         test1: string[];
@@ -422,7 +429,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should work with array fields', () => {
+  it('work with array fields', () => {
     const { result } = renderHook(() =>
       useForm<{
         test: string[];
@@ -462,7 +469,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should worked with nested array fields with object', () => {
+  it('worked with nested array fields with object', () => {
     const { result } = renderHook(() =>
       useForm<{
         test: {
@@ -506,7 +513,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should work with object fields', () => {
+  it('work with object fields', () => {
     const { result } = renderHook(() =>
       useForm<{
         test1: {
@@ -551,7 +558,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should apply every own property and skip only an inherited one', () => {
+  it('apply every own property and skip only an inherited one', () => {
     const { result } = renderHook(() =>
       useForm<{
         test: {
@@ -577,7 +584,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should work for nested fields which are not registered', () => {
+  it('work for nested fields which are not registered', () => {
     const { result } = renderHook(() => useForm());
 
     result.current.register('test.test');
@@ -605,8 +612,25 @@ describe('setValue', () => {
     });
   });
 
+  it('update an object value that contains a `ref` key', () => {
+    const { result } = renderHook(() =>
+      useForm({
+        defaultValues: { order: { ref: 'A-100', quantity: 1 } },
+      }),
+    );
+
+    act(() => {
+      result.current.setValue('order', { ref: 'B-200', quantity: 1 });
+    });
+
+    expect(result.current.getValues('order')).toEqual({
+      ref: 'B-200',
+      quantity: 1,
+    });
+  });
+
   describe('with watch', () => {
-    it('should get watched value', () => {
+    it('get watched value', () => {
       const { result } = renderHook(() => {
         const { register, watch, setValue } = useForm<{ test: string }>();
 
@@ -622,7 +646,7 @@ describe('setValue', () => {
       expect(result.current).toBe('abc');
     });
 
-    it('should track field names', () => {
+    it('track field names', () => {
       type FormValues = {
         enabled: boolean;
         child: {
@@ -676,7 +700,7 @@ describe('setValue', () => {
   });
 
   describe('with validation', () => {
-    it('should be called trigger method if shouldValidate variable is true', async () => {
+    it('be called trigger method if shouldValidate variable is true', async () => {
       const { result } = renderHook(() =>
         useForm<{
           test: string;
@@ -702,7 +726,7 @@ describe('setValue', () => {
       expect(result.current.formState.errors?.test?.message).toBe('min');
     });
 
-    it('should validate input correctly with existing error', async () => {
+    it('validate input correctly with existing error', async () => {
       const Component = () => {
         const {
           register,
@@ -752,7 +776,7 @@ describe('setValue', () => {
       );
     });
 
-    it('should not be called trigger method if options is empty', async () => {
+    it('not be called trigger method if options is empty', async () => {
       const { result } = renderHook(() => useForm<{ test: string }>());
 
       result.current.register('test', {
@@ -767,7 +791,7 @@ describe('setValue', () => {
       expect(result.current.formState.errors?.test).toBeUndefined();
     });
 
-    it('should be called trigger method if shouldValidate variable is true and field value is array', async () => {
+    it('be called trigger method if shouldValidate variable is true and field value is array', async () => {
       const { result } = renderHook(() =>
         useForm<{
           test: string[];
@@ -798,7 +822,7 @@ describe('setValue', () => {
       expect(result.current.formState.errors?.test?.[2]?.message).toBe('min');
     });
 
-    it('should not be called trigger method if options is empty and field value is array', async () => {
+    it('not be called trigger method if options is empty and field value is array', async () => {
       const { result } = renderHook(() =>
         useForm<{
           test: string[];
@@ -954,8 +978,70 @@ describe('setValue', () => {
     );
   });
 
+  describe('with value transforms', () => {
+    it('not mark field dirty when setValueAs output equals the default value', () => {
+      const { result } = renderHook(() =>
+        useForm<{ test: string }>({
+          defaultValues: { test: 'default' },
+        }),
+      );
+      // NOTE: read dirtyFields only (not isDirty): the stale-dirty bug shows
+      // when isDirty is untracked, because then the per-field fallback branch
+      // compares the raw (untransformed) value.
+      result.current.formState.dirtyFields;
+
+      result.current.register('test', {
+        setValueAs: (value: string) => value.trim(),
+      });
+
+      act(() =>
+        result.current.setValue('test', 'default ', { shouldDirty: true }),
+      );
+
+      expect(result.current.formState.dirtyFields).toEqual({});
+    });
+
+    it('mark field dirty when setValueAs output differs from the default value', () => {
+      const { result } = renderHook(() =>
+        useForm<{ test: string }>({
+          defaultValues: { test: 'default' },
+        }),
+      );
+      result.current.formState.dirtyFields;
+
+      result.current.register('test', {
+        setValueAs: (value: string) => value.trim(),
+      });
+
+      act(() =>
+        result.current.setValue('test', 'changed ', { shouldDirty: true }),
+      );
+
+      expect(result.current.formState.dirtyFields.test).toBeTruthy();
+    });
+
+    it('not mark field dirty when valueAsNumber output equals the default value', () => {
+      const { result } = renderHook(() =>
+        useForm<{ test: number }>({
+          defaultValues: { test: 25 },
+        }),
+      );
+      result.current.formState.dirtyFields;
+
+      result.current.register('test', { valueAsNumber: true });
+
+      act(() =>
+        result.current.setValue('test', '25' as unknown as number, {
+          shouldDirty: true,
+        }),
+      );
+
+      expect(result.current.formState.dirtyFields).toEqual({});
+    });
+  });
+
   describe('with touched', () => {
-    it('should update touched with shouldTouched config', () => {
+    it('update touched with shouldTouched config', () => {
       const App = () => {
         const {
           setValue,
@@ -983,10 +1069,113 @@ describe('setValue', () => {
 
       expect(screen.getByText('test')).toBeVisible();
     });
+
+    it('should mark fields named after Object.prototype members as touched', () => {
+      let touchedFieldsState = {};
+
+      const App = () => {
+        const {
+          setValue,
+          register,
+          formState: { touchedFields },
+        } = useForm({
+          defaultValues: { hasOwnProperty: '', toString: '' },
+        });
+
+        touchedFieldsState = touchedFields;
+
+        return (
+          <>
+            <input {...register('hasOwnProperty')} />
+            <input {...register('toString')} />
+            <button
+              onClick={() => {
+                setValue('hasOwnProperty', 'data', { shouldTouch: true });
+                setValue('toString', 'data', { shouldTouch: true });
+              }}
+            >
+              Test
+            </button>
+          </>
+        );
+      };
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(touchedFieldsState).toEqual({
+        hasOwnProperty: true,
+        toString: true,
+      });
+    });
+
+    it('should support setting null-prototype or hasOwnProperty-shadowing objects', () => {
+      let formValues: unknown;
+
+      const App = () => {
+        const { register, setValue, getValues } = useForm({
+          defaultValues: {
+            user: {
+              firstName: '',
+              lastName: '',
+            },
+          },
+        });
+
+        return (
+          <>
+            <input {...register('user.firstName')} />
+            <input {...register('user.lastName')} />
+            <button
+              onClick={() => {
+                const nullProto: Record<string, string> = Object.create(null);
+                nullProto.firstName = 'Jane';
+                nullProto.lastName = 'Doe';
+                setValue('user', nullProto as any);
+                formValues = getValues();
+              }}
+            >
+              setNullProto
+            </button>
+            <button
+              onClick={() => {
+                setValue('user', {
+                  firstName: 'John',
+                  lastName: 'Smith',
+                  hasOwnProperty: 'custom',
+                } as any);
+                formValues = getValues();
+              }}
+            >
+              setShadowing
+            </button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByText('setNullProto'));
+      expect(formValues).toEqual({
+        user: {
+          firstName: 'Jane',
+          lastName: 'Doe',
+        },
+      });
+
+      fireEvent.click(screen.getByText('setShadowing'));
+      expect(formValues).toEqual({
+        user: {
+          firstName: 'John',
+          lastName: 'Smith',
+          hasOwnProperty: 'custom',
+        },
+      });
+    });
   });
 
   describe('with strict mode', () => {
-    it('should be able to set input value async', async () => {
+    it('be able to set input value async', async () => {
       function App() {
         const { control, setValue } = useForm();
 
@@ -1024,7 +1213,7 @@ describe('setValue', () => {
     });
   });
 
-  it('should set hidden input value correctly and reflect on the submission data', async () => {
+  it('set hidden input value correctly and reflect on the submission data', async () => {
     let submitData: Record<string, string> | undefined = undefined;
 
     const Component = () => {
@@ -1066,7 +1255,7 @@ describe('setValue', () => {
     );
   });
 
-  it('should validate the input and return correct isValid formState', async () => {
+  it('validate the input and return correct isValid formState', async () => {
     const { result } = renderHook(() =>
       useForm<{ test: { data: string; data1: string } }>({
         mode: VALIDATION_MODE.onChange,
@@ -1099,7 +1288,7 @@ describe('setValue', () => {
     expect(result.current.formState.isValid).toBeTruthy();
   });
 
-  it('should setValue with valueAs', async () => {
+  it('setValue with valueAs', async () => {
     let result: Record<string, string>;
 
     function App() {
@@ -1135,7 +1324,7 @@ describe('setValue', () => {
     );
   });
 
-  it('should set value for field array name correctly', () => {
+  it('set value for field array name correctly', () => {
     const inputId = 'name';
 
     const App = () => {
@@ -1177,7 +1366,7 @@ describe('setValue', () => {
     expect(screen.getByTestId(inputId)).toHaveValue('updated value');
   });
 
-  it('should notify a Controller registered on a field array item root when setValue targets a nested leaf', async () => {
+  it('notify a Controller registered on a field array item root when setValue targets a nested leaf', async () => {
     const App = () => {
       const { control, setValue } = useForm<{
         items: { note: number }[];
@@ -1218,7 +1407,165 @@ describe('setValue', () => {
     );
   });
 
-  it('should set field array correctly without affect the parent field array', async () => {
+  it('show the value a values subscriber sets on a sibling field in the same field array row', () => {
+    type FormValues = { rows: { a: string; b: string }[] };
+
+    const App = () => {
+      const { control, setValue, subscribe } = useForm<FormValues>({
+        defaultValues: { rows: [{ a: '1', b: '1!' }] },
+      });
+      const { fields } = useFieldArray({ control, name: 'rows' });
+
+      React.useEffect(() => {
+        return subscribe({
+          name: 'rows.0.a',
+          exact: true,
+          formState: { values: true },
+          callback: ({ name, values }) => {
+            if (name === 'rows.0.a') {
+              setValue('rows.0.b', `${values.rows[0].a}!`);
+            }
+          },
+        });
+      }, [setValue, subscribe]);
+
+      return (
+        <div>
+          {fields.map((field, index) => (
+            <div key={field.id}>
+              <Controller
+                control={control}
+                name={`rows.${index}.b` as const}
+                render={({ field }) => <input aria-label="b" {...field} />}
+              />
+              <Controller
+                control={control}
+                name={`rows.${index}` as const}
+                render={({ field: { value } }) => (
+                  <p data-testid="row">{value.b}</p>
+                )}
+              />
+            </div>
+          ))}
+          <button onClick={() => setValue('rows.0.a', '2')}>update</button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    expect(screen.getByLabelText('b')).toHaveValue('1!');
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByLabelText('b')).toHaveValue('2!');
+    expect(screen.getByTestId('row').textContent).toEqual('2!');
+  });
+
+  it('show the value a values subscriber sets in a field array row to a useWatch of the whole array', () => {
+    type FormValues = { rows: { a: number; b: number }[] };
+
+    const WatchedRows = ({ control }: { control: Control<FormValues> }) => {
+      const rows = useWatch({ control, name: 'rows' });
+
+      return <p data-testid="rows">{rows[0].b}</p>;
+    };
+
+    const App = () => {
+      const { control, setValue, subscribe } = useForm<FormValues>({
+        defaultValues: { rows: [{ a: 1, b: 2 }] },
+      });
+      useFieldArray({ control, name: 'rows' });
+
+      React.useEffect(() => {
+        return subscribe({
+          name: 'rows.0.a',
+          exact: true,
+          formState: { values: true },
+          callback: ({ name, values }) => {
+            if (name === 'rows.0.a') {
+              setValue('rows.0.b', values.rows[0].a * 2);
+            }
+          },
+        });
+      }, [setValue, subscribe]);
+
+      return (
+        <div>
+          <WatchedRows control={control} />
+          <button onClick={() => setValue('rows.0.a', 5)}>update</button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    expect(screen.getByTestId('rows').textContent).toEqual('2');
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByTestId('rows').textContent).toEqual('10');
+  });
+
+  it('show the value a values subscriber sets on a sibling field in a nested field array row', () => {
+    type FormValues = { rows: { items: { x: string; y: string }[] }[] };
+
+    const Items = ({ control }: { control: Control<FormValues> }) => {
+      const { fields } = useFieldArray({ control, name: 'rows.0.items' });
+
+      return (
+        <div>
+          {fields.map((field, index) => (
+            <Controller
+              key={field.id}
+              control={control}
+              name={`rows.0.items.${index}.y` as const}
+              render={({ field }) => <input aria-label="y" {...field} />}
+            />
+          ))}
+        </div>
+      );
+    };
+
+    const App = () => {
+      const { control, setValue, subscribe } = useForm<FormValues>({
+        defaultValues: { rows: [{ items: [{ x: '1', y: '1!' }] }] },
+      });
+      useFieldArray({ control, name: 'rows' });
+
+      React.useEffect(() => {
+        return subscribe({
+          name: 'rows.0.items.0.x',
+          exact: true,
+          formState: { values: true },
+          callback: ({ name, values }) => {
+            if (name === 'rows.0.items.0.x') {
+              setValue('rows.0.items.0.y', `${values.rows[0].items[0].x}!`);
+            }
+          },
+        });
+      }, [setValue, subscribe]);
+
+      return (
+        <div>
+          <Items control={control} />
+          <button onClick={() => setValue('rows.0.items.0.x', '2')}>
+            update
+          </button>
+        </div>
+      );
+    };
+
+    render(<App />);
+
+    expect(screen.getByLabelText('y')).toHaveValue('1!');
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByLabelText('y')).toHaveValue('2!');
+  });
+
+  it('set field array correctly without affect the parent field array', async () => {
     const fieldsValue: unknown[] = [];
     type FormValues = {
       test: { name: string; nestedArray: { name: string }[] }[];
@@ -1279,7 +1626,7 @@ describe('setValue', () => {
     expect(fieldsValue.length).toEqual(2);
   });
 
-  it('should not register deeply nested inputs', () => {
+  it('not register deeply nested inputs', () => {
     let fields: unknown;
     let data: unknown;
 
@@ -1342,7 +1689,7 @@ describe('setValue', () => {
   });
 
   describe('when set field to null', () => {
-    it('should be able to set correctly with register', () => {
+    it('be able to set correctly with register', () => {
       let result: unknown;
 
       type FormData = {
@@ -1380,7 +1727,7 @@ describe('setValue', () => {
       });
     });
 
-    it('should be able to set correctly without register', () => {
+    it('be able to set correctly without register', () => {
       let result: unknown;
 
       type FormData = {
@@ -1415,9 +1762,38 @@ describe('setValue', () => {
         user: null,
       });
     });
+
+    it.each([
+      ['an object', { name: 'John Doe' }, { name: true }],
+      ['an array', ['a', 'b'], [true, true]],
+    ])(
+      'be able to set %s default to null or undefined with shouldDirty without register',
+      (_, defaultValue, expectedDirtyFields) => {
+        for (const value of [null, undefined]) {
+          const { result } = renderHook(() =>
+            useForm<{ user: unknown }>({
+              defaultValues: { user: defaultValue },
+            }),
+          );
+
+          result.current.formState.isDirty;
+          result.current.formState.dirtyFields;
+
+          act(() =>
+            result.current.setValue('user', value, { shouldDirty: true }),
+          );
+
+          expect(result.current.getValues('user')).toBe(value);
+          expect(result.current.formState.isDirty).toBe(true);
+          expect(result.current.formState.dirtyFields).toEqual({
+            user: expectedDirtyFields,
+          });
+        }
+      },
+    );
   });
 
-  it('should only be able to update value of array which is not registered', async () => {
+  it('only be able to update value of array which is not registered', async () => {
     const App = () => {
       const { setValue, watch } = useForm({
         defaultValues: {
@@ -1439,7 +1815,7 @@ describe('setValue', () => {
     expect(await screen.findByText('["2","2"]')).toBeVisible();
   });
 
-  it('should only be able to update value of object which is not registered', async () => {
+  it('only be able to update value of object which is not registered', async () => {
     const App = () => {
       const { setValue, watch } = useForm<{
         test: {
@@ -1476,7 +1852,7 @@ describe('setValue', () => {
     ).toBeVisible();
   });
 
-  it('should update nested object which contain date object without register', () => {
+  it('update nested object which contain date object without register', () => {
     const watchedValue: unknown[] = [];
     const defaultValues = {
       userData: {
@@ -1530,7 +1906,7 @@ describe('setValue', () => {
     ]);
   });
 
-  it('should update isDirty even input is not registered', async () => {
+  it('update isDirty even input is not registered', async () => {
     const App = () => {
       const {
         setValue,
@@ -1553,7 +1929,102 @@ describe('setValue', () => {
     expect(await screen.findByText('dirty')).toBeVisible();
   });
 
-  it('should update both dirty and touched state', () => {
+  it('validate and touch a field holding an object when its parent is set', async () => {
+    type FormValues = { location: { coords: { lat: number; lng: number } } };
+    const { result } = renderHook(() =>
+      useForm<FormValues>({
+        defaultValues: { location: { coords: { lat: 1, lng: 1 } } },
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.formState.touchedFields;
+    result.current.register('location.coords', {
+      validate: (coords) => coords.lat >= 0 || 'Invalid latitude',
+    });
+
+    await act(async () => {
+      result.current.setValue(
+        'location',
+        { coords: { lat: -1, lng: 2 } },
+        { shouldValidate: true, shouldTouch: true },
+      );
+    });
+
+    expect(result.current.formState.errors.location?.coords?.message).toBe(
+      'Invalid latitude',
+    );
+    expect(result.current.formState.touchedFields).toEqual({
+      location: { coords: true },
+    });
+  });
+
+  it('update fields registered below a field holding an object when its parent is set', () => {
+    type FormValues = { location: { coords: { lat: number } } };
+    let setValue: (name: 'location', value: FormValues['location']) => void =
+      noop;
+
+    const App = () => {
+      const form = useForm<FormValues>({
+        defaultValues: { location: { coords: { lat: 0 } } },
+      });
+      setValue = form.setValue;
+      form.register('location.coords');
+
+      return <input {...form.register('location.coords.lat')} />;
+    };
+
+    render(<App />);
+
+    act(() => {
+      setValue('location', { coords: { lat: 5 } });
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('5');
+  });
+
+  it('validate a registered object field and update its registered children when its parent is set', async () => {
+    type FormValues = { location: { coords: { lat: number } } };
+    let form!: ReturnType<typeof useForm<FormValues>>;
+    const validateLat = jest.fn(() => 'Invalid lat');
+
+    const App = () => {
+      form = useForm<FormValues>({
+        defaultValues: { location: { coords: { lat: 1 } } },
+      });
+      form.formState.errors;
+      form.register('location.coords', {
+        validate: (coords) => coords.lat >= 0 || 'Invalid latitude',
+      });
+
+      return (
+        <input
+          {...form.register('location.coords.lat', { validate: validateLat })}
+        />
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      form.setValue(
+        'location',
+        { coords: { lat: -1 } },
+        { shouldValidate: true },
+      );
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('-1');
+    expect(form.formState.errors.location?.coords?.message).toBe(
+      'Invalid latitude',
+    );
+    expect(form.formState.errors.location?.coords?.lat?.message).toBe(
+      'Invalid lat',
+    );
+    expect(validateLat).toHaveBeenCalledTimes(1);
+  });
+
+  it('update both dirty and touched state', () => {
     const App = () => {
       const {
         register,
@@ -1596,7 +2067,7 @@ describe('setValue', () => {
     expect(screen.getByText('touched')).toBeVisible();
   });
 
-  it('should notify observers exactly once when field is watched', async () => {
+  it('notify observers exactly once when field is watched', async () => {
     const { result } = renderHook(() => useForm());
     const control = result.current.control as any;
 
@@ -1611,7 +2082,7 @@ describe('setValue', () => {
     expect(nextSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should not notify subscribers when setValue is called with an unchanged value', async () => {
+  it('not notify subscribers when setValue is called with an unchanged value', async () => {
     const { result } = renderHook(() =>
       useForm<{ test: string }>({ defaultValues: { test: 'initial' } }),
     );
@@ -1639,7 +2110,7 @@ describe('setValue', () => {
     expect(valueNotifications).toHaveLength(0);
   });
 
-  it('should mark field as dirty when updating array of objects with shouldDirty true', () => {
+  it('mark field as dirty when updating array of objects with shouldDirty true', () => {
     type IData = {
       data: { id: number; name: string }[];
     };
@@ -1666,5 +2137,30 @@ describe('setValue', () => {
     expect(result.current.formState.dirtyFields).toEqual({
       data: [{ id: true, name: true }],
     });
+  });
+
+  it('trigger field array root rules when shouldValidate is true', async () => {
+    const { result } = renderHook(() => {
+      const { control, formState, setValue } = useForm<{
+        test: { value: string }[];
+      }>({
+        defaultValues: { test: [{ value: 'default' }] },
+      });
+      formState.errors;
+      useFieldArray({
+        control,
+        name: 'test',
+        rules: { validate: (value) => value.length > 0 || 'required' },
+      });
+      return { formState, setValue };
+    });
+
+    await act(async () => {
+      result.current.setValue('test', [], { shouldValidate: true });
+    });
+
+    expect(result.current.formState.errors.test?.root?.message).toBe(
+      'required',
+    );
   });
 });

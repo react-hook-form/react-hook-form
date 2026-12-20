@@ -16,6 +16,7 @@ import isCheckBoxInput from '../utils/isCheckBoxInput';
 import isDateObject from '../utils/isDateObject';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
+import isFileList from '../utils/isFileList';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
@@ -52,6 +53,7 @@ export default async <T extends FieldValues>(
     name,
     valueAsNumber,
     mount,
+    _c,
   } = field._f;
   const inputValue: NativeFieldValue = get(formValues, name);
   if (!mount || disabledFieldNames.has(name)) {
@@ -59,27 +61,35 @@ export default async <T extends FieldValues>(
   }
   const inputRef: HTMLInputElement = refs ? refs[0] : (ref as HTMLInputElement);
   const setCustomValidity = (message?: string | boolean) => {
-    if (shouldUseNativeValidation && inputRef.reportValidity) {
+    if (shouldUseNativeValidation && isFunction(inputRef.reportValidity)) {
+      const validationRef =
+        refs?.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
+        inputRef;
       const validityMessage = isBoolean(message) ? '' : message || '';
       if (refs) {
-        refs.forEach((ref) => ref.setCustomValidity(validityMessage));
+        refs.forEach(
+          (ref) =>
+            isFunction(ref.setCustomValidity) &&
+            ref.setCustomValidity(validityMessage),
+        );
       } else {
         inputRef.setCustomValidity(validityMessage);
       }
-      inputRef.reportValidity();
+      validationRef.reportValidity();
     }
   };
   const error: InternalFieldErrors = {};
-  const isRadio = isRadioInput(ref);
-  const isCheckBox = isCheckBoxInput(ref);
+  const isRadio = !_c && isRadioInput(ref);
+  const isCheckBox = !_c && isCheckBoxInput(ref);
   const isRadioOrCheckbox = isRadio || isCheckBox;
   const isEmpty =
     ((valueAsNumber || isFileInput(ref)) &&
       isUndefined(ref.value) &&
       isUndefined(inputValue)) ||
-    (isHTMLElement(ref) && ref.value === '') ||
+    (isHTMLElement(ref) && ref.value === '' && !_c) ||
     inputValue === '' ||
-    (Array.isArray(inputValue) && !inputValue.length);
+    ((Array.isArray(inputValue) || isFileList(inputValue)) &&
+      !inputValue.length);
   const appendErrorsCurry = appendErrors.bind(
     null,
     name,
@@ -141,7 +151,7 @@ export default async <T extends FieldValues>(
       !isNaN(inputValue as number)
     ) {
       const valueNumber =
-        (ref as HTMLInputElement).valueAsNumber ||
+        (!_c && (ref as HTMLInputElement).valueAsNumber) ||
         (inputValue ? +inputValue : inputValue);
       if (!isNullOrUndefined(maxOutput.value)) {
         exceedMax = valueNumber > maxOutput.value;
@@ -151,7 +161,8 @@ export default async <T extends FieldValues>(
       }
     } else {
       const valueDate =
-        (ref as HTMLInputElement).valueAsDate || new Date(inputValue as string);
+        (!_c && (ref as HTMLInputElement).valueAsDate) ||
+        new Date(inputValue as string);
       const convertTimeToDate = (time: unknown) =>
         new Date(new Date().toDateString() + ' ' + time);
       const isTime = ref.type == 'time';
@@ -172,6 +183,16 @@ export default async <T extends FieldValues>(
             ? inputValue < minOutput.value
             : valueDate < new Date(minOutput.value);
       }
+
+      if (
+        isTime &&
+        isString(maxOutput.value) &&
+        isString(minOutput.value) &&
+        convertTimeToDate(minOutput.value) > convertTimeToDate(maxOutput.value)
+      ) {
+        exceedMax = exceedMax && exceedMin;
+        exceedMin = false;
+      }
     }
 
     if (exceedMax || exceedMin) {
@@ -190,7 +211,7 @@ export default async <T extends FieldValues>(
   }
 
   if (
-    (maxLength || minLength) &&
+    (!isNullOrUndefined(maxLength) || !isNullOrUndefined(minLength)) &&
     !isEmpty &&
     (isString(inputValue) || (isFieldArray && Array.isArray(inputValue)))
   ) {
@@ -241,10 +262,7 @@ export default async <T extends FieldValues>(
       if (validateError) {
         error[name] = {
           ...validateError,
-          ...appendErrorsCurry(
-            INPUT_VALIDATION_RULES.validate,
-            validateError.message,
-          ),
+          ...appendErrorsCurry(INPUT_VALIDATION_RULES.validate, result),
         };
         if (!validateAllFieldCriteria) {
           setCustomValidity(validateError.message);
@@ -259,16 +277,13 @@ export default async <T extends FieldValues>(
           break;
         }
 
-        const validateError = getValidateError(
-          await validate[key](inputValue, formValues),
-          inputRef,
-          key,
-        );
+        const result = await validate[key](inputValue, formValues);
+        const validateError = getValidateError(result, inputRef, key);
 
         if (validateError) {
           validationResult = {
             ...validateError,
-            ...appendErrorsCurry(key, validateError.message),
+            ...appendErrorsCurry(key, result),
           };
 
           if (!validateAllFieldCriteria) {

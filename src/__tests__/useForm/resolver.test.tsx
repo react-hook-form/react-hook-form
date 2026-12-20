@@ -13,12 +13,132 @@ import type { Resolver } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { FormProvider, useFormContext } from '../../useFormContext';
 import { useFormState } from '../../useFormState';
 import noop from '../../utils/noop';
 import sleep from '../../utils/sleep';
 
 describe('resolver', () => {
-  it('should update context within the resolver', async () => {
+  it('disables and re-enables overlapping object controls without corrupting their values', async () => {
+    type FormValues = {
+      requester: { name: string };
+    };
+    const onSubmit = jest.fn();
+    const App = () => {
+      const [disabled, setDisabled] = React.useState(false);
+      const {
+        control,
+        handleSubmit,
+        formState: { isValid },
+      } = useForm<FormValues>({
+        defaultValues: { requester: { name: 'Saved requester' } },
+        disabled,
+        resolver: (values) => ({ values, errors: {} }),
+      });
+      useController({ control, name: 'requester' });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <p>{isValid ? 'Ready' : 'Checking'}</p>
+          <Controller
+            control={control}
+            name="requester.name"
+            render={({ field }) => (
+              <input {...field} aria-label="Requester name" />
+            )}
+          />
+          <button type="button" onClick={() => setDisabled((value) => !value)}>
+            {disabled ? 'Enable form' : 'Disable form'}
+          </button>
+          <button type="submit">Save</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+    await screen.findByText('Ready');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable form' }));
+    expect(
+      screen.getByRole('textbox', { name: 'Requester name' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Enable form' }));
+    expect(
+      screen.getByRole('textbox', { name: 'Requester name' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Requester name' })).toHaveValue(
+      'Saved requester',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        { requester: { name: 'Saved requester' } },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('not update useFormState subscribers while Controller is rendering after reset', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(noop);
+
+    const FieldLabel = ({ name }: { name: string }) => {
+      const { getFieldState } = useFormContext();
+      const formState = useFormState({ name });
+      const { error } = getFieldState(name, formState);
+
+      return <label data-error={!!error}>Username</label>;
+    };
+
+    const App = ({ username }: { username?: string }) => {
+      const form = useForm<{ username: string }>({
+        defaultValues: { username: '' },
+        resolver: async (values) => ({ values, errors: {} }),
+      });
+
+      React.useEffect(() => {
+        if (username) {
+          form.reset({ username });
+        }
+      }, [form, username]);
+
+      const isValid = form.formState.isValid;
+
+      return (
+        <FormProvider {...form}>
+          <Controller
+            control={form.control}
+            name="username"
+            render={({ field }) => (
+              <div>
+                <FieldLabel name="username" />
+                <input {...field} />
+                <span>{String(isValid)}</span>
+              </div>
+            )}
+          />
+        </FormProvider>
+      );
+    };
+
+    const { rerender } = render(<App />);
+
+    rerender(<App username="jane" />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox')).toHaveValue('jane'),
+    );
+
+    expect(
+      consoleError.mock.calls.some((call) =>
+        call[0]?.toString().includes('Cannot update a component'),
+      ),
+    ).toBe(false);
+
+    consoleError.mockRestore();
+  });
+
+  it('update context within the resolver', async () => {
     type FormValues = {
       test: string;
     };
@@ -64,7 +184,7 @@ describe('resolver', () => {
     ).toBeVisible();
   });
 
-  it('should support resolver schema switching', async () => {
+  it('support resolver schema switching', async () => {
     type FormValues = {
       test: string;
     };
@@ -129,7 +249,7 @@ describe('resolver', () => {
     expect(await screen.findByText('Submitted')).toBeVisible();
   });
 
-  it('should be called with the shouldUseNativeValidation option to true', async () => {
+  it('be called with the shouldUseNativeValidation option to true', async () => {
     const test = jest.fn();
     const resolver = (a: any, b: any, c: any) => {
       test(a, b, c);
@@ -163,7 +283,53 @@ describe('resolver', () => {
     );
   });
 
-  it('should avoid the problem of race condition', async () => {
+  it('be called with shouldUseNativeValidation false when only checking isValid', async () => {
+    const test = jest.fn();
+    const resolver = (a: any, b: any, c: any) => {
+      test(a, b, c);
+      return {
+        errors: {},
+        values: {},
+      };
+    };
+
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        formState: { isValid },
+      } = useForm({
+        resolver: async (data, context, options) =>
+          resolver(data, context, options),
+        shouldUseNativeValidation: true,
+      });
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <input {...register('test')} />
+          <p>{isValid ? 'valid' : 'invalid'}</p>
+          <button>Submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    expect(await screen.findByText('valid')).toBeVisible();
+    expect(test.mock.calls[0][2]).toEqual(
+      expect.objectContaining({ shouldUseNativeValidation: false }),
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(test.mock.calls.at(-1)?.[2]).toEqual(
+        expect.objectContaining({ shouldUseNativeValidation: true }),
+      ),
+    );
+  });
+
+  it('avoid the problem of race condition', async () => {
     jest.useFakeTimers();
 
     type FormValues = {
@@ -239,7 +405,67 @@ describe('resolver', () => {
     expect(errorsObject).toEqual({});
   });
 
-  it('should submit a transformed value on success', async () => {
+  it('avoid a stale NaN result winning the race against a later number', async () => {
+    jest.useFakeTimers();
+
+    type FormValues = {
+      test: number;
+    };
+
+    let errorsObject: FieldErrors<FormValues> = {};
+
+    const resolver: Resolver<FormValues> = async (values) => {
+      if (Number.isNaN(values.test)) {
+        await sleep(100);
+        return {
+          errors: {
+            test: {
+              type: 'test',
+              message: 'wrong',
+            },
+          },
+          values: {},
+        };
+      }
+
+      return {
+        errors: {},
+        values,
+      };
+    };
+
+    const App = () => {
+      const {
+        register,
+        formState: { errors },
+      } = useForm<FormValues>({
+        resolver,
+        mode: 'onChange',
+      });
+      errorsObject = errors;
+
+      return (
+        <form>
+          <input {...register('test', { valueAsNumber: true })} />
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'abc' } });
+    fireEvent.change(input, { target: { value: '5' } });
+
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+
+    expect(errorsObject).toEqual({});
+  });
+
+  it('submit a transformed value on success', async () => {
     type FormValues = {
       alpha: string;
       beta: string;
@@ -276,7 +502,7 @@ describe('resolver', () => {
     ).toBeVisible();
   });
 
-  it('should submit field errors on failure', async () => {
+  it('submit field errors on failure', async () => {
     type FormValues = {
       alpha: string;
       beta: string;
@@ -353,7 +579,7 @@ describe('resolver', () => {
       return null;
     };
 
-    it('should batch state updates in onChange mode', async () => {
+    it('batch state updates in onChange mode', async () => {
       const stateEmissions: Array<{ errors: any; isValidating: boolean }> = [];
 
       const App = () => {
@@ -389,7 +615,7 @@ describe('resolver', () => {
       expect(stateEmissions[1].isValidating).toBe(false);
     });
 
-    it('should update isDirty after rapid changes with async resolver', async () => {
+    it('update isDirty after rapid changes with async resolver', async () => {
       type DirtyState = { isDirty: boolean };
       const dirtyStateEmissions: DirtyState[] = [];
 
@@ -424,7 +650,7 @@ describe('resolver', () => {
       });
     });
 
-    it('should propagate isDirty to a separate useFormState subscriber when Controller field.onChange is called twice in the same tick', async () => {
+    it('propagate isDirty to a separate useFormState subscriber when Controller field.onChange is called twice in the same tick', async () => {
       type FieldValues = { field: string };
 
       function DirtyStatus({ control }: { control: Control<FieldValues> }) {
@@ -471,7 +697,7 @@ describe('resolver', () => {
       );
     });
 
-    it('should batch state updates in onBlur mode', async () => {
+    it('batch state updates in onBlur mode', async () => {
       const stateEmissions: Array<{ errors: any; isValidating: boolean }> = [];
 
       const App = () => {
@@ -509,7 +735,7 @@ describe('resolver', () => {
       expect(stateEmissions[1].isValidating).toBe(false);
     });
 
-    it('should batch state updates when using trigger', async () => {
+    it('batch state updates when using trigger', async () => {
       const stateEmissions: Array<{ errors: any; isValidating: boolean }> = [];
 
       const App = () => {
@@ -547,7 +773,7 @@ describe('resolver', () => {
       expect(stateEmissions[1].isValidating).toBe(false);
     });
 
-    it('should not cause "Cannot update component while rendering" error with fieldArray and async validation', async () => {
+    it('not cause "Cannot update component while rendering" error with fieldArray and async validation', async () => {
       const consoleError = jest
         .spyOn(console, 'error')
         .mockImplementation(() => {});

@@ -6,7 +6,24 @@ jest.mock('../../logic/getRadioValue');
 jest.mock('../../logic/getCheckboxValue');
 
 describe('validateField', () => {
-  it('should return required true when input not filled with required', async () => {
+  it.each(['x', ['x']])(
+    'enforces a numeric zero maxLength for %p',
+    async (value) => {
+      const ref = { type: 'text', name: 'test' };
+      expect(
+        await validateField(
+          { _f: { mount: true, name: 'test', ref, maxLength: 0 } },
+          new Set(),
+          { test: value },
+          false,
+          false,
+          Array.isArray(value),
+        ),
+      ).toEqual({ test: { ref, message: '', type: 'maxLength' } });
+    },
+  );
+
+  it('return required true when input not filled with required', async () => {
     (getRadioValue as jest.Mock).mockImplementation(() => ({
       value: '2',
     }));
@@ -422,7 +439,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return max error', async () => {
+  it('return max error', async () => {
     expect(
       await validateField(
         {
@@ -765,7 +782,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return min error', async () => {
+  it('return min error', async () => {
     expect(
       await validateField(
         {
@@ -1053,7 +1070,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return min error when the field value is already a Date object (valueAsDate)', async () => {
+  it('return min error when the field value is already a Date object (valueAsDate)', async () => {
     expect(
       await validateField(
         {
@@ -1127,7 +1144,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return min and max error for custom input', async () => {
+  it('return min and max error for custom input', async () => {
     expect(
       await validateField(
         {
@@ -1215,7 +1232,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return max length error ', async () => {
+  it('return max length error ', async () => {
     expect(
       await validateField(
         {
@@ -1319,7 +1336,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return min length error ', async () => {
+  it('return min length error ', async () => {
     expect(
       await validateField(
         {
@@ -1423,7 +1440,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return pattern error when not matching', async () => {
+  it('return pattern error when not matching', async () => {
     const emailRegex =
       /(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\])/;
 
@@ -1576,7 +1593,7 @@ describe('validateField', () => {
     ).toEqual({});
   });
 
-  it('should validate for custom validation', async () => {
+  it('validate for custom validation', async () => {
     expect(
       await validateField(
         {
@@ -1770,7 +1787,7 @@ describe('validateField', () => {
     ).toEqual({});
   });
 
-  it('should return error message when it is defined', async () => {
+  it('return error message when it is defined', async () => {
     expect(
       await validateField(
         {
@@ -1848,7 +1865,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return result or empty string when validate has error', async () => {
+  it('return result or empty string when validate has error', async () => {
     expect(
       await validateField(
         {
@@ -1936,7 +1953,72 @@ describe('validateField', () => {
     ).toEqual({});
   });
 
-  it('should do nothing when validate is not an object nor function', async () => {
+  it('should not return an error when validate returns an empty message array', async () => {
+    const field = {
+      _f: {
+        mount: true,
+        name: 'test',
+        ref: { type: 'text', name: 'test' },
+        validate: {
+          rules: (value: string) =>
+            [
+              value.length < 3 && 'too short',
+              !/\d/.test(value) && 'no digit',
+            ].filter((message): message is string => !!message),
+        },
+      },
+    };
+
+    expect(
+      await validateField(field, new Set(), { test: 'abc1' }, false),
+    ).toEqual({});
+
+    expect(
+      await validateField(field, new Set(), { test: 'ab' }, false),
+    ).toEqual({
+      test: {
+        type: 'rules',
+        message: '',
+        ref: { type: 'text', name: 'test' },
+      },
+    });
+  });
+
+  it('preserve validate message arrays in types only when collecting all criteria', async () => {
+    const ref = { name: 'test' };
+    const validate = () => ['too short', 'needs a digit'];
+    const field = { _f: { mount: true, name: 'test', ref, validate } };
+    const error = { type: 'validate', message: '', ref };
+
+    expect(await validateField(field, new Set(), { test: 'a' }, false)).toEqual(
+      { test: error },
+    );
+    expect(await validateField(field, new Set(), { test: 'a' }, true)).toEqual({
+      test: { ...error, types: { validate: ['too short', 'needs a digit'] } },
+    });
+  });
+
+  it('preserves messages for each rule when rules share an array', async () => {
+    const messages = ['too short'];
+    const validate = {
+      length: () => messages,
+      digit: () => {
+        messages[0] = 'needs a digit';
+        return messages;
+      },
+    };
+    const ref = { name: 'test' };
+    const field = { _f: { mount: true, name: 'test', ref, validate } };
+
+    const errors = await validateField(field, new Set(), { test: 'a' }, true);
+
+    expect(errors.test?.types).toEqual({
+      length: ['too short'],
+      digit: ['needs a digit'],
+    });
+  });
+
+  it('do nothing when validate is not an object nor function', async () => {
     expect(
       await validateField(
         {
@@ -1957,7 +2039,7 @@ describe('validateField', () => {
     ).toEqual({});
   });
 
-  it('should return all validation errors', async () => {
+  it('return all validation errors', async () => {
     (getRadioValue as jest.Mock).mockImplementation(() => ({
       value: '',
     }));
@@ -2034,7 +2116,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should handle pattern with g flag', async () => {
+  it('handle pattern with g flag', async () => {
     const reusedRe = /a/g;
 
     (getRadioValue as jest.Mock).mockImplementation(() => ({
@@ -2111,7 +2193,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should return all validation error messages', async () => {
+  it('return all validation error messages', async () => {
     (getRadioValue as jest.Mock).mockImplementation(() => ({
       value: '',
     }));
@@ -2231,6 +2313,9 @@ describe('validateField', () => {
               test: (value) => value === 'test',
               test1: (value) => value == 'test' || 'Luo',
               test2: (value) => value == 'test' || 'Bill',
+              empty: () => '',
+              format: () => ['needs a digit', 'needs a symbol'],
+              available: async () => ['already taken'],
             },
           },
         },
@@ -2254,13 +2339,16 @@ describe('validateField', () => {
           test: true,
           test1: 'Luo',
           test2: 'Bill',
+          empty: true,
+          format: ['needs a digit', 'needs a symbol'],
+          available: ['already taken'],
         },
       },
     });
   });
 
   describe('with Browser native validation', () => {
-    it('should invoke setCustomValidity for invalid input', () => {
+    it('invoke setCustomValidity for invalid input', () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2291,7 +2379,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should invoke setCustomValidity for invalid input with its message', () => {
+    it('invoke setCustomValidity for invalid input with its message', () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2322,7 +2410,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should invoke setCustomValidity with empty string for a valid input', () => {
+    it('invoke setCustomValidity with empty string for a valid input', () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2353,7 +2441,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should invoke setCustomValidity on all refs for a required radio group', async () => {
+    it('invoke setCustomValidity on all refs for a required radio group', async () => {
       (getRadioValue as jest.Mock).mockReturnValue({
         isValid: false,
         value: undefined,
@@ -2398,7 +2486,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalledTimes(1);
     });
 
-    it('should clear setCustomValidity on all refs for a valid radio group', async () => {
+    it('clear setCustomValidity on all refs for a valid radio group', async () => {
       (getRadioValue as jest.Mock).mockReturnValue({
         isValid: true,
         value: 'bar',
@@ -2445,7 +2533,62 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalledTimes(1);
     });
 
-    it('should abort validation early when input is disabled', async () => {
+    it('skip refs without setCustomValidity in a checkbox group', async () => {
+      (getCheckboxValue as jest.Mock).mockReturnValue({
+        isValid: false,
+        value: [],
+      });
+
+      const setCustomValidity1 = jest.fn();
+      const setCustomValidity2 = jest.fn();
+      const reportValidity = jest.fn();
+
+      const ref1 = {
+        setCustomValidity: setCustomValidity1,
+        reportValidity,
+        name: 'foo',
+        value: 'a',
+        type: 'checkbox',
+        checked: false,
+      };
+      const ref2 = {
+        setCustomValidity: setCustomValidity2,
+        name: 'foo',
+        value: 'b',
+        type: 'checkbox',
+        checked: false,
+      };
+
+      expect(
+        await validateField(
+          {
+            _f: {
+              name: 'foo',
+              ref: { type: 'checkbox', name: 'foo' },
+              refs: [ref1, ref2, {}] as any,
+              required: 'You missed that',
+              mount: true,
+            },
+          },
+          new Set(),
+          { foo: [] },
+          false,
+          true,
+        ),
+      ).toEqual({
+        foo: {
+          ref: ref1,
+          message: 'You missed that',
+          type: 'required',
+        },
+      });
+
+      expect(setCustomValidity1).toHaveBeenCalledWith('You missed that');
+      expect(setCustomValidity2).toHaveBeenCalledWith('You missed that');
+      expect(reportValidity).toHaveBeenCalledTimes(1);
+    });
+
+    it('abort validation early when input is disabled', async () => {
       expect(
         await validateField(
           {
@@ -2469,7 +2612,7 @@ describe('validateField', () => {
       ).toEqual({});
     });
 
-    it('should invoke setCustomValidity with the required message when all criteria are collected', async () => {
+    it('invoke setCustomValidity with the required message when all criteria are collected', async () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2500,7 +2643,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should invoke setCustomValidity with the validate message when all criteria are collected', async () => {
+    it('invoke setCustomValidity with the validate message when all criteria are collected', async () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2531,7 +2674,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should invoke setCustomValidity with an empty string for a valid input when all criteria are collected', async () => {
+    it('invoke setCustomValidity with an empty string for a valid input when all criteria are collected', async () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2562,7 +2705,7 @@ describe('validateField', () => {
       expect(reportValidity).toHaveBeenCalled();
     });
 
-    it('should not invoke setCustomValidity per key when collecting all criteria from a validate object', async () => {
+    it('not invoke setCustomValidity per key when collecting all criteria from a validate object', async () => {
       const setCustomValidity = jest.fn();
       const reportValidity = jest.fn();
 
@@ -2596,7 +2739,7 @@ describe('validateField', () => {
     });
   });
 
-  it('should validate field array with required attribute', async () => {
+  it('validate field array with required attribute', async () => {
     expect(
       await validateField(
         {
@@ -2717,5 +2860,41 @@ describe('validateField', () => {
         true,
       ),
     ).toEqual({});
+  });
+});
+
+describe('time input with a range that wraps past midnight', () => {
+  const validateTime = (value: string) =>
+    validateField(
+      {
+        _f: {
+          mount: true,
+          name: 'test',
+          ref: { type: 'time', name: 'test' },
+          value,
+          min: { value: '22:00', message: 'min' },
+          max: { value: '06:00', message: 'max' },
+        },
+      },
+      new Set(),
+      { test: value },
+      false,
+    );
+
+  it.each(['22:00', '23:30', '00:00', '05:59', '06:00'])(
+    'accept %s',
+    async (value) => {
+      expect(await validateTime(value)).toEqual({});
+    },
+  );
+
+  it.each(['06:01', '12:00', '21:59'])('reject %s', async (value) => {
+    expect(await validateTime(value)).toEqual({
+      test: {
+        type: 'max',
+        message: 'max',
+        ref: { type: 'time', name: 'test' },
+      },
+    });
   });
 });
