@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { mapItems, scopeRules } from './logic/createSelect';
 import generateId from './logic/generateId';
 import getFocusFieldName from './logic/getFocusFieldName';
 import getValidationModes from './logic/getValidationModes';
@@ -37,13 +38,20 @@ import type {
   FieldPath,
   FieldValues,
   InternalFieldName,
+  SelectionLeafFieldArrayProps,
+  SelectionLeafFieldArrayReturn,
   UseFieldArrayProps,
   UseFieldArrayReturn,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
+import { useScope } from './useScope';
 
+/** Field array for an array selection, `name` is optional. */
+export function useFieldArray<T, TKeyName extends string = 'id'>(
+  props: SelectionLeafFieldArrayProps<T, TKeyName>,
+): SelectionLeafFieldArrayReturn<T, TKeyName>;
 /**
  * Hook for dynamic field arrays. Provides `fields` and mutation methods:
  * `append`, `prepend`, `remove`, `insert`, `swap`, `move`, `update`, `replace`.
@@ -69,20 +77,43 @@ export function useFieldArray<
     TKeyName,
     TTransformedValues
   >,
+): UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>;
+export function useFieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TFieldArrayName extends FieldArrayPath<TFieldValues> =
+    FieldArrayPath<TFieldValues>,
+  TKeyName extends string = 'id',
+  TTransformedValues = TFieldValues,
+>(
+  fieldArrayProps:
+    | UseFieldArrayProps<
+        TFieldValues,
+        TFieldArrayName,
+        TKeyName,
+        TTransformedValues
+      >
+    | SelectionLeafFieldArrayProps<any, TKeyName>,
 ): UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName> {
+  const props = fieldArrayProps as UseFieldArrayProps<
+    TFieldValues,
+    TFieldArrayName,
+    TKeyName,
+    TTransformedValues
+  >;
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
     TTransformedValues
   >();
   const {
-    control = formControl,
-    name,
+    control: _control = formControl,
+    name: _name,
     keyName = 'id',
     disabled,
     shouldUnregister,
     rules,
   } = props;
+  const [control, name, scope, relativeName] = useScope(_control, _name);
   if (!control) {
     throw new Error('Missing control');
   }
@@ -119,11 +150,14 @@ export function useFieldArray<
           _rules.current.control === control &&
           _rules.current.name === name)
       ) {
-        control.register(name as FieldPath<TFieldValues>, rules);
+        control.register(
+          name as FieldPath<TFieldValues>,
+          scopeRules(scope, rules, !relativeName),
+        );
       }
       _rules.current = { control, name, rules };
     }
-  }, [control, name, fields, rules, disabled]);
+  }, [control, name, fields, rules, disabled, scope, relativeName]);
 
   useIsomorphicLayoutEffect(() => {
     if (disabled) {
@@ -197,6 +231,7 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const appendValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = appendAt(
@@ -225,6 +260,7 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const prependValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = prependAt(
@@ -272,6 +308,7 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const insertValue = convertToArrayPayload(cloneObject(value));
     const updatedFieldArrayValues = insertAt(
@@ -344,6 +381,7 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
 
     const updateValue = cloneObject(value);
     const updatedFieldArrayValues = updateAt(
@@ -372,6 +410,7 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+    value = mapItems(scope, value, true);
 
     const updatedFieldArrayValues = convertToArrayPayload(cloneObject(value));
     ids.current = updatedFieldArrayValues.map(generateId);
@@ -590,25 +629,45 @@ export function useFieldArray<
       name,
       control,
       disabled,
+      scope,
     ]),
-    append: React.useCallback(append, [updateValues, name, control, disabled]),
+    append: React.useCallback(append, [
+      updateValues,
+      name,
+      control,
+      disabled,
+      scope,
+    ]),
     remove: React.useCallback(remove, [updateValues, name, control, disabled]),
-    insert: React.useCallback(insert, [updateValues, name, control, disabled]),
-    update: React.useCallback(update, [updateValues, name, control, disabled]),
+    insert: React.useCallback(insert, [
+      updateValues,
+      name,
+      control,
+      disabled,
+      scope,
+    ]),
+    update: React.useCallback(update, [
+      updateValues,
+      name,
+      control,
+      disabled,
+      scope,
+    ]),
     replace: React.useCallback(replace, [
       updateValues,
       name,
       control,
       disabled,
+      scope,
     ]),
     fields: React.useMemo(
       () =>
         fields.map((field, index) => ({
-          ...field,
+          ...mapItems(scope, field),
           ...(isBoolean(disabled) ? { disabled } : {}),
           [keyName]: ids.current[index] || generateId(),
         })) as FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName>[],
-      [fields, keyName, disabled],
+      [fields, keyName, disabled, scope],
     ),
   };
 }
