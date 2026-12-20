@@ -458,17 +458,12 @@ export function createFormControl<
     }
   };
 
-  const updateErrors = (
-    name: InternalFieldName,
-    error: FieldError,
-    type?: EventType,
-  ) => {
+  const updateErrors = (name: InternalFieldName, error: FieldError) => {
     set(_formState.errors, name, error);
     _formState.errors = { ..._formState.errors };
     _subjects.state.next({
       name,
       errors: _formState.errors,
-      ...(type ? { type } : {}),
     });
   };
 
@@ -777,7 +772,7 @@ export function createFormControl<
 
     if (_options.delayError && error) {
       delayErrorCallbacks[name] = debounce(name, () =>
-        updateErrors(name, error, type),
+        updateErrors(name, error),
       );
       delayErrorCallbacks[name](_options.delayError);
     } else {
@@ -1981,6 +1976,7 @@ export function createFormControl<
 
   const _subscribe: FromSubscribe<TFieldValues> = (props) => {
     const valuesSubscriber = { name: props.name, exact: props.exact };
+    let isMountPending = true;
     const next = (
       formState: Partial<FormState<TFieldValues>> & {
         name?: InternalFieldName;
@@ -1995,6 +1991,7 @@ export function createFormControl<
           (props.formState as ReadFormState) || _proxyFormState,
         )
       ) {
+        formState.type === EVENTS.MOUNT && (isMountPending = false);
         const values = formState.values || { ..._formValues };
 
         props.callback({
@@ -2009,7 +2006,6 @@ export function createFormControl<
       }
     };
 
-    let isSubscribed = true;
     props.formState &&
       props.formState.values &&
       _valuesSubscribers.add(valuesSubscriber);
@@ -2019,11 +2015,11 @@ export function createFormControl<
       props.formState &&
       props.formState.isReady &&
       Promise.resolve().then(
-        () => isSubscribed && next({ isReady: true, type: EVENTS.MOUNT }),
+        () => isMountPending && next({ isReady: true, type: EVENTS.MOUNT }),
       );
 
     return () => {
-      isSubscribed = false;
+      isMountPending = false;
       _valuesSubscribers.delete(valuesSubscriber);
       unsubscribe();
     };

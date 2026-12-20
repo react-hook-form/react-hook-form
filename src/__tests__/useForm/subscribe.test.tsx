@@ -279,7 +279,7 @@ describe('subscribe', () => {
     await waitFor(() => expect(events).toEqual(['blur']));
   });
 
-  it('should preserve the blur event type on the delayed error callback when delayError is set', async () => {
+  it('should report blur once when delayError is set', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick'] });
 
     const calls: { type?: string; hasError: boolean }[] = [];
@@ -324,9 +324,10 @@ describe('subscribe', () => {
       jest.advanceTimersByTime(500);
     });
 
-    const errorCall = calls.find((call) => call.hasError);
-    expect(errorCall).toBeDefined();
-    expect(errorCall!.type).toBe('blur');
+    expect(calls).toStrictEqual([
+      { type: 'blur', hasError: false },
+      { type: undefined, hasError: true },
+    ]);
 
     jest.useRealTimers();
   });
@@ -513,6 +514,42 @@ describe('subscribe', () => {
     await waitFor(() =>
       expect(seen).toEqual([{ isReady: true, type: 'mount' }]),
     );
+  });
+
+  it('should send mount once per subscription in strict mode', async () => {
+    const mounts: number[] = [];
+
+    const Child = ({
+      subscribe,
+    }: {
+      subscribe: UseFormSubscribe<{ name: string }>;
+    }) => {
+      React.useLayoutEffect(() => {
+        const index = mounts.push(0) - 1;
+        return subscribe({
+          formState: { isReady: true },
+          callback: ({ type }) => {
+            type === 'mount' && mounts[index]++;
+          },
+        });
+      }, [subscribe]);
+      return null;
+    };
+
+    const App = () => {
+      const { subscribe } = useForm({ defaultValues: { name: '' } });
+      return <Child subscribe={subscribe} />;
+    };
+
+    render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+
+    await act(async () => {});
+
+    expect(mounts).toStrictEqual([1, 1]);
   });
 
   it('should allow a late subscriber to unsubscribe inside the mount callback', async () => {
