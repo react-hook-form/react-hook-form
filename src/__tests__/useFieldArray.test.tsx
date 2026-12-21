@@ -1338,6 +1338,178 @@ describe('useFieldArray', () => {
       expect(await screen.findByText('Item 0 is required')).toBeVisible();
     });
 
+    it.each(['swap', 'move', 'remove', 'insert', 'append'])(
+      'should not publish resolver errors of untouched existing rows after %s when mode is onTouched',
+      async (action) => {
+        type FormValues = {
+          test: { value: string }[];
+        };
+
+        const App = () => {
+          const {
+            register,
+            control,
+            formState: { errors },
+          } = useForm<FormValues>({
+            mode: 'onTouched',
+            resolver: async (data): Promise<ResolverResult<FormValues>> => {
+              const fieldErrors: { test?: any } = {};
+              for (const [index, item] of data.test.entries()) {
+                if (item.value === '') {
+                  fieldErrors.test = fieldErrors.test || [];
+                  fieldErrors.test[index] = {
+                    value: {
+                      type: 'required',
+                      message: `Item ${index} is required`,
+                    },
+                  };
+                }
+              }
+
+              if (Object.keys(fieldErrors).length === 0) {
+                return { values: data, errors: {} };
+              }
+
+              return { values: {}, errors: fieldErrors };
+            },
+            defaultValues: {
+              test: [{ value: '' }, { value: '' }],
+            },
+          });
+          const { fields, append, insert, remove, swap, move } = useFieldArray({
+            name: 'test',
+            control,
+          });
+
+          return (
+            <form>
+              {fields.map((item, i) => (
+                <div key={item.id}>
+                  <input {...register(`test.${i}.value` as const)} />
+                  {errors.test?.[i]?.value && (
+                    <span>{errors.test[i]?.value?.message}</span>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => append({ value: '' }, { shouldFocus: false })}
+              >
+                append
+              </button>
+              <button
+                type="button"
+                onClick={() => insert(1, { value: '' }, { shouldFocus: false })}
+              >
+                insert
+              </button>
+              <button type="button" onClick={() => remove(1)}>
+                remove
+              </button>
+              <button type="button" onClick={() => swap(0, 1)}>
+                swap
+              </button>
+              <button type="button" onClick={() => move(0, 1)}>
+                move
+              </button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: action }));
+        });
+
+        expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+
+        fireEvent.blur(screen.getAllByRole('textbox')[0]);
+
+        expect(await screen.findByText('Item 0 is required')).toBeVisible();
+      },
+    );
+
+    it('should publish a new resolver error of a touched row after an array operation when mode is onTouched', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const App = () => {
+        const {
+          register,
+          control,
+          formState: { errors },
+        } = useForm<FormValues>({
+          mode: 'onTouched',
+          resolver: async (data): Promise<ResolverResult<FormValues>> => {
+            const fieldErrors: { test?: any } = {};
+            for (const [index, item] of data.test.entries()) {
+              if (
+                data.test.some(
+                  (row, i) => i !== index && row.value === item.value,
+                )
+              ) {
+                fieldErrors.test = fieldErrors.test || [];
+                fieldErrors.test[index] = {
+                  value: {
+                    type: 'unique',
+                    message: `Item ${index} is duplicated`,
+                  },
+                };
+              }
+            }
+
+            if (Object.keys(fieldErrors).length === 0) {
+              return { values: data, errors: {} };
+            }
+
+            return { values: {}, errors: fieldErrors };
+          },
+          defaultValues: {
+            test: [{ value: 'a' }, { value: 'b' }],
+          },
+        });
+        const { fields, append } = useFieldArray({
+          name: 'test',
+          control,
+        });
+
+        return (
+          <form>
+            {fields.map((item, i) => (
+              <div key={item.id}>
+                <input {...register(`test.${i}.value` as const)} />
+                {errors.test?.[i]?.value && (
+                  <span>{errors.test[i]?.value?.message}</span>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => append({ value: 'a' }, { shouldFocus: false })}
+            >
+              append
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      // The first row is touched while it is still valid.
+      fireEvent.blur(screen.getAllByRole('textbox')[0]);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      });
+
+      expect(await screen.findByText('Item 0 is duplicated')).toBeVisible();
+      expect(
+        screen.queryByText('Item 2 is duplicated'),
+      ).not.toBeInTheDocument();
+    });
+
     describe('with an async resolver', () => {
       type FormValues = { test: { value: string }[] };
 
