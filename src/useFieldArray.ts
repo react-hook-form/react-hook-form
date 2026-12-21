@@ -476,7 +476,9 @@ export function useFieldArray<
             for (const key of Object.keys(resultError)) {
               if (
                 !Number.isNaN(+key) &&
-                addedIds.has(ids.current[+key]) &&
+                (addedIds.has(ids.current[+key]) ||
+                  (validationModes.isOnTouch &&
+                    !control._formState.isSubmitted)) &&
                 !(existingError && existingError[key])
               ) {
                 delete resultError[key];
