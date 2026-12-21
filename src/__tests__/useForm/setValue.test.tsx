@@ -155,6 +155,32 @@ describe('setValue', () => {
     });
   });
 
+  it('updates every matching checkbox without changing the selected values', () => {
+    const { result } = renderHook(() => useForm<{ tags: string[] }>());
+    const { register, setValue, getValues } = result.current;
+
+    const { container } = render(
+      <>
+        <input type="checkbox" value="a" {...register('tags')} />
+        <input type="checkbox" value="" {...register('tags')} />
+        <input type="checkbox" value="a" {...register('tags')} />
+        <input type="checkbox" value="b" {...register('tags')} />
+      </>,
+    );
+
+    const checked = () =>
+      Array.from(container.querySelectorAll('input'), (input) => input.checked);
+
+    act(() => setValue('tags', ['b', 'a', 'b']));
+
+    expect(checked()).toEqual([true, false, true, true]);
+    expect(getValues('tags')).toEqual(['b', 'a', 'b']);
+
+    act(() => setValue('tags', ['']));
+
+    expect(checked()).toEqual([false, true, false, false]);
+  });
+
   it('set value of single checkbox input correctly', async () => {
     const { result } = renderHook(() => useForm<{ test: string }>());
 
