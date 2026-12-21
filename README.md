@@ -64,9 +64,9 @@ We’re incredibly grateful to these kind and generous sponsors for their suppor
 
 ## Major Sponsors
 
-| Follower24 |
-|---|
-| <a href="https://www.follower24.de/"><img src="https://images.opencollective.com/follower24/00297f8/avatar/256.png?height=256" width="120"/></a> |
+| ElevenLabs | Follower24 |
+|---|---|
+| <a href="https://elevenlabs.io/"><img src="https://github.com/elevenlabs.png" width="120"/></a> | <a href="https://www.follower24.de/"><img src="https://images.opencollective.com/follower24/00297f8/avatar/256.png?height=256" width="120"/></a> |
 
 ## Supporting Sponsors
 
