@@ -311,11 +311,12 @@ export function useFieldArray<
     value = mapItems(scope, value, true);
 
     const insertValue = convertToArrayPayload(cloneObject(value));
-    const updatedFieldArrayValues = insertAt(
-      control._getFieldArray(name),
-      index,
-      insertValue,
-    );
+    const values = control._getFieldArray(name);
+    index =
+      index < 0
+        ? Math.max(0, values.length + index)
+        : Math.min(index, values.length);
+    const updatedFieldArrayValues = insertAt(values, index, insertValue);
     control._names.focus = getFocusFieldName(name, index, options);
     ids.current = insertAt(
       ids.current,

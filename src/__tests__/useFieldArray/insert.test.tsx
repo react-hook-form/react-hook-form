@@ -386,7 +386,12 @@ describe('insert', () => {
     expect(errors.test[3]).toBeDefined();
   });
 
-  it('focus if shouldFocus is true', () => {
+  it.each([
+    [1, 1],
+    [-1, 1],
+    [-5, 0],
+    [5, 2],
+  ])('focus the inserted row for index %i', (index, expectedIndex) => {
     const Component = () => {
       const { register, control } = useForm({
         defaultValues: {
@@ -400,7 +405,7 @@ describe('insert', () => {
           {fields.map((field, i) => (
             <input key={field.id} {...register(`test.${i}.value` as const)} />
           ))}
-          <button type="button" onClick={() => insert(1, { value: '' })}>
+          <button type="button" onClick={() => insert(index, { value: '' })}>
             insert
           </button>
         </form>
@@ -414,7 +419,7 @@ describe('insert', () => {
     const inputs = screen.getAllByRole('textbox');
 
     expect(inputs).toHaveLength(3);
-    expect(document.activeElement).toEqual(inputs[1]);
+    expect(document.activeElement).toEqual(inputs[expectedIndex]);
   });
 
   it('not focus if shouldFocus is false', () => {
