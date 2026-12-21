@@ -10,7 +10,7 @@ import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
-import { FORM_ERROR_TYPE } from './constants';
+import { EVENTS, FORM_ERROR_TYPE } from './constants';
 import { createFormControl } from './logic';
 import type {
   FieldValues,
@@ -163,7 +163,7 @@ export function useForm<
     }));
 
     control._formState.isReady = true;
-    control._subjects.state.next({ isReady: true });
+    control._subjects.state.next({ isReady: true, type: EVENTS.MOUNT });
 
     return () => {
       unsubscribe();

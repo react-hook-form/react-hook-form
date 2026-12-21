@@ -462,6 +462,7 @@ export function createFormControl<
     set(_formState.errors, name, error);
     _formState.errors = { ..._formState.errors };
     _subjects.state.next({
+      name,
       errors: _formState.errors,
     });
   };
@@ -761,6 +762,7 @@ export function createFormControl<
       isDirty?: boolean;
       touched?: FieldNamesMarkedBoolean<TFieldValues>;
     },
+    type?: EventType,
   ) => {
     const previousFieldError = get(_formState.errors, name);
     const shouldUpdateValid =
@@ -793,6 +795,7 @@ export function createFormControl<
         ...(shouldUpdateValid && isBoolean(isValid) ? { isValid } : {}),
         errors: _formState.errors,
         name,
+        ...(type ? { type } : {}),
       };
 
       _subjects.state.next(updatedFormState);
@@ -1565,7 +1568,11 @@ export function createFormControl<
 
         return (
           shouldRender &&
-          _subjects.state.next({ name, ...(watched ? {} : fieldState) })
+          _subjects.state.next({
+            name,
+            ...(isBlurEvent ? { type: EVENTS.BLUR } : {}),
+            ...(watched ? {} : fieldState),
+          })
         );
       }
 
@@ -1667,7 +1674,13 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
-        shouldRenderByError(name, isValid, error, fieldState);
+        shouldRenderByError(
+          name,
+          isValid,
+          error,
+          fieldState,
+          isBlurEvent ? EVENTS.BLUR : undefined,
+        );
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
           delayErrorCallbacks[name]!(0);
@@ -1967,39 +1980,50 @@ export function createFormControl<
 
   const _subscribe: FromSubscribe<TFieldValues> = (props) => {
     const valuesSubscriber = { name: props.name, exact: props.exact };
+    let isMountPending = true;
+    const next = (
+      formState: Partial<FormState<TFieldValues>> & {
+        name?: InternalFieldName;
+        values?: TFieldValues | undefined;
+        type?: EventType;
+      },
+    ) => {
+      if (
+        shouldSubscribeByName(props.name, formState.name, props.exact) &&
+        shouldRenderFormState(
+          formState,
+          (props.formState as ReadFormState) || _proxyFormState,
+        )
+      ) {
+        formState.type === EVENTS.MOUNT && (isMountPending = false);
+        const values = formState.values || { ..._formValues };
+
+        props.callback({
+          ..._formState,
+          ...formState,
+          validatingFields: _formState.validatingFields,
+          isValidating: _formState.isValidating,
+          values,
+          defaultValues:
+            _defaultValues as FormState<TFieldValues>['defaultValues'],
+        });
+      }
+    };
+
     props.formState &&
       props.formState.values &&
       _valuesSubscribers.add(valuesSubscriber);
-    const { unsubscribe } = _subjects.state.subscribe({
-      next: (
-        formState: Partial<FormState<TFieldValues>> & {
-          name?: InternalFieldName;
-          values?: TFieldValues | undefined;
-          type?: EventType;
-        },
-      ) => {
-        if (
-          shouldSubscribeByName(props.name, formState.name, props.exact) &&
-          shouldRenderFormState(
-            formState,
-            (props.formState as ReadFormState) || _proxyFormState,
-          )
-        ) {
-          const values = formState.values || { ..._formValues };
+    const { unsubscribe } = _subjects.state.subscribe({ next });
 
-          props.callback({
-            ..._formState,
-            ...formState,
-            validatingFields: _formState.validatingFields,
-            isValidating: _formState.isValidating,
-            values,
-            defaultValues:
-              _defaultValues as FormState<TFieldValues>['defaultValues'],
-          });
-        }
-      },
-    });
+    _formState.isReady &&
+      props.formState &&
+      props.formState.isReady &&
+      Promise.resolve().then(
+        () => isMountPending && next({ isReady: true, type: EVENTS.MOUNT }),
+      );
+
     return () => {
+      isMountPending = false;
       _valuesSubscribers.delete(valuesSubscriber);
       unsubscribe();
     };
@@ -2012,10 +2036,6 @@ export function createFormControl<
       Object.keys(props.formState || {}) as (keyof ReadFormState)[]
     ).filter((key) => props.formState && props.formState[key]);
 
-    for (const key of trackedKeys) {
-      _proxySubscribeFormState[key] = (_proxySubscribeFormState[key] || 0) + 1;
-    }
-
     const unsubscribe = _subscribe({
       ...props,
       formState: {
@@ -2023,6 +2043,10 @@ export function createFormControl<
         ...props.formState,
       },
     });
+
+    for (const key of trackedKeys) {
+      _proxySubscribeFormState[key] = (_proxySubscribeFormState[key] || 0) + 1;
+    }
 
     return () => {
       // splice(0) empties the list, so a repeated unsubscribe releases nothing
@@ -2363,6 +2387,7 @@ export function createFormControl<
 
       if (resetCallId === _resetCallId) {
         _subjects.state.next({
+          type: EVENTS.SUBMIT,
           isSubmitted: true,
           isSubmitting: false,
           isSubmitSuccessful:
