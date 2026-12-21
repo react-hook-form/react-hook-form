@@ -478,7 +478,11 @@ export function useFieldArray<
                 !Number.isNaN(+key) &&
                 (addedIds.has(ids.current[+key]) ||
                   (validationModes.isOnTouch &&
-                    !control._formState.isSubmitted)) &&
+                    !control._formState.isSubmitted &&
+                    !get(
+                      control._formState.touchedFields,
+                      `${name}.${key}`,
+                    ))) &&
                 !(existingError && existingError[key])
               ) {
                 delete resultError[key];
