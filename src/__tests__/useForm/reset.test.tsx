@@ -4657,6 +4657,282 @@ describe('reset', () => {
     );
   });
 
+  describe('when a row is missing from the new values and shouldUnregister is true', () => {
+    type FormValues = { items: { name: string }[] };
+
+    const rules = { maxLength: 5 };
+
+    it.each([
+      ['the values prop', undefined, undefined],
+      ['the values prop and field array rules', undefined, rules],
+      ['reset with keepFieldsRef', { keepFieldsRef: true }, undefined],
+      [
+        'reset with keepFieldsRef and field array rules',
+        { keepFieldsRef: true },
+        rules,
+      ],
+      ['reset with keepDirtyValues', { keepDirtyValues: true }, undefined],
+      [
+        'reset with keepDirtyValues and field array rules',
+        { keepDirtyValues: true },
+        rules,
+      ],
+    ])('not bring the row back with %s', async (_, resetOptions, rules) => {
+      const onValid = jest.fn();
+      const current = { items: [{ name: 'a' }, { name: 'b' }] };
+      const next = { items: [{ name: 'a' }] };
+      let methods: UseFormReturn<FormValues>;
+
+      function App({ values }: { values: FormValues }) {
+        methods = useForm<FormValues>({
+          shouldUnregister: true,
+          ...(resetOptions ? { defaultValues: current } : { values }),
+        });
+        const { control, register, handleSubmit } = methods;
+        const { fields } = useFieldArray({ control, name: 'items', rules });
+
+        return (
+          <form onSubmit={handleSubmit(onValid)}>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.name`)} />
+            ))}
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App values={current} />);
+
+      expect(screen.getAllByRole('textbox')).toHaveLength(2);
+
+      if (resetOptions) {
+        act(() => methods!.reset(next, resetOptions));
+      } else {
+        rerender(<App values={next} />);
+      }
+
+      expect(screen.getAllByRole('textbox')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(onValid).toHaveBeenCalled());
+      expect(onValid.mock.calls[0][0]).toStrictEqual(next);
+    });
+
+    it.each([
+      ['no rules', undefined],
+      ['rules', rules],
+    ])(
+      'not bring the rows back when the array is missing with %s',
+      (_, rules) => {
+        type FormValues = { title: string; items?: { name: string }[] };
+
+        const next = { title: 'next' };
+        let methods: UseFormReturn<FormValues>;
+        let valuesAfterReset;
+
+        function App() {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            defaultValues: {
+              title: 'title',
+              items: [{ name: 'a' }, { name: 'b' }],
+            },
+          });
+          const { control, register, formState } = methods;
+          const { fields } = useFieldArray({ control, name: 'items', rules });
+
+          return (
+            <>
+              <input {...register('title')} />
+              {fields.map((field, index) => (
+                <input key={field.id} {...register(`items.${index}.name`)} />
+              ))}
+              <p>{formState.isDirty ? 'dirty' : 'pristine'}</p>
+            </>
+          );
+        }
+
+        render(<App />);
+
+        act(() => {
+          methods!.reset(next, { keepFieldsRef: true });
+          valuesAfterReset = methods!.getValues();
+        });
+
+        expect(valuesAfterReset).toStrictEqual(next);
+        expect(methods!.getValues()).toStrictEqual(next);
+        expect(screen.getAllByRole('textbox')).toHaveLength(1);
+        screen.getByText('pristine');
+      },
+    );
+
+    describe.each([
+      ['the values prop', undefined],
+      ['reset with keepFieldsRef', { keepFieldsRef: true }],
+      ['reset with keepDirtyValues', { keepDirtyValues: true }],
+    ])('and the field array is nested, with %s', (_, resetOptions) => {
+      type FormValues = {
+        items: { name: string; tags?: { value: string }[] }[];
+      };
+
+      const createValues = (tags?: string[]): FormValues => ({
+        items: [
+          {
+            name: 'a',
+            ...(tags && { tags: tags.map((value) => ({ value })) }),
+          },
+        ],
+      });
+
+      const setup = (tags: string[]) => {
+        let methods: UseFormReturn<FormValues>;
+
+        function Tags({ index }: { index: number }) {
+          const { control, register } = methods;
+          const { fields } = useFieldArray({
+            control,
+            name: `items.${index}.tags`,
+          });
+
+          return (
+            <>
+              {fields.map((field, i) => (
+                <input
+                  key={field.id}
+                  {...register(`items.${index}.tags.${i}.value`)}
+                />
+              ))}
+            </>
+          );
+        }
+
+        function App({ values }: { values: FormValues }) {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            ...(resetOptions
+              ? { defaultValues: createValues(tags) }
+              : { values }),
+          });
+          const { control, register } = methods;
+          const { fields } = useFieldArray({ control, name: 'items' });
+
+          return (
+            <>
+              {fields.map((field, index) => (
+                <div key={field.id}>
+                  <input {...register(`items.${index}.name`)} />
+                  <Tags index={index} />
+                </div>
+              ))}
+            </>
+          );
+        }
+
+        const { rerender } = render(<App values={createValues(tags)} />);
+
+        return (nextTags?: string[]) => {
+          const next = createValues(nextTags);
+
+          if (resetOptions) {
+            act(() => methods.reset(next, resetOptions));
+          } else {
+            rerender(<App values={next} />);
+          }
+
+          expect(
+            screen
+              .getAllByRole<HTMLInputElement>('textbox')
+              .map(({ value }) => value),
+          ).toEqual(['a', ...(nextTags || [])]);
+          expect(methods.getValues()).toEqual(createValues(nextTags || []));
+        };
+      };
+
+      it('not bring the rows back when the array is missing', () => {
+        const update = setup(['1', '2']);
+
+        update();
+      });
+
+      it('show a row that is new in the values', () => {
+        const update = setup(['1']);
+
+        update(['1', '2']);
+      });
+
+      it('show a row that is removed and then added again', () => {
+        const update = setup(['1', '2']);
+
+        update(['1']);
+        update(['1', '2']);
+      });
+    });
+
+    it('keep an edited row with keepDirtyValues', () => {
+      let methods: UseFormReturn<FormValues>;
+
+      function App() {
+        methods = useForm<FormValues>({
+          shouldUnregister: true,
+          defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+        });
+        const { control, register } = methods;
+        const { fields } = useFieldArray({ control, name: 'items' });
+        methods.formState.dirtyFields;
+
+        return (
+          <>
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.name`)} />
+            ))}
+          </>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.change(screen.getAllByRole('textbox')[1], {
+        target: { value: 'edited' },
+      });
+
+      act(() =>
+        methods!.reset({ items: [{ name: 'a' }] }, { keepDirtyValues: true }),
+      );
+
+      expect(methods!.getValues()).toEqual({
+        items: [{ name: 'a' }, { name: 'edited' }],
+      });
+    });
+
+    it('keep the inputs registered without useFieldArray', async () => {
+      const onValid = jest.fn();
+
+      function App({ values }: { values: { phones: string[] } }) {
+        const { register, handleSubmit } = useForm({
+          shouldUnregister: true,
+          values,
+        });
+
+        return (
+          <form onSubmit={handleSubmit(onValid)}>
+            <input {...register('phones.0')} />
+            <input {...register('phones.1')} />
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App values={{ phones: ['1', '2'] }} />);
+      rerender(<App values={{ phones: [] }} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(onValid).toHaveBeenCalled());
+      expect(onValid.mock.calls[0][0].phones).toHaveLength(2);
+    });
+  });
+
   describe('trigger right after reset with async resolver', () => {
     const createGate = () => {
       const resolvers: Array<() => void> = [];

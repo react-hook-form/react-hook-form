@@ -2529,8 +2529,24 @@ export function createFormControl<
           keepStateOptions.keepFieldsRef ||
           keepStateOptions.keepDirtyValues
         ) {
+          for (const name of _names.array) {
+            if (isNameInFieldArray(_names.array, name) && has(values, name)) {
+              set(_formValues, name, get(values, name));
+            }
+          }
+
           for (const fieldName of _names.mount) {
-            set(_formValues, fieldName, get(values, fieldName));
+            const value = get(values, fieldName);
+
+            if (
+              !isUndefined(value) ||
+              !(
+                _names.array.has(fieldName) ||
+                isNameInFieldArray(_names.array, fieldName)
+              )
+            ) {
+              set(_formValues, fieldName, value);
+            }
           }
         }
       } else {
