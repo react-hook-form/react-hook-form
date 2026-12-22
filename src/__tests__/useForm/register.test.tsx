@@ -1,6 +1,7 @@
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -21,7 +22,6 @@ import type {
   UseFormReturn,
 } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { FormProvider, useFormContext } from '../../useFormContext';
 import isFunction from '../../utils/isFunction';
 import isString from '../../utils/isString';
@@ -2872,6 +2872,34 @@ describe('register', () => {
 
       expect(await screen.findByText('invalid')).toBeVisible();
       expect(screen.getByText('[]')).toBeVisible();
+    });
+    it('return null when input value is empty with valueAsDate', async () => {
+      let submitData: unknown;
+
+      const App = () => {
+        const { register, handleSubmit } = useForm<{ date: Date | null }>();
+
+        return (
+          <form
+            onSubmit={handleSubmit((data) => {
+              submitData = data;
+            })}
+          >
+            <input type="date" {...register('date', { valueAsDate: true })} />
+            <button>Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() =>
+        expect(submitData).toEqual({
+          date: null,
+        }),
+      );
     });
   });
 });

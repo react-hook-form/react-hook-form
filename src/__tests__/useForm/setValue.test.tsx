@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -12,7 +13,6 @@ import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
 import type { Control } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
 import get from '../../utils/get';
 import isFunction from '../../utils/isFunction';
@@ -671,58 +671,6 @@ describe('setValue', () => {
 
       expect(result.current).toBe('abc');
     });
-
-    it('track field names', () => {
-      type FormValues = {
-        enabled: boolean;
-        child: {
-          dependent: boolean;
-        };
-      };
-
-      function App() {
-        const { control, watch, setValue } = useForm<FormValues>({
-          defaultValues: { enabled: false, child: { dependent: false } },
-        });
-
-        // Propagate the easy-to-edit form values that we add back to template ID
-        // values.
-        React.useEffect(() => {
-          const subscription = watch((formData, { name }) => {
-            if (name === 'enabled') {
-              setValue(`child.dependent`, !!formData.enabled);
-            }
-          });
-          return () => subscription.unsubscribe();
-        }, [setValue, watch]);
-
-        watch('child');
-
-        return (
-          <div>
-            <form>
-              <label>
-                Enabled
-                <Controller
-                  render={({ field: { value, ...props } }) => (
-                    <input type="checkbox" {...props} checked={!!value} />
-                  )}
-                  name="enabled"
-                  control={control}
-                />
-              </label>
-              <input type="submit" />
-            </form>
-          </div>
-        );
-      }
-
-      render(<App />);
-
-      expect(() =>
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Enabled' })),
-      ).not.toThrow();
-    });
   });
 
   describe('with validation', () => {
@@ -1372,7 +1320,7 @@ describe('setValue', () => {
         <>
           {fields.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={control}
               name={`names.${index}.name` as const}
               render={({ field }) => <input data-testid={inputId} {...field} />}
@@ -1405,7 +1353,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`items.${index}` as const}
               render={({ field: { value } }) => (
@@ -1458,7 +1406,7 @@ describe('setValue', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <Controller
                 control={control}
                 name={`rows.${index}.b` as const}
@@ -1543,7 +1491,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`rows.0.items.${index}.y` as const}
               render={({ field }) => <input aria-label="y" {...field} />}
@@ -1628,7 +1576,7 @@ describe('setValue', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <Child key={field.id} control={control} index={index} />
+            <Child key={field.key} control={control} index={index} />
           ))}
           <button
             onClick={() => {

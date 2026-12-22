@@ -98,7 +98,9 @@ type ArrayPathImpl<
     ? U extends Primitive | BrowserNativeObject | OpaqueType
       ? IsAny<V> extends true
         ? string
-        : never
+        : U extends Primitive
+          ? `${K}`
+          : never
       : // Check so that we don't recurse into the same type
         // by ensuring that the types are mutually assignable
         // mutually required to avoid false positives of subtypes
@@ -173,12 +175,16 @@ type PathValueImpl<T, P extends string> = T extends unknown
     ? K extends keyof T
       ? undefined extends T[K]
         ? PathValueImpl<T[K], R> | undefined
-        : PathValueImpl<T[K], R>
+        : null extends T[K]
+          ? PathValueImpl<T[K], R> | undefined
+          : PathValueImpl<T[K], R>
       : K extends `${ArrayKey}`
         ? T extends ReadonlyArray<infer V>
           ?
               | PathValueImpl<V, R>
-              | (TupleKeys<T> extends never ? Extract<V, undefined> : never)
+              | (TupleKeys<T> extends never
+                  ? Extract<V, undefined> | (null extends V ? undefined : never)
+                  : never)
           : never
         : never
     : P extends keyof T

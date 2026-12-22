@@ -12,9 +12,15 @@ export default <T>(object: T, path?: string | null): boolean => {
     return false;
   }
 
+  const paths = isKey(path) ? [path] : stringToPath(path);
+
+  if (!paths.length) {
+    return false;
+  }
+
   let result: unknown = object;
 
-  for (const key of isKey(path) ? [path] : stringToPath(path)) {
+  for (const key of paths) {
     if (!hasOwn(result, key)) {
       // `get` also resolves a path held as a single literal key, eg `{ 'a.b': 1 }`
       return hasOwn(object, path);

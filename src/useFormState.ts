@@ -3,6 +3,7 @@ import React from 'react';
 import { scopeFormState } from './logic/createSelect';
 import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
+import cloneObject from './utils/cloneObject';
 import type {
   FieldValues,
   FormState,
@@ -95,7 +96,16 @@ export function useFormState<
       formState: _localProxyFormState.current,
       exact,
       callback: (formState) => {
-        !disabled && updateFormState(getFormStateSnapshot(control, formState));
+        !disabled &&
+          updateFormState({
+            ...getFormStateSnapshot(control, formState),
+            dirtyFields: cloneObject(
+              formState.dirtyFields || control._formState.dirtyFields,
+            ),
+            touchedFields: cloneObject(
+              formState.touchedFields || control._formState.touchedFields,
+            ),
+          });
       },
     });
 

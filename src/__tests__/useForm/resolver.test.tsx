@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import { createFormControl } from '../../logic/createFormControl';
 import type { Control, FieldErrors, ResolverResult } from '../../types';
 import type { Resolver } from '../../types';
 import { useController } from '../../useController';
@@ -210,7 +211,11 @@ describe('resolver', () => {
         };
       };
 
-    const App = () => {
+    type AppProps = {
+      fakeResolver: typeof fakeResolver;
+    };
+
+    const App = ({ fakeResolver }: AppProps) => {
       const [schema, setSchema] = React.useState(false);
       const [submit, setSubmit] = React.useState(false);
       const {
@@ -236,7 +241,7 @@ describe('resolver', () => {
       );
     };
 
-    render(<App />);
+    render(<App fakeResolver={fakeResolver} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
@@ -259,7 +264,11 @@ describe('resolver', () => {
       };
     };
 
-    const App = () => {
+    type AppProps = {
+      resolver: typeof resolver;
+    };
+
+    const App = ({ resolver }: AppProps) => {
       const { register, handleSubmit } = useForm({
         resolver: async (data, context, options) =>
           resolver(data, context, options),
@@ -274,7 +283,7 @@ describe('resolver', () => {
       );
     };
 
-    render(<App />);
+    render(<App resolver={resolver} />);
 
     fireEvent.click(screen.getByRole('button'));
 
@@ -837,7 +846,7 @@ describe('resolver', () => {
             <div data-testid="fieldsCount">{fields.length}</div>
             {fields.map((field, index) => (
               <FormInput
-                key={field.id}
+                key={field.key}
                 control={control}
                 name={`parts.${index}.name`}
               />
@@ -868,6 +877,227 @@ describe('resolver', () => {
       expect(reactErrors.length).toBe(0);
 
       consoleError.mockRestore();
+    });
+  });
+
+  describe('abort signal', () => {
+    type FormValues = { name: string };
+
+    const setup = (
+      onCall: (
+        values: FormValues,
+        signal: AbortSignal | undefined,
+      ) => Promise<ResolverResult<FormValues>>,
+    ) => {
+      const signals: (AbortSignal | undefined)[] = [];
+      const App = () => {
+        const {
+          register,
+          trigger,
+          reset,
+          formState: { isValid, isValidating },
+        } = useForm<FormValues>({
+          defaultValues: { name: '' },
+          resolver: (values, _context, { signal }) => {
+            signals.push(signal);
+            return onCall(values, signal);
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('name')} />
+            <button type="button" onClick={() => trigger()}>
+              trigger
+            </button>
+            <button
+              type="button"
+              onClick={() => reset({ name: 'a' }, { keepIsValid: true })}
+            >
+              reset
+            </button>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+            <p>{isValidating ? 'validating' : 'idle'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      return signals;
+    };
+
+    const result = (values: FormValues): ResolverResult<FormValues> =>
+      values.name
+        ? { values, errors: {} }
+        : {
+            values: {},
+            errors: { name: { type: 'required', message: 'required' } },
+          };
+
+    it('abort an isValid check when a newer one starts', async () => {
+      const pending: (() => void)[] = [];
+      const signals = setup(
+        (values) =>
+          new Promise((resolve) => {
+            pending.push(() => resolve(result(values)));
+          }),
+      );
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      expect(signals[0]).toHaveProperty('aborted', true);
+      expect(signals[1]).toHaveProperty('aborted', false);
+
+      await act(async () => pending.forEach((resolve) => resolve()));
+
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('ignore a resolver that rejects when its isValid check is aborted', async () => {
+      const pending: (() => void)[] = [];
+      const signals = setup(
+        (values, signal) =>
+          new Promise((resolve, reject) => {
+            signal &&
+              signal.addEventListener('abort', () =>
+                reject(new Error('aborted')),
+              );
+            pending.push(() => resolve(result(values)));
+          }),
+      );
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      await act(async () => pending.forEach((resolve) => resolve()));
+
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    const deferred = () => {
+      const pending: (() => void)[] = [];
+      const onCall = (values: FormValues) =>
+        new Promise<ResolverResult<FormValues>>((resolve) => {
+          pending.push(() => resolve(result(values)));
+        });
+      return { pending, onCall };
+    };
+
+    it('keep the newer result when an older check that ignores the signal settles last', async () => {
+      const { pending, onCall } = deferred();
+      const signals = setup(onCall);
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      await act(async () => pending[1]());
+      expect(screen.getByText('valid')).toBeVisible();
+
+      await act(async () => pending[0]());
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('abort the pending check on reset and finish validating', async () => {
+      const { pending, onCall } = deferred();
+      const signals = setup(onCall);
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+      expect(screen.getByText('validating')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+      expect(signals[0]).toHaveProperty('aborted', true);
+
+      await act(async () => pending.forEach((resolve) => resolve()));
+
+      expect(screen.getByText('idle')).toBeVisible();
+    });
+
+    it('validate without AbortController', async () => {
+      const { AbortController } = globalThis;
+      Reflect.deleteProperty(globalThis, 'AbortController');
+
+      try {
+        const signals = setup(async (values) => result(values));
+
+        await waitFor(() => expect(signals).toHaveLength(1));
+        expect(signals[0]).toBeUndefined();
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'a' },
+        });
+
+        expect(await screen.findByText('valid')).toBeVisible();
+      } finally {
+        globalThis.AbortController = AbortController;
+      }
+    });
+
+    it('throw a resolver error that is not caused by an abort', async () => {
+      const { control } = createFormControl<FormValues>({
+        resolver: async () => {
+          throw new Error('resolver failed');
+        },
+      });
+
+      await expect(control._setValid(true)).rejects.toThrow('resolver failed');
+    });
+
+    it('call a resolver that returns nothing only once', async () => {
+      const resolver = jest.fn();
+      const { control } = createFormControl<FormValues>({ resolver });
+
+      await expect(control._setValid(true)).rejects.toThrow(TypeError);
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('finish validating when the resolver throws', async () => {
+      const form = createFormControl<FormValues>({
+        resolver: async () => {
+          throw new Error('resolver failed');
+        },
+      });
+      form.register('name');
+      const states: boolean[] = [];
+      form.subscribe({
+        formState: { isValidating: true },
+        callback: ({ isValidating }) => {
+          states.push(!!isValidating);
+        },
+      });
+
+      await expect(form.control._setValid(true)).rejects.toThrow(
+        'resolver failed',
+      );
+
+      expect(states).toContain(true);
+      expect(states[states.length - 1]).toBe(false);
+    });
+
+    it('not pass a signal to trigger', async () => {
+      const signals = setup(async (values) => result(values));
+
+      await waitFor(() => expect(signals).toHaveLength(1));
+
+      fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+
+      await waitFor(() => expect(signals).toHaveLength(2));
+      expect(signals[1]).toBeUndefined();
     });
   });
 });

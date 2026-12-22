@@ -184,7 +184,7 @@ type FormValues = {
 
     type _t6 = Expect<
       Equal<
-        (typeof fields)[number]['name'],
+        (typeof fields)[number]['value']['name'],
         FormValues['items'][number]['name']
       >
     >;
@@ -240,7 +240,7 @@ type FormValues = {
     type _t2 = Expect<Equal<typeof title, string>>;
     type _t3 = Expect<Equal<typeof values.title, string | undefined>>;
     type _t4 = Expect<Equal<typeof formState.errors, FieldErrors<FormValues>>>;
-    type _t5 = Expect<Equal<(typeof fields)[number]['count'], number>>;
+    type _t5 = Expect<Equal<(typeof fields)[number]['value']['count'], number>>;
 
     // @ts-expect-error name is still required
     useController({ control: form.control });
@@ -293,7 +293,7 @@ type FormValues = {
 
     const { fields, append } = useFieldArray({ control: items.control });
 
-    type _t2 = Expect<Equal<(typeof fields)[number]['label'], string>>;
+    type _t2 = Expect<Equal<(typeof fields)[number]['value']['label'], string>>;
 
     append({ label: 'label' });
 

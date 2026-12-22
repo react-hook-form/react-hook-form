@@ -16,8 +16,8 @@ type FieldArray<
 > = FieldArrayType<TFieldValues, TFieldArrayName>;
 
 /** Field array for an array selection, `name` is optional. */
-function FieldArray<T, TKeyName extends string = 'id'>(
-  props: SelectionLeafFieldArrayRenderProps<T, TKeyName>,
+function FieldArray<T>(
+  props: SelectionLeafFieldArrayRenderProps<T>,
 ): React.ReactElement;
 /**
  * Component based on `useFieldArray` hook to work with controlled component.
@@ -54,20 +54,18 @@ function FieldArray<T, TKeyName extends string = 'id'>(
 function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
->(props: FieldArrayProps<TFieldValues, TName, TKeyName>): React.ReactElement;
+>(props: FieldArrayProps<TFieldValues, TName>): React.ReactElement;
 function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
 >(
   props:
-    | FieldArrayProps<TFieldValues, TName, TKeyName>
-    | SelectionLeafFieldArrayRenderProps<any, TKeyName>,
+    | FieldArrayProps<TFieldValues, TName>
+    | SelectionLeafFieldArrayRenderProps<any>,
 ) {
   return props.render(
-    useFieldArray<TFieldValues, TName, TKeyName>(
-      props as FieldArrayProps<TFieldValues, TName, TKeyName>,
+    useFieldArray<TFieldValues, TName>(
+      props as FieldArrayProps<TFieldValues, TName>,
     ) as never,
   );
 }

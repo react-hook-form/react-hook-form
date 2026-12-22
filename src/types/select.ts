@@ -66,7 +66,7 @@ export type SelectionLeafName<T> = Extract<
   FieldPath<SelectionLeafValues<T>>
 >;
 
-export type SelectionLeafControl<T, TContext = any> = Control<
+export type SelectionLeafControl<T, TContext = unknown> = Control<
   SelectionLeafValues<T>,
   TContext
 > & {
@@ -170,7 +170,7 @@ export type SelectionMap<T, TContext> = {
 
 export type ObjectSelection<
   TFieldValues extends FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = SelectionShared<TFieldValues, TContext> & {
   control: Control<TFieldValues, TContext, TTransformedValues>;
@@ -191,7 +191,10 @@ export type ObjectSelection<
   subscribe: UseFormSubscribe<TFieldValues>;
 };
 
-export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
+export type LeafSelection<T, TContext = unknown> = SelectionShared<
+  T,
+  TContext
+> & {
   control: SelectionLeafControl<T, TContext>;
   readonly formState: SelectionLeafFormState<T>;
   register: (
@@ -221,7 +224,7 @@ export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
 /** A selection returned by `form.select()`. */
 export type FormSelection<
   T,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = SelectionValues<T>,
 > =
   IsSelectionLeaf<T> extends true
@@ -230,7 +233,7 @@ export type FormSelection<
 
 export type UseFormSelect<
   TFieldValues extends FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = {
   (): ObjectSelection<TFieldValues, TContext, TTransformedValues>;
@@ -271,35 +274,22 @@ export type SelectionLeafArrayName<T> = Extract<
   FieldArrayPath<SelectionLeafValues<T>>
 >;
 
-export type SelectionLeafFieldArrayProps<
-  T,
-  TKeyName extends string = 'id',
-> = Omit<
-  UseFieldArrayProps<
-    SelectionLeafValues<T>,
-    SelectionLeafArrayName<T>,
-    TKeyName
-  >,
+export type SelectionLeafFieldArrayProps<T> = Omit<
+  UseFieldArrayProps<SelectionLeafValues<T>, SelectionLeafArrayName<T>>,
   'name' | 'control'
 > & {
   control: SelectionLeafControl<T>;
   name?: '';
 };
 
-export type SelectionLeafFieldArrayReturn<
-  T,
-  TKeyName extends string = 'id',
-> = UseFieldArrayReturn<
+export type SelectionLeafFieldArrayReturn<T> = UseFieldArrayReturn<
   SelectionLeafValues<T>,
-  SelectionLeafArrayName<T>,
-  TKeyName
+  SelectionLeafArrayName<T>
 >;
 
-export type SelectionLeafFieldArrayRenderProps<
-  T,
-  TKeyName extends string = 'id',
-> = SelectionLeafFieldArrayProps<T, TKeyName> & {
-  render: (
-    fieldArray: SelectionLeafFieldArrayReturn<T, TKeyName>,
-  ) => React.ReactElement;
-};
+export type SelectionLeafFieldArrayRenderProps<T> =
+  SelectionLeafFieldArrayProps<T> & {
+    render: (
+      fieldArray: SelectionLeafFieldArrayReturn<T>,
+    ) => React.ReactElement;
+  };

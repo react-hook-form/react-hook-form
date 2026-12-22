@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -15,9 +16,17 @@ import { scopeFormState } from '../logic/createSelect';
 import type { Control, FormSelection, FormState } from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
-import { useForm } from '../useForm';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+
+const watchSelection = (
+  selection: { subscribe: (props: any) => () => void },
+  callback: (value: unknown, info: unknown) => void,
+) =>
+  selection.subscribe({
+    formState: { values: true },
+    callback: (state: { values: unknown }) => callback(state.values, state),
+  });
 
 type FormValues = {
   title: string;
@@ -382,10 +391,14 @@ describe('select', () => {
       const callback = jest.fn();
       const leafCallback = jest.fn();
 
-      const subscription = result.current.select('user').watch(callback);
-      const leafSubscription = result.current
-        .select('user.firstName')
-        .watch(leafCallback);
+      const subscription = watchSelection(
+        result.current.select('user'),
+        callback,
+      );
+      const leafSubscription = watchSelection(
+        result.current.select('user.firstName'),
+        leafCallback,
+      );
 
       act(() => {
         result.current.setValue('title', 'changed');
@@ -407,8 +420,8 @@ describe('select', () => {
         expect.objectContaining({ name: '' }),
       );
 
-      subscription.unsubscribe();
-      leafSubscription.unsubscribe();
+      subscription();
+      leafSubscription();
     });
 
     it('should scope subscribe callbacks to the selection', () => {
@@ -809,8 +822,8 @@ describe('select', () => {
       });
 
       expect(result.current.fieldArray.fields).toEqual([
-        expect.objectContaining({ name: 'a' }),
-        expect.objectContaining({ name: 'b' }),
+        expect.objectContaining({ value: { name: 'a' } }),
+        expect.objectContaining({ value: { name: 'b' } }),
       ]);
       expect(result.current.form.getValues('user.items')).toEqual([
         { name: 'a' },
@@ -828,8 +841,8 @@ describe('select', () => {
       });
 
       expect(result.current.fieldArray.fields).toEqual([
-        expect.objectContaining({ name: 'a' }),
-        expect.objectContaining({ name: 'b' }),
+        expect.objectContaining({ value: { name: 'a' } }),
+        expect.objectContaining({ value: { name: 'b' } }),
       ]);
 
       act(() => {
@@ -854,7 +867,7 @@ describe('select', () => {
               <>
                 {fields.map((field, index) => (
                   <input
-                    key={field.id}
+                    key={field.key}
                     {...items.select(index).register('name')}
                   />
                 ))}
@@ -1072,9 +1085,10 @@ describe('select', () => {
         formState: { values: true },
         callback: onUser,
       });
-      const subscription = result.current
-        .select('user.address.city')
-        .watch(onCity);
+      const subscription = watchSelection(
+        result.current.select('user.address.city'),
+        onCity,
+      );
 
       act(() => {
         result.current.setValue('user', nextUser);
@@ -1091,7 +1105,7 @@ describe('select', () => {
       expect(onCity).toHaveBeenLastCalledWith('osaka', expect.anything());
 
       unsubscribe();
-      subscription.unsubscribe();
+      subscription();
     });
 
     it('should update useWatch on a nested selection when an ancestor changes', () => {
@@ -1154,7 +1168,7 @@ describe('select', () => {
             <>
               {fieldArray.fields.map((field, index) => (
                 <Item
-                  key={field.id}
+                  key={field.key}
                   selection={form.select(`items.${index}`)}
                 />
               ))}
@@ -1454,7 +1468,7 @@ describe('select', () => {
         };
       });
       const callback = jest.fn();
-      const subscription = result.current.person.watch(callback);
+      const subscription = watchSelection(result.current.person, callback);
 
       expect(result.current.value).toEqual({
         name: 'bill',
@@ -1487,7 +1501,7 @@ describe('select', () => {
 
       expect(result.current.name).toBe('kotaro');
 
-      subscription.unsubscribe();
+      subscription();
     });
 
     it('should reshape the form from the root', () => {
@@ -1553,7 +1567,7 @@ describe('select', () => {
       });
 
       expect(result.current.fieldArray.fields).toEqual([
-        { data: 'a', id: expect.any(String) },
+        { key: expect.any(String), value: { data: 'a' } },
       ]);
       expect(result.current.items.getValues()).toEqual([{ data: 'a' }]);
 
@@ -1566,8 +1580,8 @@ describe('select', () => {
         { value: { inside: 'b' } },
       ]);
       expect(result.current.fieldArray.fields).toEqual([
-        { data: 'a', id: expect.any(String) },
-        { data: 'b', id: expect.any(String) },
+        { key: expect.any(String), value: { data: 'a' } },
+        { key: expect.any(String), value: { data: 'b' } },
       ]);
 
       act(() => {
@@ -1641,7 +1655,10 @@ describe('select', () => {
       act(() => action(result.current.fieldArray));
 
       expect(
-        result.current.fieldArray.fields.map(({ data, tag }) => [data, tag]),
+        result.current.fieldArray.fields.map(({ value }) => [
+          value.data,
+          value.tag,
+        ]),
       ).toEqual(expected.map((inside) => [inside, `${inside}-tag`]));
       expect(result.current.form.getValues('items')).toEqual(
         expected.map((inside) => ({
@@ -1682,7 +1699,7 @@ describe('select', () => {
           <>
             {items.map(fields, (field, item, index, all, origin) => (
               <input
-                key={field.id}
+                key={field.key}
                 data-origin={origin.name}
                 data-count={all.length}
                 aria-label={String(index)}
@@ -1711,7 +1728,7 @@ describe('select', () => {
         const { fields } = useFieldArray({ control: items.control });
 
         return items.map(fields, (field, item) => [
-          field.label,
+          field.value.label,
           item.getValues(),
         ]);
       });
@@ -1819,8 +1836,8 @@ describe('select', () => {
           return (
             <>
               {items.map(fieldArray.fields, (field: any, item, index) => (
-                <p key={field.id}>
-                  {`${index}:${field.name}:${item.getValues().name}:${item.name}`}
+                <p key={field.key}>
+                  {`${index}:${field.value.name}:${item.getValues().name}:${item.name}`}
                 </p>
               ))}
             </>
@@ -2605,34 +2622,6 @@ describe('select', () => {
       expect(result.current.watched).toEqual(expected);
       expect(result.current.items.watch(['0', '1'])).toEqual(expected);
       expect(result.current.items.getValues(['0', '1'])).toEqual(expected);
-    });
-
-    it('should not notify watch callbacks for fields sharing a prefix', () => {
-      type Values = { user: { name: string }; username: string };
-      const { result } = renderHook(() =>
-        useForm<Values>({
-          defaultValues: { user: { name: 'bill' }, username: 'bill' },
-        }),
-      );
-      const callback = jest.fn();
-      const subscription = result.current.select('user').watch(callback);
-
-      act(() => {
-        result.current.setValue('username', 'kotaro');
-      });
-
-      expect(callback).not.toHaveBeenCalled();
-
-      act(() => {
-        result.current.setValue('user', { name: 'kotaro' });
-      });
-
-      expect(callback).toHaveBeenCalledWith(
-        { name: 'kotaro' },
-        expect.objectContaining({ values: { name: 'kotaro' } }),
-      );
-
-      subscription.unsubscribe();
     });
   });
 });

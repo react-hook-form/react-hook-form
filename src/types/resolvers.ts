@@ -27,16 +27,19 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
   fields: Record<InternalFieldName, Field['_f']>;
   names?: FieldName<TFieldValues>[];
   shouldUseNativeValidation: boolean | undefined;
+  signal?: AbortSignal;
 }
 
 export type Resolver<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
-> = (
-  values: TFieldValues,
-  context: TContext | undefined,
-  options: ResolverOptions<TFieldValues>,
-) =>
-  | Promise<ResolverResult<TFieldValues, TTransformedValues>>
-  | ResolverResult<TFieldValues, TTransformedValues>;
+> = {
+  bivarianceHack(
+    values: TFieldValues,
+    context: TContext | undefined,
+    options: ResolverOptions<TFieldValues>,
+  ):
+    | Promise<ResolverResult<TFieldValues, TTransformedValues>>
+    | ResolverResult<TFieldValues, TTransformedValues>;
+}['bivarianceHack'];

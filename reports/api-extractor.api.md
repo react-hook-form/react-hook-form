@@ -23,6 +23,11 @@ export type BatchFieldArrayUpdate = <T extends Function, TFieldValues extends Fi
     argB: unknown;
 }>, shouldSetValue?: boolean, shouldUpdateFieldsAndErrors?: boolean) => void;
 
+// @public (undocumented)
+export type BivariantCallback<TArgs extends unknown[], TReturn = void> = {
+    bivarianceHack(...args: TArgs): TReturn;
+}['bivarianceHack'];
+
 // Warning: (ae-forgotten-export) The symbol "FileList_2" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "File_2" needs to be exported by the entry point index.d.ts
 //
@@ -31,47 +36,12 @@ export type BrowserNativeObject = Date | FileList_2 | File_2;
 
 // @public (undocumented)
 export type ChangeHandler = (event: {
-    target: any;
-    type?: any;
+    target: unknown;
+    type?: unknown;
 }) => Promise<void | boolean>;
 
 // @public (undocumented)
-export type Control<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
-    _subjects: Subjects<TFieldValues>;
-    _removeUnmounted: Noop;
-    _names: Names;
-    _state: {
-        mount: boolean;
-        action: boolean;
-        actionArrayLengths: Map<InternalFieldName, number>;
-        fieldArrayVersion: number;
-        watch: boolean;
-    };
-    _reset: UseFormReset<TFieldValues>;
-    _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
-    _getDirty: GetIsDirty;
-    _resetDefaultValues: Noop;
-    _formState: FormState_2<TFieldValues>;
-    _setValid: (shouldUpdateValid?: boolean) => void;
-    _fields: FieldRefs;
-    _formValues: FieldValues;
-    _proxyFormState: ReadFormState;
-    _defaultValues: Partial<DefaultValues<TFieldValues>>;
-    _getWatch: WatchInternal<TFieldValues>;
-    _setFieldArray: BatchFieldArrayUpdate;
-    _getFieldArray: <TFieldArrayValues>(name: InternalFieldName) => Partial<TFieldArrayValues>[];
-    _setErrors: (errors: FieldErrors<TFieldValues>) => void;
-    _setDisabledField: (props: {
-        disabled?: boolean;
-        name: InternalFieldName;
-    }) => void;
-    _runSchema: (names: InternalFieldName[]) => Promise<{
-        errors: FieldErrors;
-    }>;
-    _updateIsValidating: (names?: InternalFieldName[], isValidating?: boolean) => void;
-    _focusError: () => boolean | undefined;
-    _disableForm: (disabled?: boolean) => void;
-    _subscribe: FromSubscribe<TFieldValues>;
+export type Control<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
     register: UseFormRegister<TFieldValues>;
     handleSubmit: UseFormHandleSubmit<TFieldValues, TTransformedValues>;
     unregister: UseFormUnregister<TFieldValues>;
@@ -105,7 +75,7 @@ export type ControllerProps<TFieldValues extends FieldValues = FieldValues, TNam
 
 // @public (undocumented)
 export type ControllerRenderProps<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>> = {
-    onChange: (...event: any[]) => void;
+    onChange: BivariantCallback<unknown[]>;
     onBlur: Noop;
     value: FieldPathValue<TFieldValues, TName>;
     disabled?: boolean;
@@ -114,7 +84,7 @@ export type ControllerRenderProps<TFieldValues extends FieldValues = FieldValues
 };
 
 // @public (undocumented)
-export function createFormControl<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues>(props?: UseFormProps<TFieldValues, TContext, TTransformedValues>): Omit<UseFormReturn<TFieldValues, TContext, TTransformedValues>, 'formState'> & {
+export function createFormControl<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues>(props?: UseFormProps<TFieldValues, TContext, TTransformedValues>): Omit<UseFormReturn<TFieldValues, TContext, TTransformedValues>, 'formState'> & {
     formControl: Omit<UseFormReturn<TFieldValues, TContext, TTransformedValues>, 'formState'>;
 };
 
@@ -125,7 +95,7 @@ export type CriteriaMode = 'firstError' | 'all';
 export type CustomElement<TFieldValues extends FieldValues> = Partial<HTMLElement> & {
     name: FieldName<TFieldValues>;
     type?: string;
-    value?: any;
+    value?: unknown;
     disabled?: boolean;
     checked?: boolean;
     options?: HTMLOptionsCollection;
@@ -134,19 +104,19 @@ export type CustomElement<TFieldValues extends FieldValues> = Partial<HTMLElemen
 };
 
 // @public (undocumented)
-export type DeepMap<T, TValue> = IsAny<T> extends true ? any : T extends BrowserNativeObject | NestedValue | OpaqueType ? TValue : T extends ReadonlyArray<infer U> ? Array<DeepMap<NonUndefined<U>, TValue> | undefined> : T extends object ? {
+export type DeepMap<T, TValue> = IsAny<T> extends true ? unknown : T extends BrowserNativeObject | OpaqueType ? TValue : T extends ReadonlyArray<infer U> ? Array<DeepMap<NonUndefined<U>, TValue> | undefined> : T extends object ? {
     [K in keyof T]: DeepMap<NonUndefined<T[K]>, TValue>;
 } : TValue;
 
 // Warning: (ae-forgotten-export) The symbol "IsPrimitiveLike" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type DeepPartial<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | NestedValue | OpaqueType ? T : {
+export type DeepPartial<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | OpaqueType ? T : {
     [K in keyof T]?: ExtractObjects<T[K]> extends never ? T[K] : DeepPartial<T[K]>;
 };
 
 // @public (undocumented)
-export type DeepPartialSkipArrayKey<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | NestedValue | OpaqueType ? T : T extends ReadonlyArray<unknown> ? {
+export type DeepPartialSkipArrayKey<T> = IsPrimitiveLike<T> extends true ? T : T extends BrowserNativeObject | OpaqueType ? T : T extends ReadonlyArray<unknown> ? {
     [K in keyof T]: DeepPartialSkipArrayKey<T[K]>;
 } : {
     [K in keyof T]?: DeepPartialSkipArrayKey<T[K]>;
@@ -212,10 +182,10 @@ export type Field = {
 };
 
 // @public
-export function FieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayRenderProps<T, TKeyName>): React_2.ReactElement;
+export function FieldArray<T>(props: SelectionLeafFieldArrayRenderProps<T>): React_2.ReactElement;
 
 // @public
-export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'>(props: FieldArrayProps<TFieldValues, TName, TKeyName>): React_2.ReactElement;
+export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>>(props: FieldArrayProps<TFieldValues, TName>): React_2.ReactElement;
 
 // @public (undocumented)
 export type FieldArray<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = FieldArray_2<TFieldValues, TFieldArrayName>;
@@ -239,12 +209,15 @@ export type FieldArrayPathByValue<TFieldValues extends FieldValues, TValue> = {
 export type FieldArrayPathValue<TFieldValues extends FieldValues, TFieldArrayPath extends FieldArrayPath<TFieldValues>> = PathValue<TFieldValues, TFieldArrayPath>;
 
 // @public (undocumented)
-export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'> = {
-    render: (fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>) => React.ReactElement;
-} & UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName>;
+export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = {
+    render: (fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName>) => React.ReactElement;
+} & UseFieldArrayProps<TFieldValues, TFieldArrayName>;
 
 // @public
-export type FieldArrayWithId<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'> = FieldArray_2<TFieldValues, TFieldArrayName> & Record<TKeyName, string>;
+export type FieldArrayWithKey<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = {
+    key: string;
+    value: FieldArray_2<TFieldValues, TFieldArrayName>;
+};
 
 // @public (undocumented)
 export type FieldElement<TFieldValues extends FieldValues = FieldValues> = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | CustomElement<TFieldValues>;
@@ -314,7 +287,7 @@ export function Form<TFieldValues extends FieldValues, TTransformedValues = TFie
 
 // @public (undocumented)
 export type FormProps<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = Omit<React_2.FormHTMLAttributes<HTMLFormElement>, 'onError' | 'onSubmit'> & Partial<{
-    control: Control<TFieldValues, any, TTransformedValues>;
+    control: Control<TFieldValues, unknown, TTransformedValues>;
     headers: Record<string, string>;
     validateStatus: (status: number) => boolean;
     onError: (input: {
@@ -337,16 +310,20 @@ export type FormProps<TFieldValues extends FieldValues, TTransformedValues = TFi
 }>;
 
 // @public
-export const FormProvider: <TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues>(input: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => React_2.JSX.Element;
+export const FormProvider: <TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues>(props: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => React_2.JSX.Element;
 
 // @public (undocumented)
-export type FormProviderProps<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
+export type FormProviderProps<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
     children: React_2.ReactNode | React_2.ReactNode[];
-} & UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} & ({
+    form: UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} | UseFormReturn<TFieldValues, TContext, TTransformedValues>);
 
 // @public
-export type FormSelection<T, TContext = any, TTransformedValues = SelectionValues<T>> = IsSelectionLeaf<T> extends true ? LeafSelection<T, TContext> : ObjectSelection<SelectionValues<T>, TContext, TTransformedValues>;
+export type FormSelection<T, TContext = unknown, TTransformedValues = SelectionValues<T>> = IsSelectionLeaf<T> extends true ? LeafSelection<T, TContext> : ObjectSelection<SelectionValues<T>, TContext, TTransformedValues>;
 
+// Warning: (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
 export type FormState<TFieldValues extends FieldValues> = FormState_2<TFieldValues>;
 
@@ -377,12 +354,6 @@ export type FormStateSubjectRef<TFieldValues extends FieldValues> = Subject<Part
     values?: TFieldValues;
     type?: EventType;
 }>;
-
-// @public @deprecated (undocumented)
-export const FormStateSubscribe: <TFieldValues extends FieldValues, TTransformedValues = TFieldValues>(input: FormStateProps<TFieldValues, TTransformedValues>) => ReactNode;
-
-// @public @deprecated (undocumented)
-export type FormStateSubscribeProps<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = FormStateProps<TFieldValues, TTransformedValues>;
 
 // @public (undocumented)
 export type FormSubmitHandler<TTransformedValues> = (payload: {
@@ -454,7 +425,7 @@ export type IsAny<T> = 0 extends 1 & T ? true : false;
 export type IsEqual<T1, T2> = T1 extends T2 ? (<G>() => G extends T1 ? 1 : 2) extends <G>() => G extends T2 ? 1 : 2 ? true : false : false;
 
 // @public (undocumented)
-export type IsFlatObject<T extends object> = Extract<Exclude<T[keyof T], NestedValue | Date | FileList_2 | OpaqueType>, unknown[] | object> extends never ? true : false;
+export type IsFlatObject<T extends object> = Extract<Exclude<T[keyof T], Date | FileList_2 | OpaqueType>, unknown[] | object> extends never ? true : false;
 
 // @public
 export type IsNever<T> = [T] extends [never] ? true : false;
@@ -479,7 +450,7 @@ export type KeepStateOptions = Partial<{
 }>;
 
 // @public (undocumented)
-export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
+export type LeafSelection<T, TContext = unknown> = SelectionShared<T, TContext> & {
     control: SelectionLeafControl<T, TContext>;
     readonly formState: SelectionLeafFormState<T>;
     register: (options?: RegisterOptions<SelectionLeafValues<T>, SelectionLeafName<T>>) => UseFormRegisterReturn<string>;
@@ -549,11 +520,6 @@ export type Names = {
 // @public (undocumented)
 export type NativeFieldValue = string | number | boolean | null | undefined | unknown[];
 
-// @public @deprecated (undocumented)
-export type NestedValue<TValue extends object = object> = {
-    [$NestedValue]: never;
-} & TValue;
-
 // @public (undocumented)
 export type NonUndefined<T> = T extends undefined ? never : T;
 
@@ -561,7 +527,7 @@ export type NonUndefined<T> = T extends undefined ? never : T;
 export type Noop = () => void;
 
 // @public (undocumented)
-export type ObjectSelection<TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues> = SelectionShared<TFieldValues, TContext> & {
+export type ObjectSelection<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = SelectionShared<TFieldValues, TContext> & {
     control: Control<TFieldValues, TContext, TTransformedValues>;
     readonly formState: FormState_2<TFieldValues>;
     register: UseFormRegister<TFieldValues>;
@@ -617,7 +583,7 @@ export type ReadFormState = {
 export type Ref = FieldElement;
 
 // @public (undocumented)
-export type RefCallBack = (instance: any) => void;
+export type RefCallBack = BivariantCallback<[instance: unknown]>;
 
 // @public (undocumented)
 export type RegisterOptions<TFieldValues extends FieldValues = FieldValues, TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>> = Partial<{
@@ -628,10 +594,10 @@ export type RegisterOptions<TFieldValues extends FieldValues = FieldValues, TFie
     minLength: ValidationRule<number>;
     validate: Validate<FieldPathValue<TFieldValues, TFieldName>, TFieldValues> | Record<string, Validate<FieldPathValue<TFieldValues, TFieldName>, TFieldValues>>;
     value: FieldPathValue<TFieldValues, TFieldName>;
-    setValueAs: (value: any) => any;
+    setValueAs: BivariantCallback<[value: unknown], unknown>;
     shouldUnregister?: boolean;
-    onChange?: (event: any) => void;
-    onBlur?: (event: any) => void;
+    onChange?: BivariantCallback<[event: unknown]>;
+    onBlur?: BivariantCallback<[event: unknown]>;
     disabled: boolean;
     deps: FieldPath<TFieldValues> | FieldPath<TFieldValues>[];
 }> & ({
@@ -657,7 +623,9 @@ export type ResetFieldConfig<TFieldValues extends FieldValues, TFieldName extend
 }>;
 
 // @public (undocumented)
-export type Resolver<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = (values: TFieldValues, context: TContext | undefined, options: ResolverOptions<TFieldValues>) => Promise<ResolverResult<TFieldValues, TTransformedValues>> | ResolverResult<TFieldValues, TTransformedValues>;
+export type Resolver<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
+    bivarianceHack(values: TFieldValues, context: TContext | undefined, options: ResolverOptions<TFieldValues>): Promise<ResolverResult<TFieldValues, TTransformedValues>> | ResolverResult<TFieldValues, TTransformedValues>;
+}['bivarianceHack'];
 
 // @public (undocumented)
 export type ResolverError<TFieldValues extends FieldValues = FieldValues> = {
@@ -675,6 +643,8 @@ export interface ResolverOptions<TFieldValues extends FieldValues> {
     names?: FieldName<TFieldValues>[];
     // (undocumented)
     shouldUseNativeValidation: boolean | undefined;
+    // (undocumented)
+    signal?: AbortSignal;
 }
 
 // @public (undocumented)
@@ -699,7 +669,7 @@ export type SelectionFieldState = {
 export type SelectionLeafArrayName<T> = Extract<'', FieldArrayPath<SelectionLeafValues<T>>>;
 
 // @public (undocumented)
-export type SelectionLeafControl<T, TContext = any> = Control<SelectionLeafValues<T>, TContext> & {
+export type SelectionLeafControl<T, TContext = unknown> = Control<SelectionLeafValues<T>, TContext> & {
     readonly [SELECTION_LEAF]: T;
 };
 
@@ -724,18 +694,18 @@ export type SelectionLeafControllerReturn<T> = {
 };
 
 // @public (undocumented)
-export type SelectionLeafFieldArrayProps<T, TKeyName extends string = 'id'> = Omit<UseFieldArrayProps<SelectionLeafValues<T>, SelectionLeafArrayName<T>, TKeyName>, 'name' | 'control'> & {
+export type SelectionLeafFieldArrayProps<T> = Omit<UseFieldArrayProps<SelectionLeafValues<T>, SelectionLeafArrayName<T>>, 'name' | 'control'> & {
     control: SelectionLeafControl<T>;
     name?: '';
 };
 
 // @public (undocumented)
-export type SelectionLeafFieldArrayRenderProps<T, TKeyName extends string = 'id'> = SelectionLeafFieldArrayProps<T, TKeyName> & {
-    render: (fieldArray: SelectionLeafFieldArrayReturn<T, TKeyName>) => React_2.ReactElement;
+export type SelectionLeafFieldArrayRenderProps<T> = SelectionLeafFieldArrayProps<T> & {
+    render: (fieldArray: SelectionLeafFieldArrayReturn<T>) => React_2.ReactElement;
 };
 
 // @public (undocumented)
-export type SelectionLeafFieldArrayReturn<T, TKeyName extends string = 'id'> = UseFieldArrayReturn<SelectionLeafValues<T>, SelectionLeafArrayName<T>, TKeyName>;
+export type SelectionLeafFieldArrayReturn<T> = UseFieldArrayReturn<SelectionLeafValues<T>, SelectionLeafArrayName<T>>;
 
 // @public (undocumented)
 export type SelectionLeafFormState<T> = Omit<FormState_2<SelectionLeafValues<T>>, 'errors' | 'dirtyFields' | 'touchedFields' | 'validatingFields' | 'defaultValues'> & {
@@ -842,7 +812,7 @@ export type UseControllerProps<TFieldValues extends FieldValues = FieldValues, T
     rules?: Omit<RegisterOptions<TFieldValues, TName>, 'valueAsNumber' | 'valueAsDate' | 'setValueAs' | 'disabled'>;
     shouldUnregister?: boolean;
     defaultValue?: FieldPathValue<TFieldValues, TName>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
 };
@@ -855,10 +825,10 @@ export type UseControllerReturn<TFieldValues extends FieldValues = FieldValues, 
 };
 
 // @public
-export function useFieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayProps<T, TKeyName>): SelectionLeafFieldArrayReturn<T, TKeyName>;
+export function useFieldArray<T>(props: SelectionLeafFieldArrayProps<T>): SelectionLeafFieldArrayReturn<T>;
 
 // @public
-export function useFieldArray<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName, TTransformedValues>): UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>;
+export function useFieldArray<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TTransformedValues = TFieldValues>(props: UseFieldArrayProps<TFieldValues, TFieldArrayName, TTransformedValues>): UseFieldArrayReturn<TFieldValues, TFieldArrayName>;
 
 // @public
 export type UseFieldArrayAppend<TFieldValues extends FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (value: FieldArray_2<TFieldValues, TFieldArrayName> | FieldArray_2<TFieldValues, TFieldArrayName>[], options?: FieldArrayMethodProps) => void;
@@ -873,10 +843,9 @@ export type UseFieldArrayMove = (indexA: number, indexB: number) => void;
 export type UseFieldArrayPrepend<TFieldValues extends FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (value: FieldArray_2<TFieldValues, TFieldArrayName> | FieldArray_2<TFieldValues, TFieldArrayName>[], options?: FieldArrayMethodProps) => void;
 
 // @public (undocumented)
-export type UseFieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues> = {
+export type UseFieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TTransformedValues = TFieldValues> = {
     name: TFieldArrayName;
-    keyName?: TKeyName;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     rules?: {
         validate?: Validate<FieldArray_2<TFieldValues, TFieldArrayName>[], TFieldValues> | Record<string, Validate<FieldArray_2<TFieldValues, TFieldArrayName>[], TFieldValues>>;
     } & Pick<RegisterOptions<TFieldValues>, 'maxLength' | 'minLength' | 'required'>;
@@ -891,7 +860,7 @@ export type UseFieldArrayRemove = (index?: number | number[]) => void;
 export type UseFieldArrayReplace<TFieldValues extends FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (value: FieldArray_2<TFieldValues, TFieldArrayName> | FieldArray_2<TFieldValues, TFieldArrayName>[]) => void;
 
 // @public (undocumented)
-export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'> = {
+export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = {
     swap: UseFieldArraySwap;
     move: UseFieldArrayMove;
     prepend: UseFieldArrayPrepend<TFieldValues, TFieldArrayName>;
@@ -900,7 +869,7 @@ export type UseFieldArrayReturn<TFieldValues extends FieldValues = FieldValues, 
     insert: UseFieldArrayInsert<TFieldValues, TFieldArrayName>;
     update: UseFieldArrayUpdate<TFieldValues, TFieldArrayName>;
     replace: UseFieldArrayReplace<TFieldValues, TFieldArrayName>;
-    fields: (FieldArrayWithId<TFieldValues, TFieldArrayName, TKeyName> & {
+    fields: (FieldArrayWithKey<TFieldValues, TFieldArrayName> & {
         disabled?: boolean;
     })[];
 };
@@ -912,13 +881,13 @@ export type UseFieldArraySwap = (indexA: number, indexB: number) => void;
 export type UseFieldArrayUpdate<TFieldValues extends FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = (index: number, value: FieldArray_2<TFieldValues, TFieldArrayName>) => void;
 
 // @public
-export function useForm<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues>(props?: UseFormProps<TFieldValues, TContext, TTransformedValues>): UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+export function useForm<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues>(props?: UseFormProps<TFieldValues, TContext, TTransformedValues>): UseFormReturn<TFieldValues, TContext, TTransformedValues>;
 
 // @public
 export type UseFormClearErrors<TFieldValues extends FieldValues> = (name?: FieldPath<TFieldValues> | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[] | ErrorNamespacePath) => void;
 
 // @public
-export const useFormContext: <TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues>() => UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+export const useFormContext: <TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues>() => UseFormReturn<TFieldValues, TContext, TTransformedValues>;
 
 // @public
 export type UseFormGetErrors<TFieldValues extends FieldValues> = {
@@ -940,16 +909,21 @@ export type UseFormGetFieldState<TFieldValues extends FieldValues> = <TFieldName
 
 // @public (undocumented)
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
-    (name?: undefined, config?: GetValuesConfig): TFieldValues;
-    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesConfig): FieldPathValue<TFieldValues, TFieldName>;
-    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesConfig): [...FieldPathValues<TFieldValues, TFieldNames>];
+    (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
+    (name: undefined, config: GetValuesConfig | undefined): DeepPartial<TFieldValues>;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config?: GetValuesUnfiltered): FieldPathValue<TFieldValues, TFieldName>;
+    <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, config: GetValuesConfig | undefined): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config?: GetValuesUnfiltered): [...FieldPathValues<TFieldValues, TFieldNames>];
+    <TFieldNames extends FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], config: GetValuesConfig | undefined): {
+        [K in keyof TFieldNames]: DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]> | undefined;
+    };
 };
 
 // @public
 export type UseFormHandleSubmit<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = <TResult>(onValid: SubmitHandler<TTransformedValues, TResult>, onInvalid?: SubmitErrorHandler<TFieldValues>) => (e?: React_2.BaseSyntheticEvent) => Promise<Awaited<TResult> | undefined>;
 
 // @public (undocumented)
-export type UseFormProps<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = Partial<{
+export type UseFormProps<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = Partial<{
     mode: Mode;
     disabled: boolean;
     reValidateMode: Exclude<Mode, 'onTouched' | 'all'>;
@@ -999,7 +973,7 @@ export type UseFormResetDefaultValues<TFieldValues extends FieldValues> = (value
 export type UseFormResetField<TFieldValues extends FieldValues> = <TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>>(name: TFieldName, options?: ResetFieldConfig<TFieldValues, TFieldName>) => void;
 
 // @public (undocumented)
-export type UseFormReturn<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
+export type UseFormReturn<TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
     watch: UseFormWatch<TFieldValues>;
     getValues: UseFormGetValues<TFieldValues>;
     getErrors: UseFormGetErrors<TFieldValues>;
@@ -1023,7 +997,7 @@ export type UseFormReturn<TFieldValues extends FieldValues = FieldValues, TConte
 };
 
 // @public (undocumented)
-export type UseFormSelect<TFieldValues extends FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
+export type UseFormSelect<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues = TFieldValues> = {
     (): ObjectSelection<TFieldValues, TContext, TTransformedValues>;
     <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName): FormSelection<FieldPathValue<TFieldValues, TFieldName>, TContext>;
     <M extends SelectionTemplateMap<TFieldValues>>(template: M): FormSelection<SelectionTemplateValue<TFieldValues, M>, TContext>;
@@ -1056,7 +1030,7 @@ export function useFormState<TFieldValues extends FieldValues = FieldValues, TTr
 
 // @public (undocumented)
 export type UseFormStateProps<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = Partial<{
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     name?: FieldPath<TFieldValues> | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[];
     exact?: boolean;
@@ -1092,7 +1066,6 @@ export type UseFormWatch<TFieldValues extends FieldValues> = {
     (): TFieldValues;
     <TFieldNames extends readonly FieldPath<TFieldValues>[]>(names: readonly [...TFieldNames], defaultValue?: DeepPartial<TFieldValues>): FieldPathValues<TFieldValues, TFieldNames>;
     <TFieldName extends FieldPath<TFieldValues>>(name: TFieldName, defaultValue?: FieldPathValue<TFieldValues, TFieldName>): FieldPathValue<TFieldValues, TFieldName>;
-    (callback: WatchObserver<TFieldValues>, defaultValues?: DeepPartial<TFieldValues>): Subscription;
 };
 
 // @public
@@ -1119,7 +1092,7 @@ export function useWatch<T, TComputeValue>(props: {
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props: {
     name?: undefined;
     defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute?: undefined;
@@ -1129,7 +1102,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransf
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues>(props: {
     name: TFieldName;
     defaultValue?: FieldPathValue<TFieldValues, TFieldName>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute?: undefined;
@@ -1139,7 +1112,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldN
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues, TComputeValue = unknown>(props: {
     name?: undefined;
     defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute: (formValues: TFieldValues) => TComputeValue;
@@ -1149,7 +1122,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransf
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues, TComputeValue = unknown>(props: {
     name: TFieldName;
     defaultValue?: FieldPathValue<TFieldValues, TFieldName>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute: (fieldValue: FieldPathValue<TFieldValues, TFieldName>) => TComputeValue;
@@ -1159,7 +1132,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldN
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldNames extends readonly FieldPath<TFieldValues>[] = readonly FieldPath<TFieldValues>[], TTransformedValues = TFieldValues>(props: {
     name: readonly [...TFieldNames];
     defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute?: undefined;
@@ -1169,7 +1142,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldN
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TFieldNames extends readonly FieldPath<TFieldValues>[] = readonly FieldPath<TFieldValues>[], TTransformedValues = TFieldValues, TComputeValue = unknown>(props: {
     name: readonly [...TFieldNames];
     defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
-    control?: Control<TFieldValues, any, TTransformedValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     disabled?: boolean;
     exact?: boolean;
     compute: (fieldValue: FieldPathValues<TFieldValues, TFieldNames>) => TComputeValue;
@@ -1234,7 +1207,7 @@ export type ValidationValueMessage<TValidationValue extends ValidationValue = Va
 };
 
 // @public
-export const Watch: <TFieldValues extends FieldValues = FieldValues, TFieldName extends FieldPath<TFieldValues> | readonly [FieldPath<TFieldValues>, ...FieldPath<TFieldValues>[]] | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[] | undefined = undefined, TContext = any, TTransformedValues = TFieldValues, TComputeValue = undefined>(props: WatchProps<TFieldName, TFieldValues, TContext, TTransformedValues, TComputeValue>) => ReactNode | ReactNode[];
+export const Watch: <TFieldValues extends FieldValues = FieldValues, TFieldName extends FieldPath<TFieldValues> | readonly [FieldPath<TFieldValues>, ...FieldPath<TFieldValues>[]] | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[] | undefined = undefined, TContext = unknown, TTransformedValues = TFieldValues, TComputeValue = undefined>(props: WatchProps<TFieldName, TFieldValues, TContext, TTransformedValues, TComputeValue>) => ReactNode | ReactNode[];
 
 // @public (undocumented)
 export type WatchDefaultValue<TFieldName, TFieldValues extends FieldValues = FieldValues> = TFieldName extends FieldPath<TFieldValues> ? FieldPathValue<TFieldValues, TFieldName> : DeepPartialSkipArrayKey<TFieldValues>;
@@ -1246,16 +1219,8 @@ export type WatchInternal<TFieldValues> = (fieldNames?: InternalFieldName | Inte
 export type WatchName<TFieldValues extends FieldValues> = FieldPath<TFieldValues> | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[] | undefined;
 
 // @public (undocumented)
-export type WatchObserver<TFieldValues extends FieldValues> = (value: DeepPartialSkipArrayKey<TFieldValues>, info: {
-    name?: FieldPath<TFieldValues>;
-    type?: EventType;
-    values?: unknown;
-}) => void;
-
-// @public (undocumented)
-export type WatchProps<TFieldName extends WatchName<TFieldValues>, TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues, TComputeValue = undefined> = {
+export type WatchProps<TFieldName extends WatchName<TFieldValues>, TFieldValues extends FieldValues = FieldValues, TContext = unknown, TTransformedValues = TFieldValues, TComputeValue = undefined> = {
     control?: Control<TFieldValues, TContext, TTransformedValues>;
-    names?: TFieldName;
     name?: TFieldName;
     disabled?: boolean;
     exact?: boolean;
@@ -1272,8 +1237,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 
 // Warnings were encountered during analysis:
 //
-// src/types/form.ts:584:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
-// src/types/form.ts:959:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:309:3 - (ae-forgotten-export) The symbol "GetValuesUnfiltered" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:133:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:159:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 

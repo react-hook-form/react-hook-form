@@ -22,7 +22,6 @@ import set from '../utils/set';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
-import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
 
@@ -515,19 +514,6 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           return name.map((name) =>
             selection.watch(name, defaultValue && get(defaultValue, name)),
           );
-        }
-
-        if (isFunction(name)) {
-          const names = getScopeNames(scope);
-
-          return methods.watch((values, info) => {
-            const scoped = pick(scope, values);
-            const relative = relativeName(scope, info.name);
-
-            (!isUndefined(relative) ||
-              shouldSubscribeByName(names, info.name, true)) &&
-              name(scoped, { ...info, name: relative, values: scoped });
-          });
         }
 
         const value = (methods.watch as Method)(

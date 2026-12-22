@@ -1,7 +1,7 @@
 import type React from 'react';
 
 import type { VALIDATION_MODE } from '../constants';
-import type { Subject, Subscription } from '../utils/createSubject';
+import type { Subject } from '../utils/createSubject';
 
 import type {
   ErrorOption,
@@ -25,22 +25,8 @@ import type {
 } from './path';
 import type { Resolver } from './resolvers';
 import type { UseFormSelect } from './select';
-import type {
-  DeepMap,
-  DeepPartial,
-  DeepPartialSkipArrayKey,
-  Noop,
-} from './utils';
+import type { BivariantCallback, DeepMap, DeepPartial, Noop } from './utils';
 import type { RegisterOptions, ValidateForm } from './validator';
-
-declare const $NestedValue: unique symbol;
-
-/**
- * @deprecated to be removed in the next major version
- */
-export type NestedValue<TValue extends object = object> = {
-  [$NestedValue]: never;
-} & TValue;
 
 export type DefaultValues<TFieldValues> =
   TFieldValues extends AsyncDefaultValues<TFieldValues>
@@ -104,8 +90,8 @@ export type ResetFieldConfig<
 }>;
 
 export type ChangeHandler = (event: {
-  target: any;
-  type?: any;
+  target: unknown;
+  type?: unknown;
 }) => Promise<void | boolean>;
 
 export type DelayCallback = (wait: number) => void;
@@ -116,7 +102,7 @@ type AsyncDefaultValues<TFieldValues> = (
 
 export type UseFormProps<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = Partial<{
   mode: Mode;
@@ -199,7 +185,7 @@ export type KeepStateOptions = Partial<{
 export type SetFieldValue<TFieldValues extends FieldValues> =
   FieldValue<TFieldValues>;
 
-export type RefCallBack = (instance: any) => void;
+export type RefCallBack = BivariantCallback<[instance: unknown]>;
 
 export type UseFormRegisterReturn<
   TFieldName extends InternalFieldName = InternalFieldName,
@@ -297,6 +283,11 @@ export type GetValuesConfig = EitherOption<{
   touchedFields: boolean;
 }>;
 
+type GetValuesUnfiltered = EitherOption<{
+  dirtyFields: false;
+  touchedFields: false;
+}>;
+
 export type UseFormGetValues<TFieldValues extends FieldValues> = {
   /**
    * Get the entire form values when no argument is supplied to this function.
@@ -315,7 +306,11 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    * })} />
    * ```
    */
-  (name?: undefined, config?: GetValuesConfig): TFieldValues;
+  (name?: undefined, config?: GetValuesUnfiltered): TFieldValues;
+  (
+    name: undefined,
+    config: GetValuesConfig | undefined,
+  ): DeepPartial<TFieldValues>;
   /**
    * Get a single field value.
    *
@@ -338,8 +333,12 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    */
   <TFieldName extends FieldPath<TFieldValues>>(
     name: TFieldName,
-    config?: GetValuesConfig,
+    config?: GetValuesUnfiltered,
   ): FieldPathValue<TFieldValues, TFieldName>;
+  <TFieldName extends FieldPath<TFieldValues>>(
+    name: TFieldName,
+    config: GetValuesConfig | undefined,
+  ): DeepPartial<FieldPathValue<TFieldValues, TFieldName>> | undefined;
   /**
    * Get an array of field values.
    *
@@ -362,8 +361,16 @@ export type UseFormGetValues<TFieldValues extends FieldValues> = {
    */
   <TFieldNames extends FieldPath<TFieldValues>[]>(
     names: readonly [...TFieldNames],
-    config?: GetValuesConfig,
+    config?: GetValuesUnfiltered,
   ): [...FieldPathValues<TFieldValues, TFieldNames>];
+  <TFieldNames extends FieldPath<TFieldValues>[]>(
+    names: readonly [...TFieldNames],
+    config: GetValuesConfig | undefined,
+  ): {
+    [K in keyof TFieldNames]:
+      | DeepPartial<FieldPathValues<TFieldValues, TFieldNames>[K]>
+      | undefined;
+  };
 };
 
 export type ErrorNamespacePath =
@@ -560,31 +567,6 @@ export type UseFormWatch<TFieldValues extends FieldValues> = {
     name: TFieldName,
     defaultValue?: FieldPathValue<TFieldValues, TFieldName>,
   ): FieldPathValue<TFieldValues, TFieldName>;
-  /**
-   * Subscribe to field updates and changes without triggering a re-render.
-   *
-   * @remarks
-   * [API](https://react-hook-form.com/docs/useform/watch) • [Demo](https://codesandbox.io/s/react-hook-form-watch-v7-ts-8et1d) • [Video](https://www.youtube.com/watch?v=3qLd69WMqKk)
-   *
-   * @param callback - Callback function to subscribe to all field changes and return an unsubscribe function.
-   * @param defaultValues - DefaultValues for the entire form.
-   *
-   * @returns Unsubscribe function.
-   *
-   * @example
-   * ```tsx
-   * useEffect(() => {
-   *   const { unsubscribe } = watch((value) => {
-   *     console.log(value);
-   *   });
-   *   return () => unsubscribe();
-   * }, [watch])
-   * ```
-   */
-  (
-    callback: WatchObserver<TFieldValues>,
-    defaultValues?: DeepPartial<TFieldValues>,
-  ): Subscription;
 };
 
 /**
@@ -939,12 +921,16 @@ export type FromSubscribe<TFieldValues extends FieldValues> = <
 
 export type Control<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = {
+  /** @internal */
   _subjects: Subjects<TFieldValues>;
+  /** @internal */
   _removeUnmounted: Noop;
+  /** @internal */
   _names: Names;
+  /** @internal */
   _state: {
     mount: boolean;
     action: boolean;
@@ -952,33 +938,55 @@ export type Control<
     fieldArrayVersion: number;
     watch: boolean;
   };
+  /** @internal */
   _reset: UseFormReset<TFieldValues>;
+  /** @internal */
   _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
+  /** @internal */
   _getDirty: GetIsDirty;
+  /** @internal */
   _resetDefaultValues: Noop;
+  /** @internal */
   _formState: FormState<TFieldValues>;
+  /** @internal */
   _setValid: (shouldUpdateValid?: boolean) => void;
+  /** @internal */
   _fields: FieldRefs;
+  /** @internal */
   _formValues: FieldValues;
+  /** @internal */
   _proxyFormState: ReadFormState;
+  /** @internal */
+  _resetCallId: number;
+  /** @internal */
   _defaultValues: Partial<DefaultValues<TFieldValues>>;
+  /** @internal */
   _getWatch: WatchInternal<TFieldValues>;
+  /** @internal */
   _setFieldArray: BatchFieldArrayUpdate;
+  /** @internal */
   _getFieldArray: <TFieldArrayValues>(
     name: InternalFieldName,
   ) => Partial<TFieldArrayValues>[];
+  /** @internal */
   _setErrors: (errors: FieldErrors<TFieldValues>) => void;
+  /** @internal */
   _setDisabledField: (props: {
     disabled?: boolean;
     name: InternalFieldName;
   }) => void;
+  /** @internal */
   _runSchema: (names: InternalFieldName[]) => Promise<{ errors: FieldErrors }>;
+  /** @internal */
   _updateIsValidating: (
     names?: InternalFieldName[],
     isValidating?: boolean,
   ) => void;
+  /** @internal */
   _focusError: () => boolean | undefined;
+  /** @internal */
   _disableForm: (disabled?: boolean) => void;
+  /** @internal */
   _subscribe: FromSubscribe<TFieldValues>;
   register: UseFormRegister<TFieldValues>;
   handleSubmit: UseFormHandleSubmit<TFieldValues, TTransformedValues>;
@@ -987,18 +995,9 @@ export type Control<
   setError: UseFormSetError<TFieldValues>;
 };
 
-export type WatchObserver<TFieldValues extends FieldValues> = (
-  value: DeepPartialSkipArrayKey<TFieldValues>,
-  info: {
-    name?: FieldPath<TFieldValues>;
-    type?: EventType;
-    values?: unknown;
-  },
-) => void;
-
 export type UseFormReturn<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = {
   watch: UseFormWatch<TFieldValues>;
@@ -1027,7 +1026,7 @@ export type UseFormStateProps<
   TFieldValues extends FieldValues,
   TTransformedValues = TFieldValues,
 > = Partial<{
-  control?: Control<TFieldValues, any, TTransformedValues>;
+  control?: Control<TFieldValues, unknown, TTransformedValues>;
   disabled?: boolean;
   name?:
     | FieldPath<TFieldValues>
@@ -1041,18 +1040,21 @@ export type UseFormStateReturn<TFieldValues extends FieldValues> =
 
 export type FormProviderProps<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 > = {
   children: React.ReactNode | React.ReactNode[];
-} & UseFormReturn<TFieldValues, TContext, TTransformedValues>;
+} & (
+  | { form: UseFormReturn<TFieldValues, TContext, TTransformedValues> }
+  | UseFormReturn<TFieldValues, TContext, TTransformedValues>
+);
 
 export type FormProps<
   TFieldValues extends FieldValues,
   TTransformedValues = TFieldValues,
 > = Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onError' | 'onSubmit'> &
   Partial<{
-    control: Control<TFieldValues, any, TTransformedValues>;
+    control: Control<TFieldValues, unknown, TTransformedValues>;
     headers: Record<string, string>;
     validateStatus: (status: number) => boolean;
     onError: ({

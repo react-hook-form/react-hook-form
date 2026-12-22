@@ -1,6 +1,7 @@
-import { FieldArray, useFieldArray } from '../index';
+import { FieldArray, type FieldArrayWithKey, useFieldArray } from '../index';
+import type { FieldArray as FieldArrayRow, FieldValues } from '../types';
 
-import type { Expect, NotEqual } from './__fixtures__';
+import type { Equal, Expect, NotEqual } from './__fixtures__';
 
 /**
  * regression test for https://github.com/react-hook-form/react-hook-form/issues/13618
@@ -23,4 +24,46 @@ import type { Expect, NotEqual } from './__fixtures__';
   const save = (value: unknown) => update(0, value as ArrayItem);
 
   const Component: typeof FieldArray = FieldArray;
+}
+
+/** {@link FieldArrayWithKey} row shapes */ {
+  type Row = string | number | boolean;
+  type FormValues = {
+    items: (Row | { a: string })[];
+    objects: { a: string; key?: string; value?: number }[];
+  };
+
+  type _mixed = Expect<
+    Equal<
+      FieldArrayWithKey<FormValues, 'items'>,
+      { key: string; value: Row | { a: string } }
+    >
+  >;
+  type _nullable = Expect<
+    Equal<
+      FieldArrayWithKey<{ items: (string | null)[] }>,
+      { key: string; value: string | null }
+    >
+  >;
+  type _unknown = Expect<
+    Equal<
+      FieldArrayWithKey<{ items: unknown[] }>,
+      { key: string; value: unknown }
+    >
+  >;
+  type _any = Expect<
+    Equal<FieldArrayWithKey<{ items: any[] }>, { key: string; value: any }>
+  >;
+  type _default = Expect<
+    Equal<
+      FieldArrayWithKey,
+      { key: string; value: FieldArrayRow<FieldValues, string> }
+    >
+  >;
+  type _object = Expect<
+    Equal<
+      FieldArrayWithKey<FormValues, 'objects'>,
+      { key: string; value: { a: string; key?: string; value?: number } }
+    >
+  >;
 }

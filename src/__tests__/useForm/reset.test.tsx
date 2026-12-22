@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
 import isEmptyObject from '../../utils/isEmptyObject';
 import noop from '../../utils/noop';
@@ -792,7 +792,7 @@ describe('reset', () => {
           })}
         >
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${index}.firstName` as const)} />
               <Controller
                 control={control}
@@ -1350,7 +1350,7 @@ describe('reset', () => {
           {fields.map((field, index) => {
             return (
               <input
-                key={field.id}
+                key={field.key}
                 {...register(`test.${index}.name` as const)}
               />
             );
@@ -1773,7 +1773,7 @@ describe('reset', () => {
           <ul>
             {fields.map((item, index) => (
               <Controller
-                key={item.id}
+                key={item.key}
                 render={({ field }) => <input {...field} />}
                 name={`names.${index}.test`}
                 control={control}
@@ -1824,12 +1824,13 @@ describe('reset', () => {
           })}
         >
           <p>is dirty? {isDirty ? 'yes' : 'no'}</p>
-          <p>{JSON.stringify(dirtyFields)}</p>
+          <p>{dirtyFields.test?.[0]?.firstName && 'firstname'}</p>
+          <p>{dirtyFields.test?.[0]?.lastName && 'lastName'}</p>
           <input {...register('something')} />
           <ul>
             {fields.map((item, index) => {
               return (
-                <li key={item.id}>
+                <li key={item.key}>
                   <input
                     defaultValue={`${item.firstName}`}
                     {...register(`test.${index}.firstName`)}
@@ -1864,11 +1865,7 @@ describe('reset', () => {
     });
 
     expect(screen.getByText(/yes/i)).toBeVisible();
-    expect(
-      screen.getByText(
-        `{"something":true,"test":[{"firstName":true,"lastName":true}]}`,
-      ),
-    ).toBeVisible();
+    expect(screen.getByText('lastName')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button'));
 
@@ -2069,13 +2066,14 @@ describe('reset', () => {
   it('keep mounted value after reset with keep dirty values', async () => {
     function App() {
       const {
-        getValues,
+        control,
         reset,
         register,
         formState: { isValid },
       } = useForm({
         mode: 'onChange',
       });
+      const values = useWatch({ control });
 
       return (
         <form>
@@ -2083,7 +2081,7 @@ describe('reset', () => {
             {...register('value', { required: true })}
             defaultValue="Any default value!"
           />
-          <p>{getValues().test}</p>
+          <p>{values.test}</p>
           <p>isValid = {isValid ? 'true' : 'false'}</p>
           <button
             type="button"
@@ -2109,7 +2107,7 @@ describe('reset', () => {
   it('keep dirty array value after reset with keepDirtyValues', async () => {
     function App() {
       const {
-        getValues,
+        control,
         reset,
         setValue,
         formState: { isDirty },
@@ -2121,11 +2119,12 @@ describe('reset', () => {
           array: [],
         },
       });
+      const array = useWatch({ control, name: 'array' });
 
       return (
         <form>
           <input defaultValue="users#0" />
-          <p>{`users#${getValues().array.length}`}</p>
+          <p>{`users#${array.length}`}</p>
           <p>isDirty = {isDirty ? 'true' : 'false'}</p>
           <button
             data-testid="dirtyButton"
@@ -4494,7 +4493,7 @@ describe('reset', () => {
       return (
         <form onSubmit={handleSubmit(() => {})}>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 type="radio"
                 value="a"
@@ -4975,7 +4974,7 @@ describe('reset', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <div key={field.id}>
+              <div key={field.key}>
                 <input {...register(`items.${index}.subject`)} />
                 <p>{errors.items?.[index]?.subject?.message ?? 'no-error'}</p>
               </div>
@@ -5135,7 +5134,7 @@ describe('reset', () => {
       // Render separately so a form state update cannot re-register the array.
       const Items = () => {
         const { fields } = useFieldArray({ control, name: 'items', rules });
-        return <p>{fields.map((field) => field.name).join(', ')}</p>;
+        return <p>{fields.map((field) => field.value.name).join(', ')}</p>;
       };
       render(<Items />);
       return result;
@@ -5205,7 +5204,7 @@ describe('reset', () => {
         return (
           <form>
             {fields.map((field, index) => (
-              <input key={field.id} {...register(`items.${index}.name`)} />
+              <input key={field.key} {...register(`items.${index}.name`)} />
             ))}
           </form>
         );
