@@ -2622,7 +2622,9 @@ export function createFormControl<
                 fieldArrayNames,
               )
             : _formState.dirtyFields
-          : keepStateOptions.keepDefaultValues && formValues
+          : !keepStateOptions.keepValues &&
+              keepStateOptions.keepDefaultValues &&
+              formValues
             ? getDirtyFields(
                 _defaultValues,
                 formValues,
