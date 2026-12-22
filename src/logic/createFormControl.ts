@@ -1537,7 +1537,7 @@ export function createFormControl<
         field._f.onChange(event);
       }
 
-      if (changeResetCallId === _resetCallId) {
+      if (changeResetVersion === _versions.reset) {
         fieldValue = get(_formValues, name, fieldValue);
       }
 
