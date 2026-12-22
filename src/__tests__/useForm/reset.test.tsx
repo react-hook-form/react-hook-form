@@ -4719,6 +4719,156 @@ describe('reset', () => {
       expect(onValid.mock.calls[0][0]).toStrictEqual(next);
     });
 
+    it.each([
+      ['no rules', undefined],
+      ['rules', rules],
+    ])(
+      'not bring the rows back when the array is missing with %s',
+      (_, rules) => {
+        type FormValues = { title: string; items?: { name: string }[] };
+
+        const next = { title: 'next' };
+        let methods: UseFormReturn<FormValues>;
+        let valuesAfterReset;
+
+        function App() {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            defaultValues: {
+              title: 'title',
+              items: [{ name: 'a' }, { name: 'b' }],
+            },
+          });
+          const { control, register, formState } = methods;
+          const { fields } = useFieldArray({ control, name: 'items', rules });
+
+          return (
+            <>
+              <input {...register('title')} />
+              {fields.map((field, index) => (
+                <input key={field.id} {...register(`items.${index}.name`)} />
+              ))}
+              <p>{formState.isDirty ? 'dirty' : 'pristine'}</p>
+            </>
+          );
+        }
+
+        render(<App />);
+
+        act(() => {
+          methods!.reset(next, { keepFieldsRef: true });
+          valuesAfterReset = methods!.getValues();
+        });
+
+        expect(valuesAfterReset).toStrictEqual(next);
+        expect(methods!.getValues()).toStrictEqual(next);
+        expect(screen.getAllByRole('textbox')).toHaveLength(1);
+        screen.getByText('pristine');
+      },
+    );
+
+    describe.each([
+      ['the values prop', undefined],
+      ['reset with keepFieldsRef', { keepFieldsRef: true }],
+      ['reset with keepDirtyValues', { keepDirtyValues: true }],
+    ])('and the field array is nested, with %s', (_, resetOptions) => {
+      type FormValues = {
+        items: { name: string; tags?: { value: string }[] }[];
+      };
+
+      const createValues = (tags?: string[]): FormValues => ({
+        items: [
+          {
+            name: 'a',
+            ...(tags && { tags: tags.map((value) => ({ value })) }),
+          },
+        ],
+      });
+
+      const setup = (tags: string[]) => {
+        let methods: UseFormReturn<FormValues>;
+
+        function Tags({ index }: { index: number }) {
+          const { control, register } = methods;
+          const { fields } = useFieldArray({
+            control,
+            name: `items.${index}.tags`,
+          });
+
+          return (
+            <>
+              {fields.map((field, i) => (
+                <input
+                  key={field.id}
+                  {...register(`items.${index}.tags.${i}.value`)}
+                />
+              ))}
+            </>
+          );
+        }
+
+        function App({ values }: { values: FormValues }) {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            ...(resetOptions
+              ? { defaultValues: createValues(tags) }
+              : { values }),
+          });
+          const { control, register } = methods;
+          const { fields } = useFieldArray({ control, name: 'items' });
+
+          return (
+            <>
+              {fields.map((field, index) => (
+                <div key={field.id}>
+                  <input {...register(`items.${index}.name`)} />
+                  <Tags index={index} />
+                </div>
+              ))}
+            </>
+          );
+        }
+
+        const { rerender } = render(<App values={createValues(tags)} />);
+
+        return (nextTags?: string[]) => {
+          const next = createValues(nextTags);
+
+          if (resetOptions) {
+            act(() => methods.reset(next, resetOptions));
+          } else {
+            rerender(<App values={next} />);
+          }
+
+          expect(
+            screen
+              .getAllByRole<HTMLInputElement>('textbox')
+              .map(({ value }) => value),
+          ).toEqual(['a', ...(nextTags || [])]);
+          expect(methods.getValues()).toEqual(createValues(nextTags || []));
+        };
+      };
+
+      it('not bring the rows back when the array is missing', () => {
+        const update = setup(['1', '2']);
+
+        update();
+      });
+
+      it('show a row that is new in the values', () => {
+        const update = setup(['1']);
+
+        update(['1', '2']);
+      });
+
+      it('show a row that is removed and then added again', () => {
+        const update = setup(['1', '2']);
+
+        update(['1']);
+        update(['1', '2']);
+      });
+    });
+
     it('keep an edited row with keepDirtyValues', () => {
       let methods: UseFormReturn<FormValues>;
 
