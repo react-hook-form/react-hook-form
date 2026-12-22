@@ -559,11 +559,14 @@ export function useFieldArray<
         values: cloneObject(control._formValues) as TFieldValues,
       });
 
-    control._names.focus &&
+    const focusName = control._names.focus;
+
+    if (focusName) {
+      const focusPrefix = focusName.endsWith('.') ? focusName : focusName + '.';
+
       iterateFieldsByAction(control._fields, (ref, key: string) => {
         if (
-          control._names.focus &&
-          key.startsWith(control._names.focus) &&
+          (key === focusName || key.startsWith(focusPrefix)) &&
           isFocusable(ref)
         ) {
           ref.focus();
@@ -571,6 +574,7 @@ export function useFieldArray<
         }
         return;
       });
+    }
 
     control._names.focus = '';
 

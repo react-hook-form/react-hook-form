@@ -1470,7 +1470,9 @@ export function createFormControl<
         ..._formState,
         name: undefined,
         type: undefined,
-        ...(_valuesSubscribers.size ? { values: _formValues } : {}),
+        ...(_valuesSubscribers.size
+          ? { values: cloneObject(_formValues) }
+          : {}),
       });
 
       if (options.shouldValidate) {

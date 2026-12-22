@@ -220,6 +220,52 @@ describe('useFieldArray focus', () => {
     expect(document.activeElement).toEqual(screen.getAllByRole('textbox')[0]);
   });
 
+  it('should not focus a field that only shares a name prefix with focusName', () => {
+    const Component = () => {
+      const { register, control } = useForm<{
+        test: { emailLabel: string; email: string }[];
+      }>();
+      const { fields, append } = useFieldArray({
+        name: 'test',
+        control,
+      });
+
+      return (
+        <form>
+          {fields.map((field, i) => (
+            <div key={field.id}>
+              <input
+                {...register(`test.${i}.emailLabel`)}
+                aria-label={`label ${i}`}
+              />
+              <input
+                {...register(`test.${i}.email`)}
+                aria-label={`email ${i}`}
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              append(
+                { emailLabel: '', email: '' },
+                { focusName: `test.${fields.length}.email` },
+              )
+            }
+          >
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: /append/i }));
+
+    expect(screen.getByLabelText('email 0')).toHaveFocus();
+  });
+
   it('focus on a checkbox input of the appended field', () => {
     const Component = () => {
       const { register, control } = useForm<{
