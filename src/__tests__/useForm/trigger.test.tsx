@@ -1625,4 +1625,33 @@ describe('trigger', () => {
 
     jest.useRealTimers();
   });
+
+  it('should set nested resolver errors when trigger targets an object value', async () => {
+    type FormValues = {
+      price: { max: number };
+    };
+
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { price: { max: 0 } },
+        resolver: async () => ({
+          values: {},
+          errors: {
+            price: { max: { type: 'custom', message: 'max too low' } },
+          },
+        }),
+      });
+      form.formState.errors;
+      useController({ control: form.control, name: 'price' });
+      return form;
+    });
+
+    await act(async () => {
+      expect(await result.current.trigger('price')).toBe(false);
+    });
+
+    expect(result.current.formState.errors.price?.max?.message).toBe(
+      'max too low',
+    );
+  });
 });

@@ -1894,4 +1894,65 @@ describe('Controller', () => {
       expect(onValid).toHaveBeenCalledWith({ test: '' }, expect.anything()),
     );
   });
+
+  it('should show nested resolver errors on change for an object value', async () => {
+    type FormValues = {
+      price: { min: number; max: number };
+    };
+
+    const App = () => {
+      const { control } = useForm<FormValues>({
+        mode: 'onChange',
+        defaultValues: { price: { min: 1, max: 5 } },
+        resolver: async (values) =>
+          values.price.max < values.price.min
+            ? {
+                values: {},
+                errors: {
+                  price: { max: { type: 'custom', message: 'max too low' } },
+                },
+              }
+            : { values, errors: {} },
+      });
+
+      return (
+        <Controller
+          control={control}
+          name="price"
+          render={({ field, fieldState }) => (
+            <>
+              <input
+                value={field.value.max}
+                onChange={(e) =>
+                  field.onChange({
+                    ...field.value,
+                    max: Number(e.target.value),
+                  })
+                }
+              />
+              <p>{fieldState.invalid ? 'invalid' : 'valid'}</p>
+            </>
+          )}
+        />
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: '0' } });
+
+    expect(await screen.findByText('invalid')).toBeVisible();
+
+    await actComponent(async () => {
+      fireEvent.change(input, { target: { value: '-1' } });
+    });
+
+    expect(screen.getByText('invalid')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: '2' } });
+
+    expect(await screen.findByText('valid')).toBeVisible();
+  });
 });

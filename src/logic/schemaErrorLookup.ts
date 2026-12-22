@@ -1,17 +1,23 @@
 import type { FieldError, FieldErrors, FieldValues } from '../types';
 import get from '../utils/get';
+import isObject from '../utils/isObject';
 
 export default function schemaErrorLookup<T extends FieldValues = FieldValues>(
   errors: FieldErrors<T>,
   _fields: FieldValues,
   name: string,
+  formValues?: FieldValues,
 ): {
   error?: FieldError;
   name: string;
 } {
   const error: FieldError | undefined = get(errors, name);
 
-  if ((error && (error.type || error.message)) || Array.isArray(error)) {
+  if (
+    (error && (error.type || error.message)) ||
+    Array.isArray(error) ||
+    (isObject(error) && isObject(get(formValues, name)))
+  ) {
     return {
       error,
       name,
