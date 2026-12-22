@@ -863,7 +863,8 @@ export function createFormControl<
             )
           : (error && (error.type || error.message)) ||
               Array.isArray(error) ||
-              (isObject(error) && hasNestedFields)
+              (isObject(error) &&
+                (hasNestedFields || isObject(get(_formValues, name))))
             ? set(_formState.errors, name, error)
             : unset(_formState.errors, name);
       }
@@ -1605,11 +1606,13 @@ export function createFormControl<
           _formState.errors,
           _fields,
           name,
+          _formValues,
         );
         const errorLookupResult = schemaErrorLookup(
           errors,
           _fields,
           previousErrorLookupResult.name || name,
+          _formValues,
         );
 
         error = errorLookupResult.error;
