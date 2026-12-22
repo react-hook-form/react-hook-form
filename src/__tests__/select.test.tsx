@@ -2227,6 +2227,53 @@ describe('select', () => {
       expect(result.current.formState.isValid).toBe(true);
     });
 
+    it('should keep the field array root error under a reshaped array selection', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        form.formState.errors;
+
+        return {
+          form,
+          items,
+          fieldArray: useFieldArray({
+            control: items.control,
+            rules: { maxLength: { value: 1, message: 'too many' } },
+          }),
+          formState: useFormState({ control: items.control }),
+        };
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.form.formState.errors.items?.root).toMatchObject({
+        type: 'maxLength',
+        message: 'too many',
+      });
+      expect(result.current.items.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.items.getErrors()?.root).toMatchObject({
+        message: 'too many',
+      });
+
+      act(() => {
+        result.current.fieldArray.remove(1);
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.items.formState.errors.root).toBeUndefined();
+    });
+
     it('should return the same selection from type helpers', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
