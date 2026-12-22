@@ -1499,7 +1499,7 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
-      const fieldValue = target.type
+      let fieldValue = target.type
         ? getFieldValue(field._f)
         : getEventValue(event);
       const isBlurEvent =
@@ -1534,6 +1534,11 @@ export function createFormControl<
         }
       } else if (field._f.onChange) {
         field._f.onChange(event);
+      }
+
+      // `onChange` and `onBlur` can replace the value with `setValue`
+      if (changeResetCallId === _resetCallId) {
+        fieldValue = get(_formValues, name, fieldValue);
       }
 
       const fieldState = updateTouchAndDirty(name, fieldValue, isBlurEvent);
