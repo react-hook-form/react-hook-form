@@ -242,13 +242,16 @@ export function createFormControl<
     state: createSubject(),
   };
 
-  let _setValidCallId = 0;
-  let _validateFormCallId = 0;
-  let _validateFormValidCallId = 0;
-  let _pendingDefaultValues: { resetCallId: number } | undefined;
-  let _resetCallId = 0;
-  let _fieldInvalidationId = 0;
-  const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
+  const _versions = {
+    isValid: 0,
+    form: 0,
+    fullForm: 0,
+    reset: 0,
+    fields: 0,
+    submit: 0,
+  };
+  const _fieldVersions: Record<InternalFieldName, number> = {};
+  let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -281,12 +284,12 @@ export function createFormControl<
       return;
     }
     if (!_options.disabled && (_isTracked('isValid') || shouldUpdateValid)) {
-      const callId = ++_setValidCallId;
-      const resetCallId = _resetCallId;
+      const callId = ++_versions.isValid;
+      const resetVersion = _versions.reset;
       let isValid: boolean;
       if (_options.resolver) {
         isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
-        callId === _setValidCallId && _updateIsValidating();
+        callId === _versions.isValid && _updateIsValidating();
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -294,10 +297,10 @@ export function createFormControl<
           eventType: EVENTS.VALID,
         });
       }
-      if (callId !== _setValidCallId) {
+      if (callId !== _versions.isValid) {
         return;
       }
-      if (resetCallId !== _resetCallId) {
+      if (resetVersion !== _versions.reset) {
         return _setValid(shouldUpdateValid);
       }
       if (isValid !== _formState.isValid) {
@@ -342,7 +345,7 @@ export function createFormControl<
   };
 
   const _isStale = (name: string, callId: number) =>
-    _fieldInvalidationIds[name] > callId;
+    _fieldVersions[name] > callId;
 
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
@@ -817,26 +820,26 @@ export function createFormControl<
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
-    const resetCallId = _resetCallId;
-    const fieldInvalidationId = _fieldInvalidationId;
+    const resetVersion = _versions.reset;
+    const fieldVersion = _versions.fields;
     const registeredNames = names
       ? names.filter((name) => get(_fields, name))
       : [];
     const { errors } = await _runSchema(names);
 
-    if (resetCallId !== _resetCallId) {
+    if (resetVersion !== _versions.reset) {
       return errors;
     }
 
     _updateIsValidating(
-      _namesNotStale(names || [..._names.mount], fieldInvalidationId),
+      _namesNotStale(names || [..._names.mount], fieldVersion),
     );
 
     if (names) {
       for (const name of names) {
         if (
           (registeredNames.includes(name) && !get(_fields, name)) ||
-          _isStale(name, fieldInvalidationId)
+          _isStale(name, fieldVersion)
         ) {
           unset(errors, name);
           continue;
@@ -868,7 +871,7 @@ export function createFormControl<
     } else {
       Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
       for (const name of _names.mount) {
-        if (_isStale(name, fieldInvalidationId)) {
+        if (_isStale(name, fieldVersion)) {
           const error = get(_formState.errors, name);
           error ? set(errors, name, error) : unset(errors, name);
         }
@@ -889,13 +892,11 @@ export function createFormControl<
     onlyCheckValid?: boolean;
   }) => {
     if (_options.validate) {
-      const resetCallId = _resetCallId;
-      const validateFormCallId = onlyCheckValid
-        ? _validateFormCallId
-        : ++_validateFormCallId;
-      const validateFormValidCallId = onlyCheckValid
-        ? ++_validateFormValidCallId
-        : _validateFormValidCallId;
+      const resetVersion = _versions.reset;
+      const version = ++_versions.form;
+      if (!onlyCheckValid) {
+        _versions.fullForm = version;
+      }
       const result = await _options.validate({
         formValues: _formValues,
         formState: _formState,
@@ -904,10 +905,9 @@ export function createFormControl<
       });
 
       if (
-        resetCallId !== _resetCallId ||
+        resetVersion !== _versions.reset ||
         (eventType !== EVENTS.SUBMIT &&
-          validateFormCallId !== _validateFormCallId) ||
-        (onlyCheckValid && validateFormValidCallId !== _validateFormValidCallId)
+          version !== (onlyCheckValid ? _versions.form : _versions.fullForm))
       ) {
         return true;
       }
@@ -977,7 +977,7 @@ export function createFormControl<
       hasNativeError?: boolean;
     };
   }) => {
-    const resetCallId = _resetCallId;
+    const resetVersion = _versions.reset;
     if (_options.validate && !context.runRootValidation) {
       context.runRootValidation = true;
       const result = await validateForm({
@@ -1013,7 +1013,7 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          const fieldInvalidationId = _fieldInvalidationId;
+          const fieldVersion = _versions.fields;
           const fieldError = await validateField(
             field as Field,
             _names.disabled,
@@ -1023,18 +1023,15 @@ export function createFormControl<
             isFieldArrayRoot,
           );
 
-          if (resetCallId !== _resetCallId) {
+          if (resetVersion !== _versions.reset) {
             return context.valid;
           }
 
           if (isPromiseFunction && shouldTrackIsValidatingState) {
-            _updateIsValidating(_namesNotStale([_f.name], fieldInvalidationId));
+            _updateIsValidating(_namesNotStale([_f.name], fieldVersion));
           }
 
-          if (
-            !get(_fields, _f.name) ||
-            _isStale(_f.name, fieldInvalidationId)
-          ) {
+          if (!get(_fields, _f.name) || _isStale(_f.name, fieldVersion)) {
             continue;
           }
 
@@ -1487,12 +1484,12 @@ export function createFormControl<
     let name: string = target.name;
     let isFieldValueUpdated = true;
     const field: Field = get(_fields, name);
-    const fieldInvalidationId = _fieldInvalidationId;
-    const changeResetCallId = _resetCallId;
+    const fieldVersion = _versions.fields;
+    const changeResetVersion = _versions.reset;
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
         !!get(_fields, name) &&
-        !_isStale(name, fieldInvalidationId) &&
+        !_isStale(name, fieldVersion) &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
 
@@ -1538,7 +1535,7 @@ export function createFormControl<
         field._f.onChange(event);
       }
 
-      if (changeResetCallId === _resetCallId) {
+      if (changeResetVersion === _versions.reset) {
         fieldValue = get(_formValues, name, fieldValue);
       }
 
@@ -1580,7 +1577,7 @@ export function createFormControl<
           name: name as FieldPath<TFieldValues>,
           eventType: event.type,
         });
-        if (changeResetCallId !== _resetCallId) {
+        if (changeResetVersion !== _versions.reset) {
           return;
         }
       }
@@ -1588,14 +1585,14 @@ export function createFormControl<
       !isBlurEvent && watched && _subjects.state.next({ ..._formState });
 
       if (_options.resolver) {
-        const resetCallId = _resetCallId;
+        const resetVersion = _versions.reset;
         const { errors } = await _runSchema([name]);
 
-        if (resetCallId !== _resetCallId) {
+        if (resetVersion !== _versions.reset) {
           return;
         }
 
-        _updateIsValidating(_namesNotStale([name], fieldInvalidationId));
+        _updateIsValidating(_namesNotStale([name], fieldVersion));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1620,8 +1617,8 @@ export function createFormControl<
 
         isValid = isEmptyObject(errors);
       } else {
-        const resetCallId = _resetCallId;
-        const setValidCallId = ++_setValidCallId;
+        const resetVersion = _versions.reset;
+        const validVersion = ++_versions.isValid;
         _updateIsValidating([name], true);
         error = (
           await validateField(
@@ -1633,11 +1630,11 @@ export function createFormControl<
           )
         )[name];
 
-        if (resetCallId !== _resetCallId) {
+        if (resetVersion !== _versions.reset) {
           return;
         }
 
-        _updateIsValidating(_namesNotStale([name], fieldInvalidationId));
+        _updateIsValidating(_namesNotStale([name], fieldVersion));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1652,13 +1649,13 @@ export function createFormControl<
               eventType: event.type,
             });
 
-            if (resetCallId !== _resetCallId) {
+            if (resetVersion !== _versions.reset) {
               return;
             }
 
             _updateIsFieldValueUpdated(fieldValue);
 
-            if (setValidCallId !== _setValidCallId) {
+            if (validVersion !== _versions.isValid) {
               isValid = undefined;
             }
           }
@@ -1697,7 +1694,7 @@ export function createFormControl<
     let isValid;
     let validationResult;
     const fieldNames = convertToArrayPayload(name) as InternalFieldName[];
-    const resetCallId = _resetCallId;
+    const resetVersion = _versions.reset;
 
     if (_options.resolver) {
       const errors = await executeSchemaAndUpdateState(
@@ -1739,7 +1736,7 @@ export function createFormControl<
       });
     }
 
-    if (resetCallId !== _resetCallId) {
+    if (resetVersion !== _versions.reset) {
       return validationResult;
     }
 
@@ -2060,10 +2057,10 @@ export function createFormControl<
     }
 
     if (fieldNames.size) {
-      const callId = ++_fieldInvalidationId;
+      const callId = ++_versions.fields;
 
       for (const fieldName of fieldNames) {
-        _fieldInvalidationIds[fieldName] = callId;
+        _fieldVersions[fieldName] = callId;
       }
     }
 
@@ -2289,108 +2286,95 @@ export function createFormControl<
         isSubmitting: true,
       });
 
-      const resetCallId = _resetCallId;
-      const onSubmitError = (error: unknown): never => {
-        if (resetCallId === _resetCallId) {
-          _subjects.state.next({ isSubmitting: false });
-        }
+      const resetVersion = _versions.reset;
+      const submitVersion = ++_versions.submit;
 
-        throw error;
-      };
+      try {
+        if (_options.resolver) {
+          const { errors, values } = await _runSchema();
 
-      if (_options.resolver) {
-        let validationResult!: Awaited<ReturnType<typeof _runSchema>>;
-        try {
-          validationResult = await _runSchema();
-        } catch (error) {
-          onSubmitError(error);
-        }
-        const { errors, values } = validationResult;
+          if (resetVersion !== _versions.reset) {
+            return;
+          }
 
-        if (resetCallId !== _resetCallId) {
-          return;
-        }
-
-        _updateIsValidating();
-        Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
-        _formState.errors = errors;
-        fieldValues = cloneObject(values);
-      } else {
-        try {
+          _updateIsValidating();
+          Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+          _formState.errors = errors;
+          fieldValues = cloneObject(values);
+        } else {
           await executeBuiltInValidation({
             fields: _fields,
             eventType: EVENTS.SUBMIT,
           });
-        } catch (error) {
-          onSubmitError(error);
+
+          if (resetVersion !== _versions.reset) {
+            return;
+          }
+
+          unset(_formState.errors, ROOT_ERROR_TYPE);
+          _formState.errors = { ..._formState.errors };
         }
 
-        if (resetCallId !== _resetCallId) {
-          return;
-        }
-
-        unset(_formState.errors, ROOT_ERROR_TYPE);
-        _formState.errors = { ..._formState.errors };
-      }
-
-      if (
-        _names.disabled.size &&
-        (isObject(fieldValues) || Array.isArray(fieldValues))
-      ) {
-        for (const name of _names.disabled) {
-          unset(fieldValues, name);
-        }
-      }
-
-      if (isEmptyObject(_formState.errors)) {
-        _subjects.state.next({
-          errors: {},
-        });
-        try {
-          result = await onValid(fieldValues as TTransformedValues, e);
-        } catch (error) {
-          onValidFailed = true;
-          onValidError = error;
-        }
-      } else {
-        if (onInvalid) {
-          try {
-            await onInvalid({ ..._formState.errors }, e);
-          } catch (error) {
-            onSubmitError(error);
+        if (
+          _names.disabled.size &&
+          (isObject(fieldValues) || Array.isArray(fieldValues))
+        ) {
+          for (const name of _names.disabled) {
+            unset(fieldValues, name);
           }
         }
 
-        if (resetCallId === _resetCallId) {
-          _focusError();
-          setTimeout(_focusError);
+        if (isEmptyObject(_formState.errors)) {
+          _subjects.state.next({
+            errors: {},
+          });
+          try {
+            result = await onValid(fieldValues as TTransformedValues, e);
+          } catch (error) {
+            onValidFailed = true;
+            onValidError = error;
+          }
+        } else {
+          if (onInvalid) {
+            await onInvalid({ ..._formState.errors }, e);
+          }
+
+          if (resetVersion === _versions.reset) {
+            _focusError();
+            setTimeout(_focusError);
+          }
+        }
+
+        if (resetVersion === _versions.reset) {
+          _subjects.state.next({
+            isSubmitted: true,
+            isSubmitting:
+              submitVersion !== _versions.submit && _formState.isSubmitting,
+            isSubmitSuccessful:
+              isEmptyObject(_formState.errors) && !onValidFailed,
+            submitCount: _formState.submitCount + 1,
+            errors: _formState.errors,
+          });
+        }
+        if (onValidFailed) {
+          throw onValidError;
+        }
+        return result;
+      } finally {
+        if (submitVersion === _versions.submit && _formState.isSubmitting) {
+          _subjects.state.next({ isSubmitting: false });
         }
       }
-
-      if (resetCallId === _resetCallId) {
-        _subjects.state.next({
-          isSubmitted: true,
-          isSubmitting: false,
-          isSubmitSuccessful:
-            isEmptyObject(_formState.errors) && !onValidFailed,
-          submitCount: _formState.submitCount + 1,
-          errors: _formState.errors,
-        });
-      }
-      if (onValidFailed) {
-        throw onValidError;
-      }
-      return result;
     };
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name)) {
-      const callId = ++_fieldInvalidationId;
-      _fieldInvalidationIds[name] = callId;
+      const callId = ++_versions.fields;
+      _fieldVersions[name] = callId;
 
       for (const fieldName of _names.mount) {
         if (fieldName.startsWith(`${name}.`)) {
-          _fieldInvalidationIds[fieldName] = callId;
+          _fieldVersions[fieldName] = callId;
         }
       }
 
@@ -2435,14 +2419,13 @@ export function createFormControl<
     keepStateOptions = {},
   ) => {
     if (
-      keepStateOptions.keepValues &&
-      keepStateOptions.keepDefaultValues &&
-      _pendingDefaultValues?.resetCallId === _resetCallId
+      _pendingDefaultValues &&
+      !(keepStateOptions.keepValues && keepStateOptions.keepDefaultValues)
     ) {
-      _pendingDefaultValues.resetCallId++;
+      _pendingDefaultValues.cancelled = true;
     }
 
-    _resetCallId++;
+    _versions.reset++;
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
@@ -2660,16 +2643,21 @@ export function createFormControl<
       isSubmitSuccessful: keepStateOptions.keepIsSubmitSuccessful
         ? _formState.isSubmitSuccessful
         : false,
-      isSubmitting: false,
+      isSubmitting: _formState.isSubmitting,
       defaultValues: _defaultValues as FormState<TFieldValues>['defaultValues'],
     });
   };
 
-  const reset: UseFormReset<TFieldValues> = (formValues, keepStateOptions) =>
-    _reset(isFunction(formValues) ? formValues(_formValues) : formValues, {
+  const reset: UseFormReset<TFieldValues> = (formValues, keepStateOptions) => {
+    const values = isFunction(formValues)
+      ? formValues(_formValues)
+      : formValues;
+    _formState.isSubmitting = false;
+    _reset(values, {
       ..._options.resetOptions,
       ...keepStateOptions,
     });
+  };
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
     const field: Field | undefined = get(_fields, name);
@@ -2723,7 +2711,7 @@ export function createFormControl<
       return false;
     }
 
-    const request = { resetCallId: _resetCallId };
+    const request = { cancelled: false };
     _pendingDefaultValues = request;
 
     return _options.defaultValues().then((values: TFieldValues) => {
@@ -2733,7 +2721,7 @@ export function createFormControl<
 
       _pendingDefaultValues = undefined;
 
-      if (request.resetCallId === _resetCallId) {
+      if (!request.cancelled) {
         reset(values, _options.resetOptions);
       }
 
