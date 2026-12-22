@@ -1201,12 +1201,16 @@ export function createFormControl<
           }
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
+            const selectedValues = Array.isArray(fieldValue)
+              ? new Set(fieldValue)
+              : undefined;
+
             fieldReference.refs.forEach((checkboxRef) => {
               if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
-                if (Array.isArray(fieldValue)) {
+                if (selectedValues) {
                   checkboxRef.checked =
                     !isUndefined(checkboxRef.value) &&
-                    fieldValue.includes(checkboxRef.value);
+                    selectedValues.has(checkboxRef.value);
                 } else {
                   checkboxRef.checked =
                     fieldValue === checkboxRef.value || !!fieldValue;

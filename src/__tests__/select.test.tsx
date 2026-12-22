@@ -2556,6 +2556,32 @@ describe('select', () => {
       ]);
     });
 
+    it('should store a reshaped array controller defaultValue in the form shape', () => {
+      type Values = { rows?: { name: string }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>();
+
+        return {
+          form,
+          ...useController({
+            control: form.select('rows').select([{ label: 'name' }]).control,
+            defaultValue: [{ label: 'a' }],
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.field.onChange([{ label: 'b' }]);
+      });
+
+      act(() => {
+        result.current.form.reset();
+      });
+
+      expect(result.current.form.getValues('rows')).toEqual([{ name: 'a' }]);
+      expect(result.current.field.value).toEqual([{ label: 'a' }]);
+    });
+
     it('should treat an empty name as no name on a leaf array control', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
