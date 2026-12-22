@@ -146,6 +146,34 @@ describe('DevTool', () => {
     );
   });
 
+  it('should not move focus when restoring an open panel', () => {
+    localStorage.setItem(
+      '__REACT_HOOK_FORM_DEVTOOLS__',
+      JSON.stringify({ open: true }),
+    );
+
+    const onBlur = jest.fn();
+
+    const Form = () => {
+      const { control } = useForm();
+
+      return (
+        <>
+          <input aria-label="name" autoFocus onBlur={onBlur} />
+          <DevTool control={control} />
+        </>
+      );
+    };
+
+    render(<Form />);
+
+    expect(
+      screen.getByRole('button', { name: 'Close dev panel' }),
+    ).toBeVisible();
+    expect(document.activeElement).toBe(screen.getByLabelText('name'));
+    expect(onBlur).not.toHaveBeenCalled();
+  });
+
   it('should scope persisted settings by id', () => {
     const Form = ({ id }: { id: string }) => {
       const { control } = useForm();
