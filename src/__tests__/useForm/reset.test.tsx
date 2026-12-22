@@ -456,6 +456,58 @@ describe('reset', () => {
     expect(result.current.formState.dirtyFields).toEqual({ test: true });
   });
 
+  it('derive dirtyFields from retained values when keeping both values and defaults', () => {
+    const defaultValues = { firstName: 'Ada', lastName: 'Lovelace' };
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues });
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('firstName', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset(
+        { ...defaultValues, lastName: 'Hopper' },
+        { keepValues: true, keepDefaultValues: true },
+      );
+    });
+
+    expect(result.current.formState.dirtyFields).toEqual({ firstName: true });
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      firstName: 'Grace',
+    });
+  });
+
+  it('preserve dirtyFields when keepValues, keepDefaultValues, and keepDirty are all enabled', () => {
+    const defaultValues = { firstName: 'Ada', lastName: 'Lovelace' };
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('firstName', 'Grace');
+    });
+
+    act(() => {
+      result.current.reset(
+        { ...defaultValues, lastName: 'Hopper' },
+        { keepValues: true, keepDefaultValues: true, keepDirty: true },
+      );
+    });
+
+    expect(result.current.formState.isDirty).toBe(false);
+    expect(result.current.formState.dirtyFields).toEqual({});
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual(
+      {},
+    );
+  });
+
   it('not reset form values when keepValues is specified', () => {
     const App = () => {
       const { register, reset } = useForm();
