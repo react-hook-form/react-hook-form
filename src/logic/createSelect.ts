@@ -12,6 +12,7 @@ import type {
 import cloneObject from '../utils/cloneObject';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
+import has from '../utils/has';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
@@ -487,10 +488,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         }
 
         for (const [name, value] of entries && !isItem
-          ? entries.map(([key, target]) => [
-              joinName(path, target),
-              key ? get(merged, key) : merged,
-            ])
+          ? entries
+              .filter(([key]) => !key || has(next, key))
+              .map(([key, target]) => [
+                joinName(path, target),
+                key ? get(merged, key) : merged,
+              ])
           : [[path, mapItems(scope, merged, true, methods.getValues(path))]]) {
           if (
             !deepEqual(methods.getValues(name), value) ||
