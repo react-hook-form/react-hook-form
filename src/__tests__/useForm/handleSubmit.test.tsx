@@ -165,6 +165,108 @@ describe('handleSubmit', () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
+  it.each(['resolve', 'reject'] as const)(
+    'should keep isSubmitting while onValid is pending after a values prop update until it %ss',
+    async (outcome) => {
+      let resolve!: () => void;
+      let reject!: (reason: Error) => void;
+      const onValid = jest.fn(
+        () =>
+          new Promise<void>((res, rej) => {
+            resolve = res;
+            reject = rej;
+          }),
+      );
+      const { result, rerender } = renderHook(
+        (values: TestFormValues) => useFormWithSubmitState({ values }),
+        { initialProps: { test: 'before' } },
+      );
+      let submission!: Promise<void>;
+
+      await act(async () => {
+        submission = result.current.methods.handleSubmit(onValid)();
+      });
+      rerender({ test: 'after' });
+
+      expect(result.current.methods.getValues()).toEqual({ test: 'after' });
+      expect(result.current.state.isSubmitting).toBe(true);
+
+      await act(async () => {
+        outcome === 'resolve' ? resolve() : reject(new Error('failed'));
+        await Promise.allSettled([submission]);
+      });
+
+      expect(result.current.state.isSubmitting).toBe(false);
+    },
+  );
+
+  it('should keep isSubmitting for a newer submission when an older one ends after a values prop update', async () => {
+    const resolvers: (() => void)[] = [];
+    const onValid = () =>
+      new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) => useFormWithSubmitState({ values }),
+      { initialProps: { test: 'before' } },
+    );
+    let firstSubmit!: Promise<void>;
+    let secondSubmit!: Promise<void>;
+
+    await act(async () => {
+      firstSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+    rerender({ test: 'after' });
+    await act(async () => {
+      secondSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+
+    await act(async () => {
+      resolvers[0]();
+      await firstSubmit;
+    });
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolvers[1]();
+      await secondSubmit;
+    });
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
+  it('should clear isSubmitting when a values prop update discards a submission during validation', async () => {
+    let resolveValidation!: () => void;
+    const onValid = jest.fn();
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) =>
+        useFormWithSubmitState({
+          values,
+          resolver: (formValues) =>
+            new Promise((resolve) => {
+              resolveValidation = () =>
+                resolve({ values: formValues, errors: {} });
+            }),
+        }),
+      { initialProps: { test: 'before' } },
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(onValid)();
+    });
+    rerender({ test: 'after' });
+
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolveValidation();
+      await submission;
+    });
+
+    expect(onValid).not.toHaveBeenCalled();
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
   it('invoke the callback when validation pass', async () => {
     const { result } = renderHook(() => useForm());
     const callback = jest.fn();

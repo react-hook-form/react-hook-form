@@ -248,6 +248,7 @@ export function createFormControl<
     fullForm: 0,
     reset: 0,
     fields: 0,
+    submit: 0,
   };
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
@@ -2282,97 +2283,83 @@ export function createFormControl<
       });
 
       const resetVersion = _versions.reset;
-      const onSubmitError = (error: unknown): never => {
-        if (resetVersion === _versions.reset) {
-          _subjects.state.next({ isSubmitting: false });
-        }
+      const submitVersion = ++_versions.submit;
 
-        throw error;
-      };
+      try {
+        if (_options.resolver) {
+          const { errors, values } = await _runSchema();
 
-      if (_options.resolver) {
-        let validationResult!: Awaited<ReturnType<typeof _runSchema>>;
-        try {
-          validationResult = await _runSchema();
-        } catch (error) {
-          onSubmitError(error);
-        }
-        const { errors, values } = validationResult;
+          if (resetVersion !== _versions.reset) {
+            return;
+          }
 
-        if (resetVersion !== _versions.reset) {
-          return;
-        }
-
-        _updateIsValidating();
-        Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
-        _formState.errors = errors;
-        fieldValues = cloneObject(values);
-      } else {
-        try {
+          _updateIsValidating();
+          Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
+          _formState.errors = errors;
+          fieldValues = cloneObject(values);
+        } else {
           await executeBuiltInValidation({
             fields: _fields,
             eventType: EVENTS.SUBMIT,
           });
-        } catch (error) {
-          onSubmitError(error);
+
+          if (resetVersion !== _versions.reset) {
+            return;
+          }
+
+          unset(_formState.errors, ROOT_ERROR_TYPE);
+          _formState.errors = { ..._formState.errors };
         }
 
-        if (resetVersion !== _versions.reset) {
-          return;
+        if (
+          _names.disabled.size &&
+          (isObject(fieldValues) || Array.isArray(fieldValues))
+        ) {
+          for (const name of _names.disabled) {
+            unset(fieldValues, name);
+          }
         }
 
-        unset(_formState.errors, ROOT_ERROR_TYPE);
-        _formState.errors = { ..._formState.errors };
-      }
-
-      if (
-        _names.disabled.size &&
-        (isObject(fieldValues) || Array.isArray(fieldValues))
-      ) {
-        for (const name of _names.disabled) {
-          unset(fieldValues, name);
-        }
-      }
-
-      if (isEmptyObject(_formState.errors)) {
-        _subjects.state.next({
-          errors: {},
-        });
-        try {
-          result = await onValid(fieldValues as TTransformedValues, e);
-        } catch (error) {
-          onValidFailed = true;
-          onValidError = error;
-        }
-      } else {
-        if (onInvalid) {
+        if (isEmptyObject(_formState.errors)) {
+          _subjects.state.next({
+            errors: {},
+          });
           try {
-            await onInvalid({ ..._formState.errors }, e);
+            result = await onValid(fieldValues as TTransformedValues, e);
           } catch (error) {
-            onSubmitError(error);
+            onValidFailed = true;
+            onValidError = error;
+          }
+        } else {
+          if (onInvalid) {
+            await onInvalid({ ..._formState.errors }, e);
+          }
+
+          if (resetVersion === _versions.reset) {
+            _focusError();
+            setTimeout(_focusError);
           }
         }
 
         if (resetVersion === _versions.reset) {
-          _focusError();
-          setTimeout(_focusError);
+          _subjects.state.next({
+            isSubmitted: true,
+            isSubmitting: false,
+            isSubmitSuccessful:
+              isEmptyObject(_formState.errors) && !onValidFailed,
+            submitCount: _formState.submitCount + 1,
+            errors: _formState.errors,
+          });
+        }
+        if (onValidFailed) {
+          throw onValidError;
+        }
+        return result;
+      } finally {
+        if (submitVersion === _versions.submit && _formState.isSubmitting) {
+          _subjects.state.next({ isSubmitting: false });
         }
       }
-
-      if (resetVersion === _versions.reset) {
-        _subjects.state.next({
-          isSubmitted: true,
-          isSubmitting: false,
-          isSubmitSuccessful:
-            isEmptyObject(_formState.errors) && !onValidFailed,
-          submitCount: _formState.submitCount + 1,
-          errors: _formState.errors,
-        });
-      }
-      if (onValidFailed) {
-        throw onValidError;
-      }
-      return result;
     };
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
@@ -2649,16 +2636,18 @@ export function createFormControl<
       isSubmitSuccessful: keepStateOptions.keepIsSubmitSuccessful
         ? _formState.isSubmitSuccessful
         : false,
-      isSubmitting: false,
+      isSubmitting: _formState.isSubmitting,
       defaultValues: _defaultValues as FormState<TFieldValues>['defaultValues'],
     });
   };
 
-  const reset: UseFormReset<TFieldValues> = (formValues, keepStateOptions) =>
+  const reset: UseFormReset<TFieldValues> = (formValues, keepStateOptions) => {
+    _formState.isSubmitting = false;
     _reset(isFunction(formValues) ? formValues(_formValues) : formValues, {
       ..._options.resetOptions,
       ...keepStateOptions,
     });
+  };
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
     const field: Field | undefined = get(_fields, name);
