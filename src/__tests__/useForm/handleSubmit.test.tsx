@@ -234,6 +234,59 @@ describe('handleSubmit', () => {
     expect(result.current.state.isSubmitting).toBe(false);
   });
 
+  it('should keep isSubmitting for a newer submission when an older one ends', async () => {
+    const resolvers: (() => void)[] = [];
+    const onValid = () =>
+      new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
+    const { result } = renderHook(() => useFormWithSubmitState());
+    let firstSubmit!: Promise<void>;
+    let secondSubmit!: Promise<void>;
+
+    await act(async () => {
+      firstSubmit = result.current.methods.handleSubmit(onValid)();
+      secondSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+
+    await act(async () => {
+      resolvers[0]();
+      await firstSubmit;
+    });
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolvers[1]();
+      await secondSubmit;
+    });
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
+  it('should keep isSubmitting when the reset values callback throws', async () => {
+    let resolve!: () => void;
+    const { result } = renderHook(() => useFormWithSubmitState());
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(
+        () => new Promise<void>((res) => (resolve = res)),
+      )();
+    });
+
+    expect(() =>
+      result.current.methods.reset(() => {
+        throw new Error('failed');
+      }),
+    ).toThrow('failed');
+    expect(result.current.methods.control._formState.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolve();
+      await submission;
+    });
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
   it('should clear isSubmitting when a values prop update discards a submission during validation', async () => {
     let resolveValidation!: () => void;
     const onValid = jest.fn();

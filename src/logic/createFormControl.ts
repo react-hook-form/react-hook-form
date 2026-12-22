@@ -2350,7 +2350,8 @@ export function createFormControl<
         if (resetVersion === _versions.reset) {
           _subjects.state.next({
             isSubmitted: true,
-            isSubmitting: false,
+            isSubmitting:
+              submitVersion !== _versions.submit && _formState.isSubmitting,
             isSubmitSuccessful:
               isEmptyObject(_formState.errors) && !onValidFailed,
             submitCount: _formState.submitCount + 1,
@@ -2650,8 +2651,11 @@ export function createFormControl<
   };
 
   const reset: UseFormReset<TFieldValues> = (formValues, keepStateOptions) => {
+    const values = isFunction(formValues)
+      ? formValues(_formValues)
+      : formValues;
     _formState.isSubmitting = false;
-    _reset(isFunction(formValues) ? formValues(_formValues) : formValues, {
+    _reset(values, {
       ..._options.resetOptions,
       ...keepStateOptions,
     });
