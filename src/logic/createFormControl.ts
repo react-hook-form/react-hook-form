@@ -549,9 +549,10 @@ export function createFormControl<
     return false;
   };
 
-  const isPastArrayEnd = (name: InternalFieldName): boolean => {
-    let node: unknown = _formValues;
-
+  const isPastArrayEnd = (
+    name: InternalFieldName,
+    node: unknown = _formValues,
+  ): boolean => {
     for (const key of toPath(name)) {
       if (Array.isArray(node) && +key >= node.length) {
         return true;
@@ -2538,6 +2539,12 @@ export function createFormControl<
           keepStateOptions.keepDirtyValues
         ) {
           for (const fieldName of _names.mount) {
+            if (
+              isNameInFieldArray(_names.array, fieldName) &&
+              isPastArrayEnd(fieldName, values)
+            ) {
+              continue;
+            }
             set(_formValues, fieldName, get(values, fieldName));
           }
         }
