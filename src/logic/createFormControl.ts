@@ -1536,7 +1536,6 @@ export function createFormControl<
         field._f.onChange(event);
       }
 
-      // `onChange` and `onBlur` can replace the value with `setValue`
       if (changeResetCallId === _resetCallId) {
         fieldValue = get(_formValues, name, fieldValue);
       }

@@ -2434,6 +2434,56 @@ describe('register', () => {
       ).toBeVisible();
     });
 
+    it.each(['onSubmit', 'onChange'] as const)(
+      'only validate the new value when setValue uses shouldValidate in %s mode',
+      async (mode) => {
+        const validate = jest.fn(
+          (value: string) => value.length > 1 || 'too short',
+        );
+
+        const App = () => {
+          const {
+            register,
+            setValue,
+            formState: { errors },
+          } = useForm({ mode, defaultValues: { test: '' } });
+
+          return (
+            <>
+              <input
+                {...register('test', {
+                  validate,
+                  onChange: (event) =>
+                    setValue('test', event.target.value.toUpperCase(), {
+                      shouldValidate: true,
+                    }),
+                })}
+              />
+              <p>{errors.test ? errors.test.message : 'no error'}</p>
+            </>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'a' },
+        });
+
+        expect(await screen.findByText('too short')).toBeVisible();
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'ab' },
+        });
+
+        expect(await screen.findByText('no error')).toBeVisible();
+        expect(screen.getByRole('textbox')).toHaveValue('AB');
+
+        const validatedValues = validate.mock.calls.map(([value]) => value);
+        expect(new Set(validatedValues)).toEqual(new Set(['A', 'AB']));
+      },
+    );
+
     it('not validate the reset value when onChange resets the form', async () => {
       const App = () => {
         const {
