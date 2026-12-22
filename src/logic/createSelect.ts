@@ -1,5 +1,6 @@
 import type {
   Control,
+  Field,
   FieldValues,
   FormState,
   GetValuesConfig,
@@ -22,6 +23,7 @@ import set from '../utils/set';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
+import hasPromiseValidation from './hasPromiseValidation';
 import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
@@ -187,11 +189,18 @@ export const scopeRules = <T>(
   }
 
   const { deps, validate } = rules as RegisterOptions;
-  const wrap = (fn: Method) => (value: unknown, values: unknown) =>
-    fn(
-      isLeaf ? mapItems(scope, value) : value,
-      isLeaf ? { '': pick(scope, values) } : pick(scope, values),
-    );
+  const wrap = (fn: Method) => {
+    const scoped = (value: unknown, values: unknown) =>
+      fn(
+        isLeaf ? mapItems(scope, value) : value,
+        isLeaf ? { '': pick(scope, values) } : pick(scope, values),
+      );
+
+    // keep async validators detectable, isValidating depends on it
+    return hasPromiseValidation({ validate: fn } as unknown as Field['_f'])
+      ? async (value: unknown, values: unknown) => scoped(value, values)
+      : scoped;
+  };
 
   return {
     ...rules,

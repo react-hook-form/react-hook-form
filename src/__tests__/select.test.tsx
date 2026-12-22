@@ -2290,6 +2290,57 @@ describe('select', () => {
       expect(leafValidate).toHaveBeenCalledWith('title', { '': 'title' });
     });
 
+    it.each([
+      ['a function', (validate: () => Promise<boolean>) => validate],
+      ['an object', (validate: () => Promise<boolean>) => ({ validate })],
+    ])(
+      'should track isValidating when async validate is %s',
+      async (_, getValidate) => {
+        let resolveValidation: (value: boolean) => void = () => {};
+        const { result } = renderHook(() => {
+          const form = useForm<FormValues>({ defaultValues });
+          const user = form.select('user');
+
+          user.register('firstName', {
+            validate: getValidate(
+              async () =>
+                await new Promise<boolean>((resolve) => {
+                  resolveValidation = resolve;
+                }),
+            ),
+          });
+
+          return {
+            form,
+            user,
+            formState: useFormState({ control: user.control }),
+          };
+        });
+
+        result.current.formState.isValidating;
+        result.current.formState.validatingFields;
+
+        let validation: Promise<boolean>;
+
+        await act(async () => {
+          validation = result.current.form.trigger();
+        });
+
+        expect(result.current.formState.isValidating).toBe(true);
+        expect(result.current.formState.validatingFields).toEqual({
+          firstName: true,
+        });
+
+        await act(async () => {
+          resolveValidation(true);
+          expect(await validation).toBe(true);
+        });
+
+        expect(result.current.formState.isValidating).toBe(false);
+        expect(result.current.formState.validatingFields).toEqual({});
+      },
+    );
+
     it('should scope validate values in Controller rules', async () => {
       const validate = jest.fn(() => true);
       const { result } = renderHook(() => {
