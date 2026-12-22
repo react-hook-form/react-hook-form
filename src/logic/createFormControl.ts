@@ -893,8 +893,6 @@ export function createFormControl<
   }) => {
     if (_options.validate) {
       const resetVersion = _versions.reset;
-      // Full validation supersedes both kinds of checks. A validity
-      // check can only supersede another validity check.
       const version = ++_versions.form;
       if (!onlyCheckValid) {
         _versions.fullForm = version;
