@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 
 import { ErrorMessage } from '../errorMessage';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 
@@ -238,6 +239,137 @@ describe('ErrorMessage', () => {
       expect(
         await screen.findByText('Something went wrong'),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('field array errors', () => {
+    type ArrayForm = { items: { value: string }[] };
+
+    it('renders the `useFieldArray` rules error for the array name', async () => {
+      const App = () => {
+        const { control, handleSubmit } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders a resolver error for the array name', async () => {
+      const App = () => {
+        const { control, handleSubmit } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+          resolver: async () => ({
+            values: {},
+            errors: {
+              items: {
+                root: { type: 'min', message: 'Add at least one item' },
+              },
+            },
+          }),
+        });
+        useFieldArray({ control, name: 'items' });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('prefers a message set on the array name over the root error', async () => {
+      const App = () => {
+        const { control, handleSubmit, setError } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items" as="p" />
+            <button type="submit">Submit</button>
+            <button
+              type="button"
+              onClick={() => setError('items', { message: 'Server rejected' })}
+            >
+              Reject
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      await screen.findByText('Add at least one item');
+      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      expect(await screen.findByText('Server rejected')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Add at least one item'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('prefers `types` set on the array name over the root error', async () => {
+      const App = () => {
+        const { control, handleSubmit, setError } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage
+              control={control}
+              name="items"
+              render={({ message, messages }) => (
+                <p>{messages ? messages.server : message}</p>
+              )}
+            />
+            <button type="submit">Submit</button>
+            <button
+              type="button"
+              onClick={() =>
+                setError('items', { types: { server: 'Server rejected' } })
+              }
+            >
+              Reject
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      await screen.findByText('Add at least one item');
+      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      expect(await screen.findByText('Server rejected')).toBeInTheDocument();
     });
   });
 

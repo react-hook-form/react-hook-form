@@ -47,7 +47,12 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     name: name as FieldPath<TFieldValues>,
   });
 
-  const error: FieldError | undefined = get(errors, name);
+  const fieldError: FieldError | undefined = get(errors, name);
+  // field array errors from `rules` or a resolver are stored on `root`
+  const error =
+    fieldError && !fieldError.type && !fieldError.message && !fieldError.types
+      ? fieldError.root || fieldError
+      : fieldError;
 
   if (!error) {
     return null;
