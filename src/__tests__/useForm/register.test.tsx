@@ -2307,6 +2307,216 @@ describe('register', () => {
     });
   });
 
+  describe('when onChange or onBlur replaces the value with setValue', () => {
+    it.each([
+      ['built-in validation', undefined],
+      [
+        'resolver',
+        async (values: { test: string }) =>
+          values.test
+            ? { values, errors: {} }
+            : {
+                values: {},
+                errors: { test: { type: 'required', message: 'required' } },
+              },
+      ],
+    ])('clear the error of the previous value with %s', async (_, resolver) => {
+      const App = () => {
+        const {
+          register,
+          setValue,
+          handleSubmit,
+          formState: { errors, isValid },
+        } = useForm<{ test: string }>({
+          defaultValues: { test: '' },
+          resolver: resolver as Resolver<{ test: string }> | undefined,
+        });
+
+        return (
+          <form onSubmit={handleSubmit(noop)}>
+            <input
+              {...register('test', {
+                ...(resolver ? {} : { required: 'required' }),
+                onChange: (event) =>
+                  setValue('test', event.target.value.toUpperCase()),
+              })}
+            />
+            <p>{errors.test ? errors.test.message : 'no error'}</p>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button'));
+      expect(await screen.findByText('required')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      expect(await screen.findByText('no error')).toBeVisible();
+      expect(await screen.findByText('valid')).toBeVisible();
+      expect(screen.getByRole('textbox')).toHaveValue('A');
+    });
+
+    it('show the error of the new value on blur', async () => {
+      const App = () => {
+        const {
+          register,
+          setValue,
+          formState: { errors },
+        } = useForm({ mode: 'onBlur', defaultValues: { test: '' } });
+
+        return (
+          <>
+            <input
+              {...register('test', {
+                required: 'required',
+                onBlur: (event) => setValue('test', event.target.value.trim()),
+              })}
+            />
+            <p>{errors.test ? errors.test.message : 'no error'}</p>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '  ' },
+      });
+      fireEvent.blur(screen.getByRole('textbox'));
+
+      expect(await screen.findByText('required')).toBeVisible();
+    });
+
+    it('keep the field pristine when the new value is the default value', async () => {
+      const App = () => {
+        const {
+          register,
+          setValue,
+          formState: { isDirty, dirtyFields },
+        } = useForm({ defaultValues: { test: '' } });
+
+        return (
+          <>
+            <input
+              {...register('test', {
+                onChange: (event) =>
+                  setValue('test', event.target.value.replace(/\D/g, '')),
+              })}
+            />
+            <p>{JSON.stringify({ isDirty, dirtyFields })}</p>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(
+        await screen.findByText('{"isDirty":false,"dirtyFields":{}}'),
+      ).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a1' },
+      });
+
+      expect(
+        await screen.findByText('{"isDirty":true,"dirtyFields":{"test":true}}'),
+      ).toBeVisible();
+    });
+
+    it.each(['onSubmit', 'onChange'] as const)(
+      'only validate the new value when setValue uses shouldValidate in %s mode',
+      async (mode) => {
+        const validate = jest.fn(
+          (value: string) => value.length > 1 || 'too short',
+        );
+
+        const App = () => {
+          const {
+            register,
+            setValue,
+            formState: { errors },
+          } = useForm({ mode, defaultValues: { test: '' } });
+
+          return (
+            <>
+              <input
+                {...register('test', {
+                  validate,
+                  onChange: (event) =>
+                    setValue('test', event.target.value.toUpperCase(), {
+                      shouldValidate: true,
+                    }),
+                })}
+              />
+              <p>{errors.test ? errors.test.message : 'no error'}</p>
+            </>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'a' },
+        });
+
+        expect(await screen.findByText('too short')).toBeVisible();
+
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'ab' },
+        });
+
+        expect(await screen.findByText('no error')).toBeVisible();
+        expect(screen.getByRole('textbox')).toHaveValue('AB');
+
+        const validatedValues = validate.mock.calls.map(([value]) => value);
+        expect(new Set(validatedValues)).toEqual(new Set(['A', 'AB']));
+      },
+    );
+
+    it('not validate the reset value when onChange resets the form', async () => {
+      const App = () => {
+        const {
+          register,
+          reset,
+          formState: { errors },
+        } = useForm({ mode: 'onChange', defaultValues: { test: '' } });
+
+        return (
+          <>
+            <input
+              {...register('test', {
+                required: 'required',
+                onChange: () => reset(),
+              })}
+            />
+            <p>{errors.test ? errors.test.message : 'no error'}</p>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox'), {
+          target: { value: 'a' },
+        });
+      });
+
+      expect(screen.getByText('no error')).toBeVisible();
+    });
+  });
+
   it('stop enforcing a validation rule removed at runtime', async () => {
     const onValid = jest.fn();
     const onInvalid = jest.fn();

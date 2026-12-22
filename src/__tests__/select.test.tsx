@@ -1884,6 +1884,12 @@ describe('select', () => {
       expect(aliases.getValues('alias')).toBe('kotaro');
 
       act(() => {
+        aliases.setValues({ first: 'jane' });
+      });
+
+      expect(aliases.getValues('alias')).toBe('jane');
+
+      act(() => {
         aliases.setValues({ first: 'first', alias: 'alias' });
       });
 
@@ -2021,7 +2027,7 @@ describe('select', () => {
       });
     });
 
-    it('should only touch selected fields when setValues uses shouldTouch', () => {
+    it('should only touch supplied fields when setValues uses shouldTouch', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
 
@@ -2035,7 +2041,7 @@ describe('select', () => {
 
       act(() => {
         result.current.form
-          .select({ first: 'user.firstName' })
+          .select({ first: 'user.firstName', last: 'user.lastName' })
           .setValues({ first: 'kotaro' }, { shouldTouch: true });
       });
 
@@ -2537,6 +2543,32 @@ describe('select', () => {
       expect(result.current.getValues('rows')).toEqual([
         { name: 'a', price: 5 },
       ]);
+    });
+
+    it('should store a reshaped array controller defaultValue in the form shape', () => {
+      type Values = { rows?: { name: string }[] };
+      const { result } = renderHook(() => {
+        const form = useForm<Values>();
+
+        return {
+          form,
+          ...useController({
+            control: form.select('rows').select([{ label: 'name' }]).control,
+            defaultValue: [{ label: 'a' }],
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.field.onChange([{ label: 'b' }]);
+      });
+
+      act(() => {
+        result.current.form.reset();
+      });
+
+      expect(result.current.form.getValues('rows')).toEqual([{ name: 'a' }]);
+      expect(result.current.field.value).toEqual([{ label: 'a' }]);
     });
 
     it('should treat an empty name as no name on a leaf array control', () => {

@@ -9,8 +9,10 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import type { Control, UseFormReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useWatch } from '../../useWatch';
 
 describe('setValues', () => {
   it('validate unchanged values when shouldValidate is enabled', async () => {
@@ -1176,5 +1178,43 @@ describe('setValues', () => {
       values: { first: 'one', second: 'two' },
     });
     unsubscribe();
+  });
+
+  it('keep a computed watch up to date when a nested field changes afterwards', () => {
+    type FormValues = { user: { name: string } };
+
+    let methods: UseFormReturn<FormValues>;
+
+    const Name = ({ control }: { control: Control<FormValues> }) => {
+      const user = useWatch({
+        control,
+        compute: (values: FormValues) => values.user,
+      });
+
+      return <p>{user.name}</p>;
+    };
+
+    const Component = () => {
+      methods = useForm<FormValues>({
+        defaultValues: { user: { name: 'a' } },
+      });
+
+      return (
+        <>
+          <input {...methods.register('user.name')} />
+          <Name control={methods.control} />
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      methods.setValues({ user: { name: 'b' } });
+    });
+
+    fireEvent.input(screen.getByRole('textbox'), { target: { value: 'c' } });
+
+    expect(screen.getByText('c')).toBeVisible();
   });
 });

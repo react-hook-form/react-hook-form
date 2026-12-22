@@ -1469,7 +1469,9 @@ export function createFormControl<
         ..._formState,
         name: undefined,
         type: undefined,
-        ...(_valuesSubscribers.size ? { values: _formValues } : {}),
+        ...(_valuesSubscribers.size
+          ? { values: cloneObject(_formValues) }
+          : {}),
       });
 
       if (options.shouldValidate) {
@@ -1498,7 +1500,7 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
-      const fieldValue = target.type
+      let fieldValue = target.type
         ? getFieldValue(field._f)
         : getEventValue(event);
       const isBlurEvent =
@@ -1533,6 +1535,10 @@ export function createFormControl<
         }
       } else if (field._f.onChange) {
         field._f.onChange(event);
+      }
+
+      if (changeResetCallId === _resetCallId) {
+        fieldValue = get(_formValues, name, fieldValue);
       }
 
       const fieldState = updateTouchAndDirty(name, fieldValue, isBlurEvent);
@@ -2606,7 +2612,9 @@ export function createFormControl<
                 fieldArrayNames,
               )
             : _formState.dirtyFields
-          : keepStateOptions.keepDefaultValues && formValues
+          : !keepStateOptions.keepValues &&
+              keepStateOptions.keepDefaultValues &&
+              formValues
             ? getDirtyFields(
                 _defaultValues,
                 formValues,

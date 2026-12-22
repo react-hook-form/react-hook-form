@@ -136,7 +136,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = { ...props, rules };
+  _props.current = { ...props, rules, defaultValue };
 
   const fieldState = React.useMemo(
     () =>
