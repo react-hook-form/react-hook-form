@@ -952,7 +952,9 @@ export type Control<
     fieldArrayVersion: number;
     watch: boolean;
   };
-  _reset: UseFormReset<TFieldValues>;
+  _reset: (
+    ...args: [...Parameters<UseFormReset<TFieldValues>>, isValuesSync?: boolean]
+  ) => void;
   _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
   _getDirty: GetIsDirty;
   _resetDefaultValues: Noop;

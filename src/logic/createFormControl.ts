@@ -247,6 +247,7 @@ export function createFormControl<
   let _validateFormValidCallId = 0;
   let _pendingDefaultValues: { resetCallId: number } | undefined;
   let _resetCallId = 0;
+  let _submitCallId = 0;
   let _fieldInvalidationId = 0;
   const _fieldInvalidationIds: Record<InternalFieldName, number> = {};
 
@@ -2290,11 +2291,16 @@ export function createFormControl<
       });
 
       const resetCallId = _resetCallId;
-      const onSubmitError = (error: unknown): never => {
-        if (resetCallId === _resetCallId) {
+      const submitCallId = ++_submitCallId;
+      // A `values` prop sync keeps `isSubmitting`, so the latest submission
+      // still has to clear it when it ends.
+      const settleSubmitting = () => {
+        if (submitCallId === _submitCallId) {
           _subjects.state.next({ isSubmitting: false });
         }
-
+      };
+      const onSubmitError = (error: unknown): never => {
+        settleSubmitting();
         throw error;
       };
 
@@ -2308,6 +2314,7 @@ export function createFormControl<
         const { errors, values } = validationResult;
 
         if (resetCallId !== _resetCallId) {
+          settleSubmitting();
           return;
         }
 
@@ -2326,6 +2333,7 @@ export function createFormControl<
         }
 
         if (resetCallId !== _resetCallId) {
+          settleSubmitting();
           return;
         }
 
@@ -2376,6 +2384,8 @@ export function createFormControl<
           submitCount: _formState.submitCount + 1,
           errors: _formState.errors,
         });
+      } else {
+        settleSubmitting();
       }
       if (onValidFailed) {
         throw onValidError;
@@ -2430,9 +2440,10 @@ export function createFormControl<
     }
   };
 
-  const _reset: UseFormReset<TFieldValues> = (
+  const _reset: Control<TFieldValues>['_reset'] = (
     formValues,
     keepStateOptions = {},
+    isValuesSync,
   ) => {
     if (
       keepStateOptions.keepValues &&
@@ -2443,6 +2454,7 @@ export function createFormControl<
     }
 
     _resetCallId++;
+    !isValuesSync && _submitCallId++;
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
@@ -2660,7 +2672,7 @@ export function createFormControl<
       isSubmitSuccessful: keepStateOptions.keepIsSubmitSuccessful
         ? _formState.isSubmitSuccessful
         : false,
-      isSubmitting: false,
+      isSubmitting: !!isValuesSync && _formState.isSubmitting,
       defaultValues: _defaultValues as FormState<TFieldValues>['defaultValues'],
     });
   };
