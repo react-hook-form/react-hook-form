@@ -1884,6 +1884,12 @@ describe('select', () => {
       expect(aliases.getValues('alias')).toBe('kotaro');
 
       act(() => {
+        aliases.setValues({ first: 'jane' });
+      });
+
+      expect(aliases.getValues('alias')).toBe('jane');
+
+      act(() => {
         aliases.setValues({ first: 'first', alias: 'alias' });
       });
 
@@ -2021,7 +2027,7 @@ describe('select', () => {
       });
     });
 
-    it('should only touch selected fields when setValues uses shouldTouch', () => {
+    it('should only touch supplied fields when setValues uses shouldTouch', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
 
@@ -2035,7 +2041,7 @@ describe('select', () => {
 
       act(() => {
         result.current.form
-          .select({ first: 'user.firstName' })
+          .select({ first: 'user.firstName', last: 'user.lastName' })
           .setValues({ first: 'kotaro' }, { shouldTouch: true });
       });
 
