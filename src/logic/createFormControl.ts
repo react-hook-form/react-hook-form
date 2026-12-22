@@ -565,22 +565,6 @@ export function createFormControl<
     return false;
   };
 
-  const isMissingFieldArrayRow = (
-    name: InternalFieldName,
-    values: FieldValues,
-  ): boolean =>
-    name.split('.').some((_, index, keys) => {
-      const arrayName = keys.slice(0, index + 1).join('.');
-
-      if (!_names.array.has(arrayName)) {
-        return false;
-      }
-
-      const rows: unknown[] | null | undefined = get(values, arrayName);
-
-      return isUndefined(rows) || +keys[index + 1] >= (rows || []).length;
-    });
-
   const updateValidAndValue = (
     name: InternalFieldName,
     shouldSkipSetValueAs: boolean,
@@ -2545,7 +2529,6 @@ export function createFormControl<
           keepStateOptions.keepFieldsRef ||
           keepStateOptions.keepDirtyValues
         ) {
-          // a nested field array mounts again and reads its rows from here
           for (const name of _names.array) {
             if (isNameInFieldArray(_names.array, name) && has(values, name)) {
               set(_formValues, name, get(values, name));
@@ -2553,8 +2536,16 @@ export function createFormControl<
           }
 
           for (const fieldName of _names.mount) {
-            if (!isMissingFieldArrayRow(fieldName, values)) {
-              set(_formValues, fieldName, get(values, fieldName));
+            const value = get(values, fieldName);
+
+            if (
+              !isUndefined(value) ||
+              !(
+                _names.array.has(fieldName) ||
+                isNameInFieldArray(_names.array, fieldName)
+              )
+            ) {
+              set(_formValues, fieldName, value);
             }
           }
         }
