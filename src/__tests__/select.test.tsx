@@ -2341,6 +2341,38 @@ describe('select', () => {
       },
     );
 
+    it.each([
+      ['a function', (validate: () => boolean) => validate],
+      ['an object', (validate: () => boolean) => ({ validate })],
+    ])(
+      'should not trigger isValidating when sync validate is %s',
+      async (_, getValidate) => {
+        const validate = jest.fn(() => true);
+        const callback = jest.fn();
+        const { result } = renderHook(() => {
+          const form = useForm<FormValues>({ defaultValues });
+          form
+            .select('user')
+            .register('firstName', { validate: getValidate(validate) });
+          return form;
+        });
+
+        const unsubscribe = result.current.subscribe({
+          formState: { isValidating: true, validatingFields: true },
+          callback: ({ isValidating }) => callback(isValidating),
+        });
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(true);
+        });
+
+        expect(validate).toHaveBeenCalled();
+        expect(callback).not.toHaveBeenCalledWith(true);
+
+        unsubscribe();
+      },
+    );
+
     it('should scope validate values in Controller rules', async () => {
       const validate = jest.fn(() => true);
       const { result } = renderHook(() => {

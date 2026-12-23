@@ -1,6 +1,5 @@
 import type {
   Control,
-  Field,
   FieldValues,
   FormState,
   GetValuesConfig,
@@ -14,6 +13,7 @@ import cloneObject from '../utils/cloneObject';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import has from '../utils/has';
+import isAsyncFunction from '../utils/isAsyncFunction';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
@@ -23,7 +23,6 @@ import set from '../utils/set';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
-import hasPromiseValidation from './hasPromiseValidation';
 import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
@@ -197,7 +196,7 @@ export const scopeRules = <T>(
       );
 
     // keep async validators detectable, isValidating depends on it
-    return hasPromiseValidation({ validate: fn } as unknown as Field['_f'])
+    return isAsyncFunction(fn)
       ? async (value: unknown, values: unknown) => scoped(value, values)
       : scoped;
   };
