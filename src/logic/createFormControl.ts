@@ -1316,29 +1316,20 @@ export function createFormControl<
     }
   };
 
-  // A field array whose value stops being an array because a parent value
-  // was replaced (e.g. `setValue('group', null)`) never receives its own
-  // update, so tell it to clear its rows.
   const _clearRemovedFieldArrays = (
-    previousValues: unknown,
-    name?: InternalFieldName,
+    name: InternalFieldName,
+    previousValue: unknown,
   ) => {
-    for (const arrayName of _names.array) {
-      if (name && !arrayName.startsWith(name + '.')) {
-        continue;
-      }
+    if (!isTraversable(previousValue)) {
+      return;
+    }
 
-      if (
-        Array.isArray(
-          get(
-            previousValues,
-            name ? arrayName.slice(name.length + 1) : arrayName,
-          ),
-        ) &&
-        !Array.isArray(get(_formValues, arrayName))
-      ) {
-        _subjects.array.next({ name: arrayName, values: _formValues });
-      }
+    if (_names.array.has(name) && !Array.isArray(get(_formValues, name))) {
+      _subjects.array.next({ name, values: _formValues });
+    }
+
+    for (const [key, value] of Object.entries(previousValue as object)) {
+      _clearRemovedFieldArrays(`${name}.${key}`, value);
     }
   };
 
@@ -1417,8 +1408,8 @@ export function createFormControl<
         );
       }
 
-      if (!isValueUnchanged) {
-        _clearRemovedFieldArrays(previousValue, name);
+      if (!isValueUnchanged && _names.array.size) {
+        _clearRemovedFieldArrays(name, previousValue);
       }
     }
 
@@ -1485,10 +1476,13 @@ export function createFormControl<
             true,
             previousFormValues,
           );
+        } else if (
+          _names.array.has(fieldName) &&
+          !Array.isArray(get(_formValues, fieldName))
+        ) {
+          _subjects.array.next({ name: fieldName, values: _formValues });
         }
       }
-
-      _clearRemovedFieldArrays(previousFormValues);
 
       if (options.shouldDirty && _isTracked('isDirty', 'dirtyFields')) {
         for (const name of Object.keys(updatedFormValues)) {
