@@ -294,5 +294,6 @@ describe('getErrors', () => {
     // Field-array validation stores an array-level error under `.root`.
     const itemsError = result.current.getErrors('items');
     expect(itemsError?.root?.message).toBe('at least one item is required');
+    expect(result.current.getErrors('items.root')).toBe(itemsError?.root);
   });
 });
