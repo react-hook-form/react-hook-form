@@ -619,6 +619,86 @@ describe('ErrorMessage', () => {
     });
   });
 
+  describe('names with only child errors', () => {
+    it('does not render an empty `as` element for a parent object', async () => {
+      const App = () => {
+        const {
+          register,
+          control,
+          handleSubmit,
+          formState: { errors },
+        } = useForm<{ user: { firstName: string } }>();
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('user.firstName', { required: 'Required' })} />
+            <ErrorMessage control={control} name="user" as="p" />
+            <span>{errors.user && 'Invalid'}</span>
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      const { container } = render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      await screen.findByText('Invalid');
+      expect(container.querySelector('p')).toBeNull();
+    });
+
+    it('does not call render for a parent object', async () => {
+      const renderMessage = jest.fn(() => <p>message</p>);
+      const App = () => {
+        const {
+          register,
+          control,
+          handleSubmit,
+          formState: { errors },
+        } = useForm<{ user: { firstName: string } }>();
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('user.firstName', { required: 'Required' })} />
+            <ErrorMessage
+              control={control}
+              name="user"
+              render={renderMessage}
+            />
+            <span>{errors.user && 'Invalid'}</span>
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      await screen.findByText('Invalid');
+      expect(renderMessage).not.toHaveBeenCalled();
+    });
+
+    it('does not render an empty `as` element for `root` when only `root.server` is set', () => {
+      const App = () => {
+        const { control, setError } = useForm<SimpleForm>();
+        return (
+          <form>
+            <ErrorMessage control={control} name="root" as="p" />
+            <ErrorMessage control={control} name="root.server" as="span" />
+            <button
+              type="button"
+              onClick={() =>
+                setError('root.server', { message: 'Server error' })
+              }
+            >
+              Trigger
+            </button>
+          </form>
+        );
+      };
+
+      const { container } = render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(screen.getByText('Server error').tagName).toBe('SPAN');
+      expect(container.querySelector('p')).toBeNull();
+    });
+  });
+
   describe('snapshot: prop matrix', () => {
     it('render correctly with no errors', () => {
       const Fixture = () => {

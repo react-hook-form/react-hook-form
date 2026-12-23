@@ -63,12 +63,15 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     : isEmptyObject(errors)
       ? undefined
       : (errors as FieldError);
-  const hasOwnError =
-    fieldError && (fieldError.type || fieldError.message || fieldError.types);
+  const hasError = (error?: FieldError) =>
+    !!error && !!(error.type || error.message || error.types);
   const error =
-    (isFieldArray && !hasOwnError && fieldError?.root) || fieldError;
+    (isFieldArray && !hasError(fieldError) && fieldError?.root) || fieldError;
 
-  if (!error) {
+  // A name whose errors are all on its children (`user` when only
+  // `user.firstName` failed, or `root` when only `root.server` was set) has no
+  // message of its own, so render nothing instead of an empty `as` element.
+  if (!error || !hasError(error)) {
     return null;
   }
 
