@@ -306,6 +306,11 @@ const schema = z.object({
     clearErrors(['items.0.tags.root', 'items.root'] as const);
   }
 
+  /** it should accept error namespace paths in a list of names */ {
+    clearErrors(['root', 'root.server', 'form', 'form.custom']);
+    clearErrors(['root.server', 'name', 'items.root'] as const);
+  }
+
   /** it should reject a root error path for a field that is not a field array */ {
     // @ts-expect-error `name` is not a field array
     clearErrors('name.root');
@@ -315,6 +320,8 @@ const schema = z.object({
     clearErrors('missing.root');
     // @ts-expect-error `name` is not a field array
     clearErrors(['name.root']);
+    // @ts-expect-error unknown field path
+    clearErrors(['root.server', 'missing']);
   }
 }
 
