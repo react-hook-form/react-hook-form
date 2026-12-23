@@ -120,9 +120,20 @@ export const mapItems = (
     ? value
     : Array.isArray(value)
       ? Object.assign(
-          value.map((item, index) =>
-            mapItems(scope, item, isReverse, base && base[index]),
-          ),
+          value.map((item, index) => {
+            const isMatch = (row: unknown) =>
+              deepEqual(move(row, scope.entries!), item);
+
+            return mapItems(
+              scope,
+              item,
+              isReverse,
+              Array.isArray(base) &&
+                (isMatch(base[index])
+                  ? base[index]
+                  : base.find(isMatch) || base[index]),
+            );
+          }),
           'root' in value && { root: value.root },
         )
       : move(value, scope.entries!, isReverse, base);
