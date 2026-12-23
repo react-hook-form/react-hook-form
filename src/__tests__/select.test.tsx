@@ -2585,6 +2585,107 @@ describe('select', () => {
       });
     });
 
+    it('should store a reshaped resetField defaultValue in the form shape', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', qty: 1 },
+              { name: 'b', qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select, resetField, formState } =
+        result.current;
+      const items = select('items').select([{ label: 'name' }]);
+
+      formState.dirtyFields;
+      register('items.0.name');
+      register('items.0.qty');
+      register('items.1.name');
+
+      act(() => items.resetField('0', { defaultValue: { label: 'c' } }));
+
+      expect(getValues('items')).toEqual([
+        { name: 'c', qty: 1 },
+        { name: 'b', qty: 2 },
+      ]);
+      expect(items.getValues()).toEqual([{ label: 'c' }, { label: 'b' }]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { name: 'c', qty: 1 },
+          { name: 'b', qty: 2 },
+        ],
+      });
+
+      act(() => items.resetField('1.label', { defaultValue: 'd' }));
+
+      expect(getValues('items.1')).toEqual({ name: 'd', qty: 2 });
+
+      act(() => resetField('items', { defaultValue: [] }));
+
+      expect(getValues('items')).toEqual([]);
+    });
+
+    it('should store a reshaped resetField defaultValue on a leaf array', () => {
+      const { result } = renderHook(() =>
+        useForm({ defaultValues: { items: [{ name: 'a', qty: 1 }] } }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select(['name'])
+          .resetField({ defaultValue: ['b', 'c'] }),
+      );
+
+      expect(getValues('items')).toEqual([
+        { name: 'b', qty: 1 },
+        { name: 'c' },
+      ]);
+    });
+
+    it('should store a reshaped resetField defaultValue of array-valued fields', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { tags: ['a'], qty: 1 },
+              { tags: ['b'], qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+      const tags = select('items').select(['tags']);
+
+      register('items.0.tags');
+      register('items.1.tags');
+
+      act(() => tags.resetField('0', { defaultValue: ['c', 'd'] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+        { tags: ['b'], qty: 2 },
+      ]);
+
+      act(() => tags.resetField({ defaultValue: [['e', 'f'], ['g']] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['e', 'f'], qty: 1 },
+        { tags: ['g'], qty: 2 },
+      ]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { tags: ['e', 'f'], qty: 1 },
+          { tags: ['g'], qty: 2 },
+        ],
+      });
+    });
+
     it('should keep nested fields outside the item template on update', () => {
       type Values = { rows: { data: { name: string; price: number } }[] };
       const { result } = renderHook(() => {

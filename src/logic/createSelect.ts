@@ -482,7 +482,26 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           resolve(name),
           isObject(name) ? (name as TriggerConfig) : options,
         ),
-      resetField: withOptionalName(methods.resetField),
+      resetField: withOptionalName((name: string, options) => {
+        const value = options?.defaultValue;
+
+        if (isItem && entries && !isUndefined(value)) {
+          const base = get(control._defaultValues, name);
+
+          if (name === path && Array.isArray(value)) {
+            const defaults = Array.isArray(base) ? base : [];
+            const items = value.map((item, index) =>
+              move(item, entries, true, defaults[index]),
+            );
+            options = { ...options, defaultValue: items };
+          } else if (name !== path && isItemIndex(stripName(path, name))) {
+            const item = move(value, entries, true, base);
+            options = { ...options, defaultValue: item };
+          }
+        }
+
+        methods.resetField(name, options);
+      }),
       setFocus: withOptionalName(methods.setFocus),
       setValue: (name: string, value: unknown, options?: SetValueConfig) =>
         isItemIndex(name)
