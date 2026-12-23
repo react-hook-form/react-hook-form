@@ -402,29 +402,32 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           );
     const setError = withOptionalName(methods.setError);
     const resetField = withOptionalName(
-      (name: string, options?: { defaultValue?: unknown }) => {
-        const value = options && options.defaultValue;
-        const isRoot = name === path;
-
-        if (
-          isItem &&
-          (isRoot
-            ? Array.isArray(value)
-            : !isUndefined(value) && !splitName(stripName(path, name)!)[1])
-        ) {
-          const base: any = get(control._defaultValues, name);
-
+      (name: string, options?: Parameters<typeof methods.resetField>[1]) => {
+        const value = options?.defaultValue;
+    
+        if (!isItem || !entries || isUndefined(value)) {
+          return methods.resetField(name, options);
+        }
+    
+        const base = get(control._defaultValues, name);
+    
+        if (name === path && Array.isArray(value)) {
+          const defaults = Array.isArray(base) ? base : [];
+    
           options = {
             ...options,
-            defaultValue: isRoot
-              ? (value as unknown[]).map((item, index) =>
-                  move(item, entries!, true, base && base[index]),
-                )
-              : move(value, entries!, true, base),
+            defaultValue: value.map((item, index) =>
+              move(item, entries, true, defaults[index]),
+            ),
+          };
+        } else if (name !== path && isItemIndex(stripName(path, name))) {
+          options = {
+            ...options,
+            defaultValue: move(value, entries, true, base),
           };
         }
-
-        methods.resetField(name, options as never);
+    
+        methods.resetField(name, options);
       },
     );
     const getFieldState = (
