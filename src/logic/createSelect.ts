@@ -401,35 +401,6 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
             scopeRules(scope, name as RegisterOptions, true),
           );
     const setError = withOptionalName(methods.setError);
-    const resetField = withOptionalName(
-      (name: string, options?: Parameters<typeof methods.resetField>[1]) => {
-        const value = options?.defaultValue;
-
-        if (!isItem || !entries || isUndefined(value)) {
-          return methods.resetField(name, options);
-        }
-
-        const base = get(control._defaultValues, name);
-
-        if (name === path && Array.isArray(value)) {
-          const defaults = Array.isArray(base) ? base : [];
-
-          options = {
-            ...options,
-            defaultValue: value.map((item, index) =>
-              move(item, entries, true, defaults[index]),
-            ),
-          };
-        } else if (name !== path && isItemIndex(stripName(path, name))) {
-          options = {
-            ...options,
-            defaultValue: move(value, entries, true, base),
-          };
-        }
-
-        methods.resetField(name, options);
-      },
-    );
     const getFieldState = (
       name?: unknown,
       formState?: FormState<FieldValues>,
@@ -511,7 +482,26 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           resolve(name),
           isObject(name) ? (name as TriggerConfig) : options,
         ),
-      resetField,
+      resetField: withOptionalName((name: string, options) => {
+        const value = options?.defaultValue;
+
+        if (isItem && entries && !isUndefined(value)) {
+          const base = get(control._defaultValues, name);
+
+          if (name === path && Array.isArray(value)) {
+            const defaults = Array.isArray(base) ? base : [];
+            const items = value.map((item, index) =>
+              move(item, entries, true, defaults[index]),
+            );
+            options = { ...options, defaultValue: items };
+          } else if (name !== path && isItemIndex(stripName(path, name))) {
+            const item = move(value, entries, true, base);
+            options = { ...options, defaultValue: item };
+          }
+        }
+
+        methods.resetField(name, options);
+      }),
       setFocus: withOptionalName(methods.setFocus),
       setValue: (name: string, value: unknown, options?: SetValueConfig) =>
         isItemIndex(name)
