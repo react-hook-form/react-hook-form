@@ -58,7 +58,6 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     scopedControl._names.array.has(scopedName) ||
     Array.isArray(get(scopedControl._formValues, scopedName));
 
-  // a leaf selection control keeps its own error at the top of `errors`
   const fieldError: FieldError | undefined = name
     ? get(errors, name)
     : isEmptyObject(errors)
