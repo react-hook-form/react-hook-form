@@ -103,7 +103,7 @@ const move = (
     const [from, to] = isReverse ? [key, target] : [target, key];
     const item = from ? get(source, from) : value;
 
-    (isUndefined(item) && !base) ||
+    (isUndefined(item) && !base && to) ||
       (to ? set(result, to, item) : (result = item));
   }
 
@@ -132,20 +132,26 @@ export const mapItems = (
   };
   const isMatch = (row: unknown, item: unknown) =>
     !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
-  const matches = value.map((item, index) => {
-    const found = isMatch(rows[index], item)
-      ? index
+  const matches = value.map((item, index) =>
+    isMatch(rows[index], item) ? claim(index) : undefined,
+  );
+
+  value.forEach((item, index) => {
+    const found = matches[index]
+      ? -1
       : rows.findIndex((row) => isMatch(row, item));
 
-    return found < 0 ? undefined : claim(found);
+    found < 0 || (matches[index] = claim(found));
   });
 
   return Object.assign(
-    value.map((item, index) =>
-      isUndefined(item)
+    value.map((item, index) => {
+      const row = matches[index] || claim(index);
+
+      return isUndefined(item) && !row
         ? item
-        : move(item, scope.entries!, isReverse, matches[index] || claim(index)),
-    ),
+        : move(item, scope.entries!, isReverse, row);
+    }),
     'root' in value && { root: value.root },
   );
 };

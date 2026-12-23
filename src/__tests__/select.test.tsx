@@ -2437,6 +2437,61 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep a row when clearing its value in a string-template array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+
+        return {
+          form,
+          controller: useController({
+            control: form.select('items').select(['name']).control,
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([undefined]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: undefined, id: 1 },
+      ]);
+      expect(result.current.controller.field.value).toEqual([undefined]);
+    });
+
+    it('should keep hidden fields when a row is edited to match another row', () => {
+      type Values = { items: { name: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }, { label: 'b' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
     it('should clear a mapped field set to undefined in a reshaped array', () => {
       type Values = { items: { name?: string; id: number }[] };
 
