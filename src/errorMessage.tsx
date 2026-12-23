@@ -58,14 +58,10 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     Array.isArray(get(scopedControl._formValues, scopedName));
 
   const fieldError: FieldError | undefined = get(errors, name);
+  const hasOwnError =
+    fieldError && (fieldError.type || fieldError.message || fieldError.types);
   const error =
-    isFieldArray &&
-    fieldError &&
-    !fieldError.type &&
-    !fieldError.message &&
-    !fieldError.types
-      ? fieldError.root || fieldError
-      : fieldError;
+    (isFieldArray && !hasOwnError && fieldError?.root) || fieldError;
 
   if (!error) {
     return null;
