@@ -1144,6 +1144,34 @@ describe('validateField', () => {
     });
   });
 
+  it('reads a date-only min/max as local midnight for a Date value', async () => {
+    const validate = (rule: 'min' | 'max', value: Date) =>
+      validateField(
+        {
+          _f: {
+            mount: true,
+            name: 'test',
+            ref: { name: 'test' },
+            [rule]: '2024-01-05',
+            _c: true,
+          },
+        },
+        new Set(),
+        { test: value },
+        false,
+      );
+    const ref = { name: 'test' };
+
+    expect(await validate('min', new Date(2024, 0, 5))).toEqual({});
+    expect(await validate('max', new Date(2024, 0, 5))).toEqual({});
+    expect(await validate('min', new Date(2024, 0, 4))).toEqual({
+      test: { type: 'min', message: '', ref },
+    });
+    expect(await validate('max', new Date(2024, 0, 6))).toEqual({
+      test: { type: 'max', message: '', ref },
+    });
+  });
+
   it('return min and max error for custom input', async () => {
     expect(
       await validateField(

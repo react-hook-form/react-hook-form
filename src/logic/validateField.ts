@@ -32,6 +32,8 @@ import getRadioValue from './getRadioValue';
 import getValidateError from './getValidateError';
 import getValueAndMessage from './getValueAndMessage';
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export default async <T extends FieldValues>(
   field: Field,
   disabledFieldNames: InternalNameSet,
@@ -160,9 +162,15 @@ export default async <T extends FieldValues>(
         exceedMin = valueNumber < minOutput.value;
       }
     } else {
-      const valueDate =
-        (!_c && (ref as HTMLInputElement).valueAsDate) ||
-        new Date(inputValue as string);
+      const refDate = !_c && (ref as HTMLInputElement).valueAsDate;
+      const valueDate = refDate || new Date(inputValue as string);
+      // date pickers give local midnight, so read a date-only limit as local midnight too
+      const toLimitDate = (limit: string) =>
+        new Date(
+          !refDate && isDateObject(inputValue) && DATE_ONLY_RE.test(limit)
+            ? limit + 'T00:00'
+            : limit,
+        );
       const convertTimeToDate = (time: unknown) =>
         new Date(new Date().toDateString() + ' ' + time);
       const isTime = ref.type == 'time';
@@ -173,7 +181,7 @@ export default async <T extends FieldValues>(
           ? convertTimeToDate(inputValue) > convertTimeToDate(maxOutput.value)
           : isWeek
             ? inputValue > maxOutput.value
-            : valueDate > new Date(maxOutput.value);
+            : valueDate > toLimitDate(maxOutput.value);
       }
 
       if (isString(minOutput.value) && inputValue) {
@@ -181,7 +189,7 @@ export default async <T extends FieldValues>(
           ? convertTimeToDate(inputValue) < convertTimeToDate(minOutput.value)
           : isWeek
             ? inputValue < minOutput.value
-            : valueDate < new Date(minOutput.value);
+            : valueDate < toLimitDate(minOutput.value);
       }
 
       if (
