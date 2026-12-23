@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../controller';
+import { ErrorMessage } from '../errorMessage';
 import { FieldArray } from '../fieldArray';
 import { createFormControl } from '../logic/createFormControl';
 import { scopeFormState } from '../logic/createSelect';
@@ -714,6 +715,45 @@ describe('select', () => {
       fireEvent.change(input, { target: { value: 'kotaro' } });
 
       expect(screen.getByText('kotaro')).toBeVisible();
+    });
+
+    it('should work with ErrorMessage and a leaf control', async () => {
+      const App = () => {
+        const form = useForm<FormValues>({
+          defaultValues: { ...defaultValues, title: '' },
+        });
+        const title = form.select('title');
+
+        return (
+          <form onSubmit={form.handleSubmit(() => {})}>
+            <input {...title.register({ required: 'title is required' })} />
+            <p>
+              error: <ErrorMessage control={title.control} name="" />
+            </p>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('error:')).toBeVisible();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+
+      expect(screen.getByText('error: title is required')).toBeVisible();
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'title' },
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+
+      expect(screen.getByText('error:')).toBeVisible();
     });
 
     it('should work with useWatch', () => {

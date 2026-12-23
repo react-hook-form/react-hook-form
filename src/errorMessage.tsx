@@ -1,5 +1,6 @@
 import React from 'react';
 
+import isEmptyObject from './utils/isEmptyObject';
 import isString from './utils/isString';
 import type {
   Control,
@@ -57,7 +58,11 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     scopedControl._names.array.has(scopedName) ||
     Array.isArray(get(scopedControl._formValues, scopedName));
 
-  const fieldError: FieldError | undefined = get(errors, name);
+  const fieldError: FieldError | undefined = name
+    ? get(errors, name)
+    : isEmptyObject(errors)
+      ? undefined
+      : (errors as FieldError);
   const hasOwnError =
     fieldError && (fieldError.type || fieldError.message || fieldError.types);
   const error =
