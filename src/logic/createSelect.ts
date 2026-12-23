@@ -195,7 +195,6 @@ export const scopeRules = <T>(
         isLeaf ? { '': pick(scope, values) } : pick(scope, values),
       );
 
-    // keep async validators detectable, isValidating depends on it
     return isAsyncFunction(fn)
       ? async (value: unknown, values: unknown) => scoped(value, values)
       : scoped;
