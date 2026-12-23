@@ -662,10 +662,15 @@ export type UseFormTrigger<TFieldValues extends FieldValues> = (
 export type UseFormClearErrors<TFieldValues extends FieldValues> = (
   name?:
     | FieldPath<TFieldValues>
-    | (FieldPath<TFieldValues> | FieldArrayRootErrorPath<TFieldValues>)[]
+    | (
+        | FieldPath<TFieldValues>
+        | FieldArrayRootErrorPath<TFieldValues>
+        | ErrorNamespacePath
+      )[]
     | readonly (
         | FieldPath<TFieldValues>
         | FieldArrayRootErrorPath<TFieldValues>
+        | ErrorNamespacePath
       )[]
     | FieldArrayRootErrorPath<TFieldValues>
     | ErrorNamespacePath,
