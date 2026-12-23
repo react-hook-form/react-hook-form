@@ -2596,6 +2596,74 @@ describe('useFieldArray', () => {
       },
     );
 
+    it('clear the rows of a nested field array that setValue drops from a row', async () => {
+      type FormValues = {
+        group: { items: { name: string; tags?: { value: string }[] }[] };
+      };
+      let methods: UseFormReturn<FormValues>;
+
+      const Tags = () => {
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items.0.tags',
+        });
+
+        return <p>tags: {fields.length}</p>;
+      };
+
+      const App = () => {
+        methods = useForm<FormValues>({
+          defaultValues: {
+            group: { items: [{ name: 'item', tags: [{ value: 'tag' }] }] },
+          },
+        });
+
+        return <Tags />;
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('tags: 1')).toBeVisible();
+
+      act(() => methods.setValue('group', { items: [{ name: 'item' }] }));
+
+      expect(await screen.findByText('tags: 0')).toBeVisible();
+    });
+
+    it('only notify the field arrays that setValue removes', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          first: { items: { name: string }[] } | null;
+          second: { items: { name: string }[] };
+        }>({
+          defaultValues: {
+            title: '',
+            first: { items: [{ name: 'a' }] },
+            second: { items: [{ name: 'b' }] },
+          },
+        });
+        const { control } = methods;
+        const first = useFieldArray({ control, name: 'first.items' });
+        const second = useFieldArray({ control, name: 'second.items' });
+
+        return { ...methods, first, second };
+      });
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValue('title', 'new'));
+
+      expect(next).not.toHaveBeenCalled();
+
+      act(() => result.current.setValue('first', null));
+
+      expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+        'first.items',
+      ]);
+      expect(result.current.first.fields).toEqual([]);
+      expect(result.current.second.fields).toHaveLength(1);
+    });
+
     it.each(['isDirty', 'dirtyFields'])(
       'should set name to dirtyFieldRef if array field values are different with default value when formState.%s is defined',
       async (property) => {
