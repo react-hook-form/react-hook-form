@@ -250,6 +250,33 @@ describe('setError', () => {
     });
   });
 
+  it('set the root error of a field array', () => {
+    type FormValues = { items: { name: string }[] };
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { items: [{ name: 'a' }] },
+      });
+      form.formState.errors;
+      return form;
+    });
+
+    act(() => {
+      result.current.setError('items.root', {
+        type: 'custom',
+        message: 'add another item',
+      });
+    });
+
+    expect(result.current.formState.errors.items?.root).toEqual({
+      type: 'custom',
+      message: 'add another item',
+    });
+    expect(result.current.getErrors('items.root')).toEqual({
+      type: 'custom',
+      message: 'add another item',
+    });
+  });
+
   it('allow sequential calls to set with child after ancestor', async () => {
     const { result } = renderHook(() =>
       useForm<{ input: { first: string; last: string } }>(),
