@@ -2702,3 +2702,98 @@ describe('setValue on a field array with fewer rows', () => {
     });
   });
 });
+
+describe('setValue on a parent with shouldDirty', () => {
+  const setup = (group: { title?: string; tags: { name: string }[] }) => {
+    const { result } = renderHook(() => {
+      const form = useForm<{
+        group: { title?: string; tags?: { name: string }[] };
+      }>({ defaultValues: { group } });
+      const { isDirty, dirtyFields } = form.formState;
+      const { fields } = useFieldArray({
+        control: form.control,
+        name: 'group.tags',
+      });
+
+      if ('title' in group) {
+        form.register('group.title');
+      }
+      fields.forEach((_, index) => form.register(`group.tags.${index}.name`));
+
+      return { ...form, isDirty, dirtyFields };
+    });
+
+    return result;
+  };
+
+  it('mark the form dirty when a nested array is emptied', () => {
+    const result = setup({ tags: [{ name: 'a' }] });
+
+    act(() => {
+      result.current.setValue('group', { tags: [] }, { shouldDirty: true });
+    });
+
+    expect(result.current.isDirty).toBe(true);
+    expect(result.current.dirtyFields).toEqual({
+      group: { tags: [{ name: true }] },
+    });
+
+    act(() => {
+      result.current.setValue(
+        'group',
+        { tags: [{ name: 'a' }] },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.isDirty).toBe(false);
+    expect(result.current.dirtyFields).toEqual({});
+  });
+
+  it.each([
+    ['emptied', { title: 'new', tags: [] }],
+    ['left out', { title: 'new' }],
+  ])('mark a nested array as dirty when it is %s', (_, value) => {
+    const result = setup({
+      title: 'x',
+      tags: [{ name: 'a' }, { name: 'b' }],
+    });
+
+    act(() => {
+      result.current.setValue('group', value, { shouldDirty: true });
+    });
+
+    expect(result.current.dirtyFields).toEqual({
+      group: { title: true, tags: [{ name: true }, { name: true }] },
+    });
+  });
+
+  it('keep the dirty state of each field in a row without a default value', () => {
+    const result = setup({ tags: [] });
+
+    act(() => {
+      result.current.setValue('group.tags', [{ name: 'a' }]);
+    });
+    act(() => {
+      result.current.setValue(
+        'group.tags.0',
+        { name: 'b' },
+        { shouldDirty: true },
+      );
+    });
+
+    expect(result.current.dirtyFields).toEqual({
+      group: { tags: [{ name: true }] },
+    });
+  });
+
+  it('not mark a nested array as dirty without shouldDirty', () => {
+    const result = setup({ tags: [{ name: 'a' }] });
+
+    act(() => {
+      result.current.setValue('group', { tags: [] });
+    });
+
+    expect(result.current.dirtyFields).toEqual({});
+  });
+});
