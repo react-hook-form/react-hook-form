@@ -371,6 +371,252 @@ describe('ErrorMessage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
       expect(await screen.findByText('Server rejected')).toBeInTheDocument();
     });
+
+    it('renders the array error from context without control prop', async () => {
+      const Items = () => {
+        useFieldArray<ArrayForm>({
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return <ErrorMessage<ArrayForm> name="items" as="p" />;
+      };
+
+      const App = () => {
+        const methods = useForm<ArrayForm>({ defaultValues: { items: [] } });
+        return (
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(() => {})}>
+              <Items />
+              <button type="submit">Submit</button>
+            </form>
+          </FormProvider>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders a resolver error from context without control prop', async () => {
+      const Items = () => {
+        useFieldArray<ArrayForm>({ name: 'items' });
+        return <ErrorMessage<ArrayForm> name="items" as="p" />;
+      };
+
+      const App = () => {
+        const methods = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+          resolver: async () => ({
+            values: {},
+            errors: {
+              items: {
+                root: { type: 'min', message: 'Add at least one item' },
+              },
+            },
+          }),
+        });
+        return (
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(() => {})}>
+              <Items />
+              <button type="submit">Submit</button>
+            </form>
+          </FormProvider>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders the error of a nested field array', async () => {
+      type NestedForm = { groups: { items: { value: string }[] }[] };
+
+      const App = () => {
+        const { control, handleSubmit } = useForm<NestedForm>({
+          defaultValues: { groups: [{ items: [] }] },
+        });
+        useFieldArray({ control, name: 'groups' });
+        useFieldArray({
+          control,
+          name: 'groups.0.items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="groups.0.items" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders the array error with a selected control', async () => {
+      type OrderForm = { order: ArrayForm };
+
+      const App = () => {
+        const { handleSubmit, select } = useForm<OrderForm>({
+          defaultValues: { order: { items: [] } },
+        });
+        const { control } = select('order');
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the array error after reset with `keepErrors`', async () => {
+      const App = () => {
+        const { control, handleSubmit, reset } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items" as="p" />
+            <Items control={control} />
+            <button type="submit">Submit</button>
+            <button
+              type="button"
+              onClick={() => reset(undefined, { keepErrors: true })}
+            >
+              Reset
+            </button>
+          </form>
+        );
+      };
+
+      const Items = ({
+        control,
+      }: {
+        control: ReturnType<typeof useForm<ArrayForm>>['control'];
+      }) => {
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return null;
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      await screen.findByText('Add at least one item');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+    });
+
+    it('does not throw when the root message is not a string', () => {
+      const App = () => {
+        const { control, setError } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        useFieldArray({ control, name: 'items' });
+        return (
+          <form>
+            <div data-testid="message">
+              <ErrorMessage control={control} name="items" />
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setError('items.root.message' as 'items', {
+                  type: 'custom',
+                  message: 'Child error',
+                })
+              }
+            >
+              Reject
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(screen.getByTestId('message')).toBeEmptyDOMElement();
+    });
+  });
+
+  describe('nested object with a `root` field', () => {
+    it('does not render the error of a registered `root` field', async () => {
+      const App = () => {
+        const {
+          register,
+          control,
+          handleSubmit,
+          formState: { errors },
+        } = useForm<{ profile: { root: string } }>();
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('profile.root', { required: 'Required' })} />
+            <div data-testid="message">
+              <ErrorMessage control={control} name="profile" />
+            </div>
+            <p>{errors.profile && 'Invalid'}</p>
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      await screen.findByText('Invalid');
+      expect(screen.getByTestId('message')).toBeEmptyDOMElement();
+    });
+
+    it('does not throw for the error of a registered `root.message` field', async () => {
+      const App = () => {
+        const {
+          register,
+          control,
+          handleSubmit,
+          formState: { errors },
+        } = useForm<{ profile: { root: { message: string } } }>();
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input
+              {...register('profile.root.message', { required: 'Required' })}
+            />
+            <div data-testid="message">
+              <ErrorMessage control={control} name="profile" />
+            </div>
+            <p>{errors.profile && 'Invalid'}</p>
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      await screen.findByText('Invalid');
+      expect(screen.getByTestId('message')).toBeEmptyDOMElement();
+    });
   });
 
   describe('snapshot: prop matrix', () => {

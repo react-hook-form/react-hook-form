@@ -1,5 +1,6 @@
 import React from 'react';
 
+import isString from './utils/isString';
 import type {
   Control,
   FieldError,
@@ -8,7 +9,9 @@ import type {
   Message,
   MultipleFieldErrors,
 } from './types';
+import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useScope } from './useScope';
 import { get } from './utils';
 
 export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
@@ -47,10 +50,20 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     name: name as FieldPath<TFieldValues>,
   });
 
+  const formControl = useFormControlContext<TFieldValues>();
+  const [scopedControl, scopedName] = useScope(control || formControl, name);
+
+  const isFieldArray =
+    scopedControl._names.array.has(scopedName) ||
+    Array.isArray(get(scopedControl._formValues, scopedName));
+
   const fieldError: FieldError | undefined = get(errors, name);
-  // field array errors from `rules` or a resolver are stored on `root`
   const error =
-    fieldError && !fieldError.type && !fieldError.message && !fieldError.types
+    isFieldArray &&
+    fieldError &&
+    !fieldError.type &&
+    !fieldError.message &&
+    !fieldError.types
       ? fieldError.root || fieldError
       : fieldError;
 
@@ -58,7 +71,7 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     return null;
   }
 
-  const message = error.message || '';
+  const message = isString(error.message) ? error.message : '';
 
   if (render) {
     return render({ message, messages: error.types }) as React.ReactElement;
