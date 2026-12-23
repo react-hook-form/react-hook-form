@@ -1,23 +1,18 @@
 import type { Field } from '../types';
-import isFunction from '../utils/isFunction';
-import isObject from '../utils/isObject';
-
-const ASYNC_FUNCTION = 'AsyncFunction';
+import isAsyncFunction from '../utils/isAsyncFunction';
 
 export default (fieldReference: Field['_f']) => {
-  if (!fieldReference || !fieldReference.validate) return false;
+  const validate = fieldReference?.validate;
 
-  if (isFunction(fieldReference.validate)) {
-    return fieldReference.validate.constructor.name === ASYNC_FUNCTION;
-  }
-
-  if (isObject(fieldReference.validate)) {
-    for (const key in fieldReference.validate) {
-      if (fieldReference.validate[key].constructor.name === ASYNC_FUNCTION) {
+  if (validate && typeof validate === 'object') {
+    for (const key in validate) {
+      if (isAsyncFunction(validate[key])) {
         return true;
       }
     }
+
+    return false;
   }
 
-  return false;
+  return isAsyncFunction(validate);
 };

@@ -13,6 +13,7 @@ import cloneObject from '../utils/cloneObject';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import has from '../utils/has';
+import isAsyncFunction from '../utils/isAsyncFunction';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
@@ -193,11 +194,17 @@ export const scopeRules = <T>(
   }
 
   const { deps, validate } = rules as RegisterOptions;
-  const wrap = (fn: Method) => (value: unknown, values: unknown) =>
-    fn(
-      isLeaf ? mapItems(scope, value) : value,
-      isLeaf ? { '': pick(scope, values) } : pick(scope, values),
-    );
+  const wrap = (fn: Method) => {
+    const scoped = (value: unknown, values: unknown) =>
+      fn(
+        isLeaf ? mapItems(scope, value) : value,
+        isLeaf ? { '': pick(scope, values) } : pick(scope, values),
+      );
+
+    return isAsyncFunction(fn)
+      ? async (value: unknown, values: unknown) => scoped(value, values)
+      : scoped;
+  };
 
   return {
     ...rules,
