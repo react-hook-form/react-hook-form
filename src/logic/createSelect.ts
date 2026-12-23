@@ -115,28 +115,40 @@ export const mapItems = (
   value: any,
   isReverse?: boolean,
   base?: any,
-): any =>
-  !scope || !scope.isItem || isUndefined(value)
-    ? value
-    : Array.isArray(value)
-      ? Object.assign(
-          value.map((item, index) => {
-            const isMatch = (row: unknown) =>
-              deepEqual(move(row, scope.entries!), item);
+): any => {
+  if (!scope || !scope.isItem || isUndefined(value)) {
+    return value;
+  }
 
-            return mapItems(
-              scope,
-              item,
-              isReverse,
-              Array.isArray(base) &&
-                (isMatch(base[index])
-                  ? base[index]
-                  : base.find(isMatch) || base[index]),
-            );
-          }),
-          'root' in value && { root: value.root },
-        )
-      : move(value, scope.entries!, isReverse, base);
+  if (!Array.isArray(value)) {
+    return move(value, scope.entries!, isReverse, base);
+  }
+
+  const rows = Array.isArray(base) ? [...base] : [];
+  const claim = (index: number) => {
+    const row = rows[index];
+    rows[index] = undefined;
+    return row;
+  };
+  const isMatch = (row: unknown, item: unknown) =>
+    !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
+  const matches = value.map((item, index) => {
+    const found = isMatch(rows[index], item)
+      ? index
+      : rows.findIndex((row) => isMatch(row, item));
+
+    return found < 0 ? undefined : claim(found);
+  });
+
+  return Object.assign(
+    value.map((item, index) =>
+      isUndefined(item)
+        ? item
+        : move(item, scope.entries!, isReverse, matches[index] || claim(index)),
+    ),
+    'root' in value && { root: value.root },
+  );
+};
 
 const resolveName = (
   { path, entries, isItem }: Scope,
@@ -501,11 +513,10 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           const base = get(control._defaultValues, name);
 
           if (name === path && Array.isArray(value)) {
-            const defaults = Array.isArray(base) ? base : [];
-            const items = value.map((item, index) =>
-              move(item, entries, true, defaults[index]),
-            );
-            options = { ...options, defaultValue: items };
+            options = {
+              ...options,
+              defaultValue: mapItems(scope, value, true, base),
+            };
           } else if (name !== path && isItemIndex(stripName(path, name))) {
             const item = move(value, entries, true, base);
             options = { ...options, defaultValue: item };

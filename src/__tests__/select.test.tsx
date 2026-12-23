@@ -2353,6 +2353,90 @@ describe('select', () => {
       ]);
     });
 
+    it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
+      type Values = { items: { name: string; id?: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([
+          { label: 'x' },
+          { label: 'a' },
+          { label: 'b' },
+        ]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'x' },
+        { name: 'a', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
+    it('should match rows when resetting a reshaped array default value', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select([{ label: 'name' }])
+          .resetField({ defaultValue: [{ label: 'b' }] }),
+      );
+
+      expect(getValues('items')).toEqual([{ name: 'b', id: 2 }]);
+    });
+
+    it('should write array-valued items of a reshaped array as values', () => {
+      type Values = { items: { tags: string[]; qty: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ tags: ['a'], qty: 1 }] },
+        });
+        const tags = form.select('items').select(['tags']);
+
+        return {
+          form,
+          controller: useController({ control: tags.control }),
+        };
+      });
+
+      expect(result.current.controller.field.value).toEqual([['a']]);
+
+      act(() => {
+        result.current.controller.field.onChange([['c', 'd']]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+      ]);
+    });
+
     it('should clear a mapped field set to undefined in a reshaped array', () => {
       type Values = { items: { name?: string; id: number }[] };
 
