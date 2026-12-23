@@ -71,14 +71,19 @@ function DevToolUI({
   const position = drag || settings.position;
   const showRef = React.useRef<HTMLButtonElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
-  const previousOpen = React.useRef(open);
+  const focusToggleRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (previousOpen.current !== open) {
-      previousOpen.current = open;
+    if (focusToggleRef.current) {
+      focusToggleRef.current = false;
       (open ? closeRef : showRef).current?.focus();
     }
   }, [open]);
+
+  const toggle = (nextOpen: boolean) => {
+    focusToggleRef.current = true;
+    update({ open: nextOpen });
+  };
 
   return (
     <div
@@ -152,7 +157,7 @@ function DevToolUI({
             dragRef.current = null;
 
             if (!moved) {
-              update({ open: true });
+              toggle(true);
             }
           }}
         >
@@ -165,7 +170,7 @@ function DevToolUI({
         expanded={expanded}
         style={styles?.panel}
         closeRef={closeRef}
-        onClose={() => update({ open: false })}
+        onClose={() => toggle(false)}
         onExpand={() => update({ expanded: !expanded })}
       />
     </div>

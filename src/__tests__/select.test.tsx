@@ -2227,6 +2227,53 @@ describe('select', () => {
       expect(result.current.formState.isValid).toBe(true);
     });
 
+    it('should keep the field array root error under a reshaped array selection', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        form.formState.errors;
+
+        return {
+          form,
+          items,
+          fieldArray: useFieldArray({
+            control: items.control,
+            rules: { maxLength: { value: 1, message: 'too many' } },
+          }),
+          formState: useFormState({ control: items.control }),
+        };
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.form.formState.errors.items?.root).toMatchObject({
+        type: 'maxLength',
+        message: 'too many',
+      });
+      expect(result.current.items.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.items.getErrors()?.root).toMatchObject({
+        message: 'too many',
+      });
+
+      act(() => {
+        result.current.fieldArray.remove(1);
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.items.formState.errors.root).toBeUndefined();
+    });
+
     it('should return the same selection from type helpers', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
@@ -2690,7 +2737,7 @@ describe('select', () => {
       expect(result.current.items.getValues(['0', '1'])).toEqual(expected);
     });
 
-    it('should not notify watch callbacks for fields sharing a prefix', () => {
+    it('should not notify watch or subscribe callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>
         useForm<Values>({
@@ -2698,13 +2745,20 @@ describe('select', () => {
         }),
       );
       const callback = jest.fn();
-      const subscription = result.current.select('user').watch(callback);
+      const user = result.current.select('user');
+      const subscription = user.watch(callback);
+      const onValues = jest.fn();
+      const unsubscribe = user.subscribe({
+        formState: { values: true },
+        callback: onValues,
+      });
 
       act(() => {
         result.current.setValue('username', 'kotaro');
       });
 
       expect(callback).not.toHaveBeenCalled();
+      expect(onValues).not.toHaveBeenCalled();
 
       act(() => {
         result.current.setValue('user', { name: 'kotaro' });
@@ -2714,8 +2768,12 @@ describe('select', () => {
         { name: 'kotaro' },
         expect.objectContaining({ values: { name: 'kotaro' } }),
       );
+      expect(onValues).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '', values: { name: 'kotaro' } }),
+      );
 
       subscription.unsubscribe();
+      unsubscribe();
     });
   });
 });
