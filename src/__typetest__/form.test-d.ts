@@ -301,6 +301,11 @@ const schema = z.object({
     clearErrors('items.0.tags.root');
   }
 
+  /** it should accept the root error path of a field array in a list of names */ {
+    clearErrors(['items.root', 'name']);
+    clearErrors(['items.0.tags.root', 'items.root'] as const);
+  }
+
   /** it should reject a root error path for a field that is not a field array */ {
     // @ts-expect-error `name` is not a field array
     clearErrors('name.root');
@@ -308,6 +313,8 @@ const schema = z.object({
     clearErrors('user.root');
     // @ts-expect-error unknown field array
     clearErrors('missing.root');
+    // @ts-expect-error `name` is not a field array
+    clearErrors(['name.root']);
   }
 }
 
