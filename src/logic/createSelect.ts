@@ -165,6 +165,9 @@ const getScopeNames = ({ path, entries, isItem }: Scope) =>
     ? entries.map(([, name]) => joinName(path, name))
     : path || undefined;
 
+const matchesScope = (names: Names, name?: string, relative?: string) =>
+  !isUndefined(relative) || shouldSubscribeByName(names, name, true);
+
 export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
   (isUndefined(names)
     ? getScopeNames(scope)
@@ -527,8 +530,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
             const scoped = pick(scope, values);
             const relative = relativeName(scope, info.name);
 
-            (!isUndefined(relative) ||
-              shouldSubscribeByName(names, info.name, true)) &&
+            matchesScope(names, info.name, relative) &&
               name(scoped, { ...info, name: relative, values: scoped });
           });
         }
@@ -546,13 +548,20 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           ? pick(scope, methods.getValues())
           : value;
       },
-      subscribe: (props: Parameters<UseFormReturn['subscribe']>[0]) =>
-        methods.subscribe({
+      subscribe: (props: Parameters<UseFormReturn['subscribe']>[0]) => {
+        const names = scopeNames(scope, props.name);
+
+        return methods.subscribe({
           ...props,
-          name: scopeNames(scope, props.name),
-          callback: (data) =>
-            props.callback(scopeFormState(data, scope, control) as typeof data),
-        }),
+          name: names,
+          callback: (data) => {
+            const scoped = scopeFormState(data, scope, control);
+
+            matchesScope(names, data.name, scoped.name) &&
+              props.callback(scoped);
+          },
+        });
+      },
       map: <T, R>(
         fields: T[],
         callback: (

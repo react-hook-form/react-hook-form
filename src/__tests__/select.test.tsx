@@ -2654,7 +2654,7 @@ describe('select', () => {
       expect(result.current.items.getValues(['0', '1'])).toEqual(expected);
     });
 
-    it('should not notify watch callbacks for fields sharing a prefix', () => {
+    it('should not notify watch or subscribe callbacks for fields sharing a prefix', () => {
       type Values = { user: { name: string }; username: string };
       const { result } = renderHook(() =>
         useForm<Values>({
@@ -2662,13 +2662,20 @@ describe('select', () => {
         }),
       );
       const callback = jest.fn();
-      const subscription = result.current.select('user').watch(callback);
+      const user = result.current.select('user');
+      const subscription = user.watch(callback);
+      const onValues = jest.fn();
+      const unsubscribe = user.subscribe({
+        formState: { values: true },
+        callback: onValues,
+      });
 
       act(() => {
         result.current.setValue('username', 'kotaro');
       });
 
       expect(callback).not.toHaveBeenCalled();
+      expect(onValues).not.toHaveBeenCalled();
 
       act(() => {
         result.current.setValue('user', { name: 'kotaro' });
@@ -2678,8 +2685,12 @@ describe('select', () => {
         { name: 'kotaro' },
         expect.objectContaining({ values: { name: 'kotaro' } }),
       );
+      expect(onValues).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '', values: { name: 'kotaro' } }),
+      );
 
       subscription.unsubscribe();
+      unsubscribe();
     });
   });
 });
