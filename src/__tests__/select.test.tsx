@@ -2585,6 +2585,69 @@ describe('select', () => {
       });
     });
 
+    it('should store a reshaped resetField defaultValue in the form shape', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', qty: 1 },
+              { name: 'b', qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select, resetField, formState } =
+        result.current;
+      const items = select('items').select([{ label: 'name' }]);
+
+      formState.dirtyFields;
+      register('items.0.name');
+      register('items.0.qty');
+      register('items.1.name');
+
+      act(() => items.resetField('0', { defaultValue: { label: 'c' } }));
+
+      expect(getValues('items')).toEqual([
+        { name: 'c', qty: 1 },
+        { name: 'b', qty: 2 },
+      ]);
+      expect(items.getValues()).toEqual([{ label: 'c' }, { label: 'b' }]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { name: 'c', qty: 1 },
+          { name: 'b', qty: 2 },
+        ],
+      });
+
+      act(() => items.resetField('1.label', { defaultValue: 'd' }));
+
+      expect(getValues('items.1')).toEqual({ name: 'd', qty: 2 });
+
+      act(() => resetField('items', { defaultValue: [] }));
+
+      expect(getValues('items')).toEqual([]);
+    });
+
+    it('should store a reshaped resetField defaultValue on a leaf array', () => {
+      const { result } = renderHook(() =>
+        useForm({ defaultValues: { items: [{ name: 'a', qty: 1 }] } }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select(['name'])
+          .resetField({ defaultValue: ['b', 'c'] }),
+      );
+
+      expect(getValues('items')).toEqual([
+        { name: 'b', qty: 1 },
+        { name: 'c' },
+      ]);
+    });
+
     it('should keep nested fields outside the item template on update', () => {
       type Values = { rows: { data: { name: string; price: number } }[] };
       const { result } = renderHook(() => {
