@@ -2630,6 +2630,69 @@ describe('useFieldArray', () => {
       expect(await screen.findByText('tags: 0')).toBeVisible();
     });
 
+    it.each(['setValue', 'setValues'])(
+      'clear the rows of a nested field array when %s replaces the rows of its registered parent',
+      (method) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            items: { name: string; tags?: { value: string }[] }[];
+          }>({
+            defaultValues: {
+              items: [{ name: 'old', tags: [{ value: 'tag' }] }],
+            },
+          });
+          const { control } = methods;
+          const items = useFieldArray({ control, name: 'items' });
+          const tags = useFieldArray({ control, name: 'items.0.tags' });
+
+          return { ...methods, items, tags };
+        });
+
+        expect(result.current.tags.fields).toHaveLength(1);
+
+        act(() => {
+          if (method === 'setValue') {
+            result.current.setValue('items', [{ name: 'new' }]);
+          } else {
+            result.current.setValues({ items: [{ name: 'new' }] });
+          }
+        });
+
+        expect(result.current.items.fields).toEqual([
+          { id: expect.any(String), name: 'new' },
+        ]);
+        expect(result.current.tags.fields).toEqual([]);
+      },
+    );
+
+    it('not notify a field array that was already absent when setValues updates another field', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          group: { items?: { name: string }[] };
+        }>({
+          defaultValues: { title: '', group: {} },
+        });
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items',
+        });
+
+        return { ...methods, fields };
+      });
+
+      act(() => result.current.setValue('group', {}));
+
+      expect(result.current.getValues('group.items')).toBeUndefined();
+
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValues({ title: 'new', group: {} }));
+
+      expect(result.current.getValues('title')).toBe('new');
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('only notify the field arrays that setValue removes', () => {
       const { result } = renderHook(() => {
         const methods = useForm<{

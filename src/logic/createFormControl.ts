@@ -1324,12 +1324,18 @@ export function createFormControl<
       return;
     }
 
-    if (_names.array.has(name) && !Array.isArray(get(_formValues, name))) {
-      _subjects.array.next({ name, values: _formValues });
-    }
-
     for (const [key, value] of Object.entries(previousValue as object)) {
-      _clearRemovedFieldArrays(`${name}.${key}`, value);
+      const childName = `${name}.${key}`;
+
+      if (
+        _names.array.has(childName) &&
+        Array.isArray(value) &&
+        !Array.isArray(get(_formValues, childName))
+      ) {
+        _subjects.array.next({ name: childName, values: _formValues });
+      }
+
+      _clearRemovedFieldArrays(childName, value);
     }
   };
 
@@ -1407,10 +1413,10 @@ export function createFormControl<
           skipValueRender,
         );
       }
+    }
 
-      if (!isValueUnchanged && _names.array.size) {
-        _clearRemovedFieldArrays(name, previousValue);
-      }
+    if (!isValueUnchanged && _names.array.size) {
+      _clearRemovedFieldArrays(name, previousValue);
     }
 
     if (!isValueUnchanged && !skipStateEmit) {
@@ -1478,6 +1484,7 @@ export function createFormControl<
           );
         } else if (
           _names.array.has(fieldName) &&
+          Array.isArray(get(previousFormValues, fieldName)) &&
           !Array.isArray(get(_formValues, fieldName))
         ) {
           _subjects.array.next({ name: fieldName, values: _formValues });
