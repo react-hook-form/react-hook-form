@@ -2423,7 +2423,9 @@ export function createFormControl<
   ) => {
     if (
       _pendingDefaultValues &&
-      !(keepStateOptions.keepValues && keepStateOptions.keepDefaultValues)
+      formValues &&
+      !keepStateOptions.keepValues &&
+      !keepStateOptions.keepDefaultValues
     ) {
       _pendingDefaultValues.cancelled = true;
     }

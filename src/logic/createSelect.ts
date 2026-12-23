@@ -103,7 +103,8 @@ const move = (
     const [from, to] = isReverse ? [key, target] : [target, key];
     const item = from ? get(source, from) : value;
 
-    isUndefined(item) || (to ? set(result, to, item) : (result = item));
+    (isUndefined(item) && !base) ||
+      (to ? set(result, to, item) : (result = item));
   }
 
   return result;
@@ -483,7 +484,7 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           isObject(name) ? (name as TriggerConfig) : options,
         ),
       resetField: withOptionalName((name: string, options) => {
-        const value = options?.defaultValue;
+        const value = options && options.defaultValue;
 
         if (isItem && entries && !isUndefined(value)) {
           const base = get(control._defaultValues, name);

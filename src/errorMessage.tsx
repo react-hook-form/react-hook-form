@@ -60,19 +60,21 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
 
   const fieldError: FieldError | undefined = name
     ? get(errors, name)
-    : isEmptyObject(errors)
-      ? undefined
-      : (errors as FieldError);
+    : isString(errors.type) || (isFieldArray && !isEmptyObject(errors))
+      ? (errors as FieldError)
+      : undefined;
   const hasOwnError =
     fieldError && (fieldError.type || fieldError.message || fieldError.types);
   const error =
-    (isFieldArray && !hasOwnError && fieldError?.root) || fieldError;
+    (isFieldArray && !hasOwnError && fieldError && fieldError.root) ||
+    fieldError;
 
   if (!error) {
     return null;
   }
 
-  const message = isString(error.message) ? error.message : '';
+  const message =
+    isString(error.type) || isString(error.message) ? error.message || '' : '';
 
   if (render) {
     return render({ message, messages: error.types }) as React.ReactElement;

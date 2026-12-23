@@ -2314,6 +2314,39 @@ describe('select', () => {
       expect(result.current.items.formState.errors.root).toBeUndefined();
     });
 
+    it('should clear a mapped field set to undefined in a reshaped array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return {
+          form,
+          items,
+          controller: useController({ control: items.control }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }]);
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+    });
+
     it('should return the same selection from type helpers', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
