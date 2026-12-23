@@ -117,8 +117,11 @@ export const mapItems = (
   !scope || !scope.isItem || isUndefined(value)
     ? value
     : Array.isArray(value)
-      ? value.map((item, index) =>
-          mapItems(scope, item, isReverse, base && base[index]),
+      ? Object.assign(
+          value.map((item, index) =>
+            mapItems(scope, item, isReverse, base && base[index]),
+          ),
+          'root' in value && { root: value.root },
         )
       : move(value, scope.entries!, isReverse, base);
 
