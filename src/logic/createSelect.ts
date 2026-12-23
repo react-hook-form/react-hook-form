@@ -121,7 +121,6 @@ export const mapItems = (
           value.map((item, index) =>
             mapItems(scope, item, isReverse, base && base[index]),
           ),
-          // keep the error of the whole field array, which is not an item
           'root' in value && { root: value.root },
         )
       : move(value, scope.entries!, isReverse, base);
