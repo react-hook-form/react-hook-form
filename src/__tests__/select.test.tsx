@@ -2648,6 +2648,44 @@ describe('select', () => {
       ]);
     });
 
+    it('should store a reshaped resetField defaultValue of array-valued fields', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { tags: ['a'], qty: 1 },
+              { tags: ['b'], qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+      const tags = select('items').select(['tags']);
+
+      register('items.0.tags');
+      register('items.1.tags');
+
+      act(() => tags.resetField('0', { defaultValue: ['c', 'd'] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+        { tags: ['b'], qty: 2 },
+      ]);
+
+      act(() => tags.resetField({ defaultValue: [['e', 'f'], ['g']] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['e', 'f'], qty: 1 },
+        { tags: ['g'], qty: 2 },
+      ]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { tags: ['e', 'f'], qty: 1 },
+          { tags: ['g'], qty: 2 },
+        ],
+      });
+    });
+
     it('should keep nested fields outside the item template on update', () => {
       type Values = { rows: { data: { name: string; price: number } }[] };
       const { result } = renderHook(() => {

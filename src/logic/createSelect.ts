@@ -404,25 +404,27 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
     const resetField = withOptionalName(
       (name: string, options?: { defaultValue?: unknown }) => {
         const value = options && options.defaultValue;
+        const isRoot = name === path;
 
-        methods.resetField(
-          name,
-          (
-            name === path
-              ? Array.isArray(value)
-              : !isUndefined(value) && !splitName(stripName(path, name)!)[1]
-          )
-            ? {
-                ...options,
-                defaultValue: mapItems(
-                  scope,
-                  value,
-                  true,
-                  get(control._defaultValues, name),
-                ),
-              }
-            : (options as never),
-        );
+        if (
+          isItem &&
+          (isRoot
+            ? Array.isArray(value)
+            : !isUndefined(value) && !splitName(stripName(path, name)!)[1])
+        ) {
+          const base: any = get(control._defaultValues, name);
+
+          options = {
+            ...options,
+            defaultValue: isRoot
+              ? (value as unknown[]).map((item, index) =>
+                  move(item, entries!, true, base && base[index]),
+                )
+              : move(value, entries!, true, base),
+          };
+        }
+
+        methods.resetField(name, options as never);
       },
     );
     const getFieldState = (
