@@ -2314,6 +2314,217 @@ describe('select', () => {
       expect(result.current.items.formState.errors.root).toBeUndefined();
     });
 
+    it('should keep hidden fields with their rows when writing a reshaped array', () => {
+      type Values = { items: { name: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return {
+          form,
+          items,
+          controller: useController({ control: items.control }),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }, { label: 'a' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'b', id: 2 },
+        { name: 'a', id: 1 },
+      ]);
+
+      act(() => {
+        result.current.controller.field.onChange([{ label: 'a' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'a', id: 1 },
+      ]);
+    });
+
+    it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
+      type Values = { items: { name: string; id?: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([
+          { label: 'x' },
+          { label: 'a' },
+          { label: 'b' },
+        ]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'x' },
+        { name: 'a', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
+    it('should match rows when resetting a reshaped array default value', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select([{ label: 'name' }])
+          .resetField({ defaultValue: [{ label: 'b' }] }),
+      );
+
+      expect(getValues('items')).toEqual([{ name: 'b', id: 2 }]);
+    });
+
+    it('should write array-valued items of a reshaped array as values', () => {
+      type Values = { items: { tags: string[]; qty: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ tags: ['a'], qty: 1 }] },
+        });
+        const tags = form.select('items').select(['tags']);
+
+        return {
+          form,
+          controller: useController({ control: tags.control }),
+        };
+      });
+
+      expect(result.current.controller.field.value).toEqual([['a']]);
+
+      act(() => {
+        result.current.controller.field.onChange([['c', 'd']]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+      ]);
+    });
+
+    it('should keep a row when clearing its value in a string-template array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+
+        return {
+          form,
+          controller: useController({
+            control: form.select('items').select(['name']).control,
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([undefined]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: undefined, id: 1 },
+      ]);
+      expect(result.current.controller.field.value).toEqual([undefined]);
+    });
+
+    it('should keep hidden fields when a row is edited to match another row', () => {
+      type Values = { items: { name: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }, { label: 'b' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
+    it('should clear a mapped field set to undefined in a reshaped array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return {
+          form,
+          items,
+          controller: useController({ control: items.control }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }]);
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+    });
+
     it('should return the same selection from type helpers', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),

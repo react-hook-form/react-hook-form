@@ -2526,6 +2526,40 @@ describe('useForm', () => {
     expect(result.current.formState.defaultValues).toEqual(saved);
   });
 
+  it.each([
+    ['a reset without values', undefined, {}],
+    ['a reset with keepValues', undefined, { keepValues: true }],
+    [
+      'a reset with keepDefaultValues',
+      { name: 'Jane' },
+      { keepDefaultValues: true },
+    ],
+  ])(
+    'loads async default values after %s',
+    async (_, resetValues, resetOptions) => {
+      const values = { name: 'Bill' };
+      let resolveDefaults!: (data: typeof values) => void;
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: () =>
+            new Promise<typeof values>((resolve) => {
+              resolveDefaults = resolve;
+            }),
+        }),
+      );
+
+      expect(result.current.formState.isLoading).toBe(true);
+      act(() => result.current.reset(resetValues, resetOptions));
+
+      await act(async () => resolveDefaults(values));
+
+      expect(result.current.formState.isLoading).toBe(false);
+      expect(result.current.getValues()).toEqual(values);
+      expect(result.current.formState.defaultValues).toEqual(values);
+      expect(result.current.formState.isDirty).toBe(false);
+    },
+  );
+
   it('update async default values for controlled components', async () => {
     const App = () => {
       const { control } = useForm<{

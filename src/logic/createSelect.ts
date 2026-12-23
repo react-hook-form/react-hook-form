@@ -103,7 +103,8 @@ const move = (
     const [from, to] = isReverse ? [key, target] : [target, key];
     const item = from ? get(source, from) : value;
 
-    isUndefined(item) || (to ? set(result, to, item) : (result = item));
+    (isUndefined(item) && !base && to) ||
+      (to ? set(result, to, item) : (result = item));
   }
 
   return result;
@@ -114,17 +115,46 @@ export const mapItems = (
   value: any,
   isReverse?: boolean,
   base?: any,
-): any =>
-  !scope || !scope.isItem || isUndefined(value)
-    ? value
-    : Array.isArray(value)
-      ? Object.assign(
-          value.map((item, index) =>
-            mapItems(scope, item, isReverse, base && base[index]),
-          ),
-          'root' in value && { root: value.root },
-        )
-      : move(value, scope.entries!, isReverse, base);
+): any => {
+  if (!scope || !scope.isItem || isUndefined(value)) {
+    return value;
+  }
+
+  if (!Array.isArray(value)) {
+    return move(value, scope.entries!, isReverse, base);
+  }
+
+  const rows = Array.isArray(base) ? [...base] : [];
+  const claim = (index: number) => {
+    const row = rows[index];
+    rows[index] = undefined;
+    return row;
+  };
+  const isMatch = (row: unknown, item: unknown) =>
+    !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
+  const matches = value.map((item, index) =>
+    isMatch(rows[index], item) ? claim(index) : undefined,
+  );
+
+  value.forEach((item, index) => {
+    const found = matches[index]
+      ? -1
+      : rows.findIndex((row) => isMatch(row, item));
+
+    found < 0 || (matches[index] = claim(found));
+  });
+
+  return Object.assign(
+    value.map((item, index) => {
+      const row = matches[index] || claim(index);
+
+      return isUndefined(item) && !row
+        ? item
+        : move(item, scope.entries!, isReverse, row);
+    }),
+    'root' in value && { root: value.root },
+  );
+};
 
 const resolveName = (
   { path, entries, isItem }: Scope,
@@ -483,17 +513,16 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           isObject(name) ? (name as TriggerConfig) : options,
         ),
       resetField: withOptionalName((name: string, options) => {
-        const value = options?.defaultValue;
+        const value = options && options.defaultValue;
 
         if (isItem && entries && !isUndefined(value)) {
           const base = get(control._defaultValues, name);
 
           if (name === path && Array.isArray(value)) {
-            const defaults = Array.isArray(base) ? base : [];
-            const items = value.map((item, index) =>
-              move(item, entries, true, defaults[index]),
-            );
-            options = { ...options, defaultValue: items };
+            options = {
+              ...options,
+              defaultValue: mapItems(scope, value, true, base),
+            };
           } else if (name !== path && isItemIndex(stripName(path, name))) {
             const item = move(value, entries, true, base);
             options = { ...options, defaultValue: item };
