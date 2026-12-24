@@ -823,8 +823,8 @@ export function createFormControl<
     const resetVersion = _versions.reset;
     const fieldVersion = _versions.fields;
     const registeredNames = names
-      ? names.filter((name) => get(_fields, name))
-      : [];
+      ? new Set(names.filter((name) => get(_fields, name)))
+      : undefined;
     const { errors } = await _runSchema(names);
 
     if (resetVersion !== _versions.reset) {
@@ -837,8 +837,9 @@ export function createFormControl<
 
     if (names) {
       for (const name of names) {
+        const field = get(_fields, name);
         if (
-          (registeredNames.includes(name) && !get(_fields, name)) ||
+          (!field && registeredNames?.has(name)) ||
           _isStale(name, fieldVersion)
         ) {
           unset(errors, name);
@@ -851,7 +852,6 @@ export function createFormControl<
           _names.array.has(name) &&
           isObject(error) &&
           !Object.keys(error).some((key) => !Number.isNaN(Number(key)));
-        const field = get(_fields, name);
         const hasNestedFields =
           isObject(field) && Object.keys(field).some((key) => key !== '_f');
 

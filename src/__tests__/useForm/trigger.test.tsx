@@ -220,6 +220,31 @@ describe('trigger', () => {
       expect(result.current.formState.errors).toEqual({});
     });
 
+    it('keeps a schema-only error when a sibling field group is removed during validation', async () => {
+      const { result } = renderHook(() =>
+        useForm<{ profile: { email: string }; code: string }>({
+          resolver: async () => ({
+            values: {},
+            errors: {
+              profile: { type: 'required' },
+              code: { type: 'validate' },
+            },
+          }),
+        }),
+      );
+      result.current.register('profile.email');
+
+      await act(async () => {
+        const pending = result.current.trigger(['profile', 'code']);
+        result.current.unregister('profile.email');
+        expect(await pending).toBe(false);
+      });
+
+      expect(result.current.getErrors()).toEqual({
+        code: { type: 'validate' },
+      });
+    });
+
     it('support array of fields for schema validation', async () => {
       const resolver = async (data: any) => {
         return {
