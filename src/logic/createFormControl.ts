@@ -383,15 +383,10 @@ export function createFormControl<
     }
   };
 
-  const _isPendingRow = (name: InternalFieldName) => {
-    for (const arrayName of _state.fieldArrayTriggers.keys()) {
-      if (name.startsWith(`${arrayName}.`)) {
-        return true;
-      }
-    }
-
-    return false;
-  };
+  const _isPendingRow = (name: InternalFieldName) =>
+    [..._state.fieldArrayTriggers.keys()].some((arrayName) =>
+      name.startsWith(`${arrayName}.`),
+    );
 
   const _validatePendingRows = (name: InternalFieldName) => {
     for (const [arrayName, validate] of _state.fieldArrayTriggers) {
@@ -606,7 +601,9 @@ export function createFormControl<
       const defaultValue: SetFieldValue<TFieldValues> = get(
         _formValues,
         name,
-        isUndefined(value) ? cloneObject(get(_defaultValues, name)) : value,
+        wasUnsetInFormValues && isUndefined(value)
+          ? cloneObject(get(_defaultValues, name))
+          : value,
       );
 
       const isEditedBeforeReady = !!ref && !_formState.isReady && isEdited(ref);
@@ -724,10 +721,7 @@ export function createFormControl<
                 )
               : true;
 
-          dirtyFieldsChanged =
-            dirtyValue === true
-              ? previousDirty !== true
-              : !deepEqual(previousDirty, dirtyValue);
+          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue);
           set(_formState.dirtyFields, name, dirtyValue);
         }
 
@@ -1430,7 +1424,6 @@ export function createFormControl<
         : noop;
       const isPending = shouldRenderRows && _state.fieldArrayOwners.has(name);
 
-      // Pending rows must ignore stale input refs even without validation.
       if (isPending) {
         _state.fieldArrayTriggers.set(name, validate);
       }
