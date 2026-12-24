@@ -1,6 +1,7 @@
 import React from 'react';
 
 import isEmptyObject from './utils/isEmptyObject';
+import isObject from './utils/isObject';
 import isString from './utils/isString';
 import type {
   Control,
@@ -63,13 +64,22 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     : isString(errors.type) || (isFieldArray && !isEmptyObject(errors))
       ? (errors as FieldError)
       : undefined;
-  const hasOwnError =
-    fieldError && (fieldError.type || fieldError.message || fieldError.types);
+  // Check the shape, not the truthiness: a child field named `type`,
+  // `message` or `types` puts an error object under that key.
+  const hasError = (error?: FieldError) =>
+    !!error &&
+    (isString(error.type) ||
+      isString(error.message) ||
+      (isObject(error.types) &&
+        Object.values(error.types).every((value) => !isObject(value))));
   const error =
-    (isFieldArray && !hasOwnError && fieldError && fieldError.root) ||
+    (isFieldArray && !hasError(fieldError) && fieldError && fieldError.root) ||
     fieldError;
 
-  if (!error) {
+  // A name whose errors are all on its children (`user` when only
+  // `user.firstName` failed, or `root` when only `root.server` was set) has no
+  // message of its own, so render nothing instead of an empty `as` element.
+  if (!error || !hasError(error)) {
     return null;
   }
 
