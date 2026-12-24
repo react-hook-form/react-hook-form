@@ -27,6 +27,7 @@ import type {
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
@@ -297,6 +298,16 @@ export function useController<
     }
   }, [control, name, isArrayField, shouldUnregister]);
 
+  // setValue on a field array replaces its rows. The layout effect of the new row
+  // runs before the cleanup of the old one, which must not unregister the field.
+  useIsomorphicLayoutEffect(() => {
+    const field: Field | undefined = get(control._fields, name);
+
+    if (isArrayField && field && field._f) {
+      field._f._owner = _registerProps;
+    }
+  }, [name, control, isArrayField]);
+
   React.useEffect(() => {
     _registerProps.current = control.register(name, {
       ..._props.current.rules,
@@ -332,6 +343,13 @@ export function useController<
     }
 
     return () => {
+      const field: Field | undefined = get(control._fields, name);
+      const owner = isArrayField && field && field._f && field._f._owner;
+
+      if (owner && owner !== _registerProps) {
+        return;
+      }
+
       const shouldUnregisterField =
         control._options.shouldUnregister || _shouldUnregister.current;
 

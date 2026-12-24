@@ -48,6 +48,8 @@ export type Field = {
     refs?: HTMLInputElement[];
     mount?: boolean;
     _c?: boolean;
+    /** The mounted Controller that owns this field array row. */
+    _owner?: object;
   } & RegisterOptions;
 };
 
