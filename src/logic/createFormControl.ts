@@ -1357,6 +1357,23 @@ export function createFormControl<
         });
       }
 
+      // The inputs of removed rows are still registered until the next render.
+      const previousRows = previousFormValues
+        ? get(previousFormValues, name)
+        : previousValue;
+      const removedNames = Array.isArray(previousRows)
+        ? previousRows
+            .map((_, index) => `${name}.${index}`)
+            .slice(Array.isArray(cloneValue) ? cloneValue.length : 0)
+        : [];
+
+      removedNames.length &&
+        unregister(removedNames as FieldPath<TFieldValues>[], {
+          keepValue: true,
+          keepDefaultValue: true,
+          keepDirty: true,
+        });
+
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
         _formState.isDirty = _getDirty(name, cloneValue);
