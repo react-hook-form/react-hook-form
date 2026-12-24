@@ -10,7 +10,7 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
-import type { Control } from '../../types';
+import type { Control, UseFieldArrayReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
@@ -2493,5 +2493,75 @@ describe('setValue on a field array with fewer rows', () => {
     });
 
     expect(nestedForm.formState.errors).toEqual({});
+  });
+
+  describe('when the rows change again before they render', () => {
+    type Items = { name: string }[];
+    type FormValues = { group: { items: Items } };
+    const empty: Items = [{ name: '' }];
+
+    const update = async (
+      callback: (
+        form: UseFormReturn<FormValues>,
+        fieldArray: UseFieldArrayReturn<FormValues, 'group.items'>,
+      ) => void,
+      items: Items = [{ name: 'valid' }],
+    ) => {
+      let form: UseFormReturn<FormValues>;
+      let fieldArray: UseFieldArrayReturn<FormValues, 'group.items'>;
+
+      const App = () => {
+        form = useForm<FormValues>({
+          defaultValues: { group: { items: [{ name: 'a' }] } },
+        });
+        fieldArray = useFieldArray({
+          control: form.control,
+          name: 'group.items',
+        });
+
+        return fieldArray.fields.map((field, index) => (
+          <input
+            key={field.id}
+            {...form.register(`group.items.${index}.name`, { required: true })}
+          />
+        ));
+      };
+
+      render(<App />);
+
+      await act(async () => {
+        form.setValue('group.items', items, { shouldValidate: true });
+        callback(form, fieldArray);
+      });
+
+      return form!.getErrors();
+    };
+
+    it('should not validate an update without shouldValidate', async () => {
+      expect(
+        await update((form) => form.setValue('group.items', empty)),
+      ).toEqual({});
+      expect(
+        await update((form) => form.setValue('group', { items: empty })),
+      ).toEqual({});
+      expect(
+        await update((form) => form.setValues({ group: { items: empty } })),
+      ).toEqual({});
+      expect(
+        await update((form) => form.setValue('group.items.0.name', '')),
+      ).toEqual({});
+      expect(await update((_, { append }) => append({ name: '' }))).toEqual({});
+      expect(await update((_, { replace }) => replace(empty))).toEqual({});
+    });
+
+    it('should keep the validation result when a row is appended', async () => {
+      const errors = await update(
+        (_, { append }) => append({ name: 'b' }),
+        empty,
+      );
+
+      expect(errors.group?.items?.[0]?.name?.type).toBe('required');
+      expect(errors.group?.items?.[1]).toBeUndefined();
+    });
   });
 });

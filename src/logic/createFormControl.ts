@@ -382,6 +382,15 @@ export function createFormControl<
     }
   };
 
+  const _validatePendingRows = (name: InternalFieldName) => {
+    for (const [arrayName, validate] of _state.fieldArrayTriggers) {
+      if (name === arrayName || name.startsWith(`${arrayName}.`)) {
+        _state.fieldArrayTriggers.delete(arrayName);
+        validate();
+      }
+    }
+  };
+
   const _setFieldArray: BatchFieldArrayUpdate = (
     name,
     values = [],
@@ -390,6 +399,8 @@ export function createFormControl<
     shouldSetValues = true,
     shouldUpdateFieldsAndState = true,
   ) => {
+    _validatePendingRows(name);
+
     if (args && method && !_options.disabled) {
       _state.action = true;
       _state.keepIsValid = false;
@@ -1342,6 +1353,10 @@ export function createFormControl<
     const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
 
+    if (!isFieldArray && !previousFormValues) {
+      _validatePendingRows(name);
+    }
+
     if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneValue);
@@ -1355,26 +1370,30 @@ export function createFormControl<
       const removedNames: InternalFieldName[] = [];
 
       for (const arrayName of _names.array) {
-        if (arrayName === name || arrayName.startsWith(`${name}.`)) {
-          const previousRows = get(
-            { previous },
-            `previous${arrayName.slice(name.length)}`,
-          );
-          const rows = get(_formValues, arrayName);
+        const isCurrent = arrayName === name;
 
-          if (Array.isArray(previousRows)) {
-            for (
-              let index = Array.isArray(rows) ? rows.length : 0;
-              index < previousRows.length;
-              index++
-            ) {
-              removedNames.push(`${arrayName}.${index}`);
-            }
-          }
+        if (!isCurrent && !arrayName.startsWith(`${name}.`)) {
+          continue;
+        }
 
-          !isValueUnchanged &&
-            arrayName !== name &&
-            _clearRemovedFieldArray(arrayName, previousRows);
+        const previousRows = isCurrent
+          ? previous
+          : get({ previous }, `previous${arrayName.slice(name.length)}`);
+
+        if (!Array.isArray(previousRows)) {
+          continue;
+        }
+
+        const rows = get(_formValues, arrayName);
+        const rowCount = Array.isArray(rows) ? rows.length : 0;
+
+        for (let index = rowCount; index < previousRows.length; index++) {
+          removedNames.push(`${arrayName}.${index}`);
+        }
+
+        if (!isValueUnchanged && !isCurrent) {
+          _state.fieldArrayTriggers.delete(arrayName);
+          _clearRemovedFieldArray(arrayName, previousRows);
         }
       }
 
@@ -1391,6 +1410,7 @@ export function createFormControl<
         !previousFormValues || !deepEqual(previous, cloneValue);
 
       if (shouldRenderRows) {
+        _state.fieldArrayTriggers.delete(name);
         _subjects.array.next({
           name,
           values: skipClone ? _formValues : cloneObject(_formValues),
@@ -1416,9 +1436,11 @@ export function createFormControl<
             delayError: options.delayError,
           } as TriggerConfig & { delayError?: boolean });
 
-        shouldRenderRows && _state.fieldArrayOwners.has(name)
-          ? _state.fieldArrayTriggers.set(name, validate)
-          : validate();
+        if (shouldRenderRows && _state.fieldArrayOwners.has(name)) {
+          _state.fieldArrayTriggers.set(name, validate);
+        } else {
+          validate();
+        }
       }
     } else {
       const isEmpty =
