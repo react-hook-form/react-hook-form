@@ -1,6 +1,6 @@
 import React from 'react';
 
-import isEmptyObject from './utils/isEmptyObject';
+import isObject from './utils/isObject';
 import isString from './utils/isString';
 import type {
   Control,
@@ -25,6 +25,11 @@ export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
       messages?: MultipleFieldErrors;
     }) => React.ReactNode;
   };
+
+const hasOwnError = (error: FieldError) =>
+  isString(error.type) ||
+  isString(error.message) ||
+  (isObject(error.types) && !Object.values(error.types).some(isObject));
 
 /**
  * Displays the validation error for a single field.
@@ -60,16 +65,13 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
 
   const fieldError: FieldError | undefined = name
     ? get(errors, name)
-    : isString(errors.type) || (isFieldArray && !isEmptyObject(errors))
-      ? (errors as FieldError)
-      : undefined;
-  const hasOwnError =
-    fieldError && (fieldError.type || fieldError.message || fieldError.types);
+    : (errors as FieldError);
   const error =
-    (isFieldArray && !hasOwnError && fieldError && fieldError.root) ||
-    fieldError;
+    isFieldArray && fieldError && !hasOwnError(fieldError)
+      ? fieldError.root
+      : fieldError;
 
-  if (!error) {
+  if (!error || !hasOwnError(error)) {
     return null;
   }
 
