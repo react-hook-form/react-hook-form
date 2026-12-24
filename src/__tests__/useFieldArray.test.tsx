@@ -8232,4 +8232,44 @@ describe('nested field array with shouldUnregister when the parent rows are repl
     expect(methods.getValues()).toEqual({ orders: [] });
     expect(methods.control._names.array.has('orders.0.items')).toBe(false);
   });
+
+  it('should not change the default values when typing in a row with rules and shouldUnregister', async () => {
+    const App = () => {
+      const {
+        control,
+        register,
+        reset,
+        formState: { isDirty },
+      } = useForm({
+        defaultValues: { items: [{ name: 'a' }] },
+        shouldUnregister: true,
+      });
+      const { fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { maxLength: 5 },
+      });
+
+      return (
+        <>
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.name`)} />
+          ))}
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => reset()}>reset</button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'b' } });
+
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('a');
+  });
 });

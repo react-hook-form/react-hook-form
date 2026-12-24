@@ -583,7 +583,7 @@ export function createFormControl<
       const defaultValue: SetFieldValue<TFieldValues> = get(
         _formValues,
         name,
-        isUndefined(value) ? get(_defaultValues, name) : value,
+        isUndefined(value) ? cloneObject(get(_defaultValues, name)) : value,
       );
 
       const isEditedBeforeReady = !!ref && !_formState.isReady && isEdited(ref);
