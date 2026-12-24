@@ -2789,4 +2789,48 @@ describe('useController', () => {
       expect(await screen.findByText('pristine')).toBeVisible();
     },
   );
+
+  it('should not restore the initial field array rows on reset after the default values were reset to an empty array with shouldUnregister', async () => {
+    const App = () => {
+      const { control, reset } = useForm({
+        defaultValues: { list: [{ name: 'first' }] },
+        shouldUnregister: true,
+      });
+      const { fields, append } = useFieldArray({ control, name: 'list' });
+
+      return (
+        <>
+          {fields.map((item, index) => (
+            <Controller
+              key={item.id}
+              control={control}
+              name={`list.${index}.name`}
+              render={({ field }) => <input {...field} />}
+            />
+          ))}
+          <button type="button" onClick={() => reset({ list: [] })}>
+            clear
+          </button>
+          <button type="button" onClick={() => append({ name: 'new' })}>
+            append
+          </button>
+          <button type="button" onClick={() => reset()}>
+            reset
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    expect(screen.getByRole('textbox')).toHaveValue('new');
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    await act(async () => {});
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
 });

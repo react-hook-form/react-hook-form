@@ -2,6 +2,7 @@ import React from 'react';
 
 import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
+import getFieldArrayItemNames from './logic/getFieldArrayItemNames';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
@@ -263,28 +264,25 @@ export function useController<
     _shouldUnregister.current = shouldUnregister;
 
     if (control._options.shouldUnregister || shouldUnregister) {
-      const formDefaultValue = get(
-        shouldUnregister
-          ? control._defaultValues
-          : control._options.values || control._defaultValues,
-        name,
-        get(control._options.defaultValues, name),
-      );
       const value = cloneObject(
-        isUndefined(formDefaultValue)
-          ? _props.current.defaultValue
-          : formDefaultValue,
+        get(
+          shouldUnregister
+            ? control._defaultValues
+            : control._options.values || control._defaultValues,
+          name,
+          get(
+            control._options.defaultValues,
+            name,
+            _props.current.defaultValue,
+          ),
+        ),
       );
-      const isRowWithoutDefault = name
-        .split('.')
-        .some(
-          (_, index, path) =>
-            control._names.array.has(path.slice(0, index).join('.')) &&
-            isUndefined(
-              get(control._defaultValues, path.slice(0, index + 1).join('.')),
-            ),
-        );
-      if (!isRowWithoutDefault || !isUndefined(formDefaultValue)) {
+      const isAddedRow = getFieldArrayItemNames(
+        control._names.array,
+        name,
+      ).some((rowName) => isUndefined(get(control._defaultValues, rowName)));
+
+      if (!isAddedRow) {
         set(control._defaultValues, name, value);
       }
       if (isUndefined(get(control._formValues, name))) {
