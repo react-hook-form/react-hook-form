@@ -8153,3 +8153,83 @@ it('should not add an array row when a frozen controlled row re-renders after re
 
   expect(screen.getAllByRole('textbox')).toHaveLength(1);
 });
+
+describe('nested field array with shouldUnregister when the parent rows are replaced', () => {
+  type FormValues = {
+    orders: { items: { id: number; sku: string }[] }[];
+  };
+
+  let methods: UseFormReturn<FormValues>;
+  let isDirty: boolean;
+
+  function Items({ index }: { index: number }) {
+    const { fields } = useFieldArray({
+      control: methods.control,
+      name: `orders.${index}.items`,
+      keyName: 'key',
+    });
+
+    return fields.map((field, itemIndex) => (
+      <input
+        key={field.key}
+        {...methods.register(`orders.${index}.items.${itemIndex}.sku`)}
+      />
+    ));
+  }
+
+  function App() {
+    methods = useForm<FormValues>({
+      shouldUnregister: true,
+      defaultValues: { orders: [{ items: [{ id: 1, sku: 'a' }] }] },
+    });
+    isDirty = methods.formState.isDirty;
+    const { fields } = useFieldArray({
+      control: methods.control,
+      name: 'orders',
+    });
+
+    return fields.map((field, index) => <Items key={field.id} index={index} />);
+  }
+
+  it('should keep the values set with setValue', () => {
+    render(<App />);
+
+    const orders = [
+      {
+        items: [
+          { id: 2, sku: 'b' },
+          { id: 3, sku: 'c' },
+        ],
+      },
+    ];
+
+    act(() => methods.setValue('orders', orders));
+
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('textbox')
+        .map(({ value }) => value),
+    ).toEqual(['b', 'c']);
+    expect(methods.getValues()).toEqual({ orders });
+  });
+
+  it('should not be dirty after resetField', () => {
+    render(<App />);
+
+    act(() => methods.resetField('orders'));
+
+    expect(isDirty).toBe(false);
+    expect(methods.getValues()).toEqual({
+      orders: [{ items: [{ id: 1, sku: 'a' }] }],
+    });
+  });
+
+  it('should still unregister the nested field array of a removed row', () => {
+    render(<App />);
+
+    act(() => methods.setValue('orders', []));
+
+    expect(methods.getValues()).toEqual({ orders: [] });
+    expect(methods.control._names.array.has('orders.0.items')).toBe(false);
+  });
+});

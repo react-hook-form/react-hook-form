@@ -189,6 +189,7 @@ export function createFormControl<
   let _state = {
     action: false,
     actionArrayLengths: new Map<InternalFieldName, number>(),
+    fieldArrayOwners: new Map<InternalFieldName, object>(),
     fieldArrayVersion: 0,
     mount: false,
     watch: false,

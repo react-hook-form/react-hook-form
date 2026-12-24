@@ -136,6 +136,7 @@ export function useFieldArray<
     useResyncOnReconnect(getCurrentFieldArray);
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
+  const _owner = React.useRef({});
   const _rules = React.useRef({ control, name, rules });
 
   if (!disabled) {
@@ -163,6 +164,8 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+
+    control._state.fieldArrayOwners.set(name, _owner.current);
 
     if (_prevControl.current === control && _prevName.current === name) {
       resyncIfNeeded(true, getCurrentFieldArray, (fieldValues) => {
@@ -583,6 +586,7 @@ export function useFieldArray<
   }, [fields, name, control, disabled]);
 
   React.useEffect(() => {
+    const owner = _owner.current;
     const updateMounted = (name: InternalFieldName, value: boolean) => {
       const field: Field = get(control._fields, name);
       if (field && field._f) {
@@ -604,6 +608,12 @@ export function useFieldArray<
         return;
       }
 
+      const isOwner = control._state.fieldArrayOwners.get(name) === owner;
+
+      if (isOwner) {
+        control._state.fieldArrayOwners.delete(name);
+      }
+
       const shouldKeepFieldArrayValues = !(
         control._options.shouldUnregister || shouldUnregister
       );
@@ -613,6 +623,10 @@ export function useFieldArray<
           name,
           values: cloneObject(control._formValues) as TFieldValues,
         });
+      }
+
+      if (!shouldKeepFieldArrayValues && !isOwner) {
+        return;
       }
 
       if (
