@@ -2588,6 +2588,15 @@ export function createFormControl<
               set(_formValues, fieldName, value);
             }
           }
+        } else {
+          // An empty field array has no inputs that register its value again
+          for (const name of _names.array) {
+            const value = get(values, name);
+
+            if (Array.isArray(value) && !value.length) {
+              set(_formValues, name, []);
+            }
+          }
         }
       } else {
         _formValues = cloneObject(values) as TFieldValues;
