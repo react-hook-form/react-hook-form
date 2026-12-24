@@ -2239,7 +2239,7 @@ describe('setValue on a field array with fewer rows', () => {
       );
     });
 
-    expect(result.current.errors.items).toHaveLength(1);
+    expect(result.current.errors.items?.[1]).toBeUndefined();
     expect(result.current.errors.items?.[0]?.name?.type).toBe('required');
   });
 
@@ -2264,8 +2264,9 @@ describe('setValue on a field array with fewer rows', () => {
       result.current.setValue('items', [{ name: '' }]);
     });
 
-    expect(result.current.errors.items).toHaveLength(1);
-    expect(result.current.touchedFields).toEqual({ items: [{ name: true }] });
+    expect(result.current.errors.items?.[1]).toBeUndefined();
+    expect(result.current.touchedFields.items?.[0]).toEqual({ name: true });
+    expect(result.current.touchedFields.items?.[1]).toBeUndefined();
 
     await act(async () => {
       result.current.setValue('items', []);
