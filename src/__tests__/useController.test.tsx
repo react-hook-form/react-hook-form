@@ -2731,4 +2731,62 @@ describe('useController', () => {
       }),
     );
   });
+
+  it.each([
+    ['name', 'name'],
+    ['nested name', 'person.name'],
+  ] as const)(
+    'should keep the form pristine on reset when the %s of an existing field array row comes from the Controller defaultValue',
+    async (_, field) => {
+      const App = () => {
+        const {
+          control,
+          reset,
+          formState: { isDirty },
+        } = useForm<{
+          list: { name?: string; person?: { name: string } }[];
+        }>({
+          defaultValues: { list: [{}] },
+          shouldUnregister: true,
+        });
+        const { fields } = useFieldArray({ control, name: 'list' });
+
+        return (
+          <>
+            {fields.map((item, index) => (
+              <Controller
+                key={item.id}
+                control={control}
+                name={`list.${index}.${field}`}
+                defaultValue="John"
+                render={({ field }) => <input {...field} />}
+              />
+            ))}
+            <p>{isDirty ? 'dirty' : 'pristine'}</p>
+            <button type="button" onClick={() => reset()}>
+              reset
+            </button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+      await act(async () => {});
+
+      expect(screen.getByRole('textbox')).toHaveValue('John');
+      expect(screen.getByText('pristine')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'Jane' },
+      });
+      expect(await screen.findByText('dirty')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'John' },
+      });
+      expect(await screen.findByText('pristine')).toBeVisible();
+    },
+  );
 });

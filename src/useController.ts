@@ -275,7 +275,16 @@ export function useController<
           ? _props.current.defaultValue
           : formDefaultValue,
       );
-      if (!isArrayField || !isUndefined(formDefaultValue)) {
+      const isRowWithoutDefault = name
+        .split('.')
+        .some(
+          (_, index, path) =>
+            control._names.array.has(path.slice(0, index).join('.')) &&
+            isUndefined(
+              get(control._defaultValues, path.slice(0, index + 1).join('.')),
+            ),
+        );
+      if (!isRowWithoutDefault || !isUndefined(formDefaultValue)) {
         set(control._defaultValues, name, value);
       }
       if (isUndefined(get(control._formValues, name))) {
