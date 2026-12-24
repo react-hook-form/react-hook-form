@@ -190,6 +190,7 @@ export function createFormControl<
     action: false,
     actionArrayLengths: new Map<InternalFieldName, number>(),
     fieldArrayOwners: new Map<InternalFieldName, object>(),
+    fieldArrayTriggers: new Map<InternalFieldName, () => void>(),
     fieldArrayVersion: 0,
     mount: false,
     watch: false,
@@ -1386,10 +1387,10 @@ export function createFormControl<
     }
 
     if (isFieldArray) {
-      if (
-        !previousFormValues ||
-        !deepEqual(get(previousFormValues, name), cloneValue)
-      ) {
+      const shouldRenderRows =
+        !previousFormValues || !deepEqual(previous, cloneValue);
+
+      if (shouldRenderRows) {
         _subjects.array.next({
           name,
           values: skipClone ? _formValues : cloneObject(_formValues),
@@ -1410,20 +1411,14 @@ export function createFormControl<
       }
 
       if (options.shouldValidate) {
-        for (const fieldName of _names.mount) {
-          const fieldValue: SetFieldValue<TFieldValues> = get(
-            _formValues,
-            fieldName,
-          );
+        const validate = () =>
+          trigger(name, {
+            delayError: options.delayError,
+          } as TriggerConfig & { delayError?: boolean });
 
-          fieldName.startsWith(`${name}.`) &&
-            !isUndefined(fieldValue) &&
-            setFieldValue(fieldName, fieldValue, {}, true, true);
-        }
-
-        trigger(name, {
-          delayError: options.delayError,
-        } as TriggerConfig & { delayError?: boolean });
+        shouldRenderRows && _state.fieldArrayOwners.has(name)
+          ? _state.fieldArrayTriggers.set(name, validate)
+          : validate();
       }
     } else {
       const isEmpty =
@@ -2681,6 +2676,7 @@ export function createFormControl<
     _state.keepIsValid = !!keepStateOptions.keepIsValid;
     _state.action = false;
     _state.actionArrayLengths.clear();
+    _state.fieldArrayTriggers.clear();
     _dirtyFieldsStale = false;
 
     if (!keepStateOptions.keepErrors) {

@@ -2421,4 +2421,77 @@ describe('setValue on a field array with fewer rows', () => {
     expect(error?.name).toBeUndefined();
     expect(error?.tags?.[0]?.value?.type).toBe('required');
   });
+
+  it('should apply setValueAs the same way with and without shouldValidate', async () => {
+    const getName = async (shouldValidate: boolean) => {
+      let form: UseFormReturn<{ items: { name: string }[] }>;
+
+      const App = () => {
+        form = useForm({ defaultValues: { items: [{ name: 'a' }] } });
+        const { control, register } = form;
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return fields.map((field, index) => (
+          <input
+            key={field.id}
+            {...register(`items.${index}.name`, {
+              setValueAs: (value) => value + '!',
+            })}
+          />
+        ));
+      };
+
+      const { unmount } = render(<App />);
+
+      await act(async () => {
+        form.setValue('items', [{ name: 'b' }], { shouldValidate });
+      });
+
+      const name = form!.getValues('items.0.name');
+      unmount();
+      return name;
+    };
+
+    expect(await getName(false)).toBe('b!');
+    expect(await getName(true)).toBe('b!');
+  });
+
+  it.each(['setValue', 'setValues'])(
+    'should validate the rows added by %s',
+    async (method) => {
+      render(<NestedApp />);
+
+      const items = [
+        { name: 'a', tags: [] },
+        { name: '', tags: [{ value: '' }] },
+      ];
+
+      await act(async () => {
+        if (method === 'setValue') {
+          nestedForm.setValue('group.items', items, { shouldValidate: true });
+        } else {
+          nestedForm.setValues({ group: { items } }, { shouldValidate: true });
+        }
+      });
+
+      const errors = nestedForm.formState.errors.group?.items;
+
+      expect(errors?.[0]).toBeUndefined();
+      expect(errors?.[1]?.name?.type).toBe('required');
+      expect(errors?.[1]?.tags?.[0]?.value?.type).toBe('required');
+    },
+  );
+
+  it('should not validate the rows after a reset that follows setValue', async () => {
+    render(<NestedApp />);
+
+    await act(async () => {
+      nestedForm.setValue('group.items', [{ name: '', tags: [] }], {
+        shouldValidate: true,
+      });
+      nestedForm.reset();
+    });
+
+    expect(nestedForm.formState.errors).toEqual({});
+  });
 });

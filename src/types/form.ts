@@ -965,6 +965,7 @@ export type Control<
     action: boolean;
     actionArrayLengths: Map<InternalFieldName, number>;
     fieldArrayOwners: Map<InternalFieldName, object>;
+    fieldArrayTriggers: Map<InternalFieldName, () => void>;
     fieldArrayVersion: number;
     watch: boolean;
   };
