@@ -1135,6 +1135,53 @@ export function createFormControl<
       ),
     );
 
+  const setInputValue = (fieldReference: Field['_f'], value: unknown) => {
+    const fieldValue =
+      isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
+        ? ''
+        : value;
+
+    if (isMultipleSelect(fieldReference.ref)) {
+      const selectedValues = new Set<unknown>(
+        isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
+      );
+
+      for (const optionRef of fieldReference.ref.options) {
+        optionRef.selected = selectedValues.has(optionRef.value);
+      }
+    } else if (fieldReference.refs) {
+      if (isCheckBoxInput(fieldReference.ref)) {
+        const selectedValues = Array.isArray(fieldValue)
+          ? new Set(fieldValue)
+          : undefined;
+
+        fieldReference.refs.forEach((checkboxRef) => {
+          if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
+            if (selectedValues) {
+              checkboxRef.checked =
+                !isUndefined(checkboxRef.value) &&
+                selectedValues.has(checkboxRef.value);
+            } else {
+              checkboxRef.checked =
+                fieldValue === checkboxRef.value || !!fieldValue;
+            }
+          }
+        });
+      } else {
+        fieldReference.refs.forEach(
+          (radioRef: HTMLInputElement) =>
+            (radioRef.checked = radioRef.value === fieldValue),
+        );
+      }
+    } else if (isFileInput(fieldReference.ref)) {
+      fieldReference.ref.value = '';
+    } else {
+      fieldReference.ref.value = fieldValue;
+    }
+
+    return fieldValue;
+  };
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1153,58 +1200,22 @@ export function createFormControl<
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
 
-        fieldValue =
-          isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
-            ? ''
-            : value;
+        fieldValue = setInputValue(fieldReference, value);
 
-        if (isMultipleSelect(fieldReference.ref)) {
-          const selectedValues = new Set<unknown>(
-            isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
-          );
-
-          for (const optionRef of fieldReference.ref.options) {
-            optionRef.selected = selectedValues.has(optionRef.value);
-          }
-        } else if (fieldReference.refs) {
-          if (isCheckBoxInput(fieldReference.ref)) {
-            const selectedValues = Array.isArray(fieldValue)
-              ? new Set(fieldValue)
-              : undefined;
-
-            fieldReference.refs.forEach((checkboxRef) => {
-              if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
-                if (selectedValues) {
-                  checkboxRef.checked =
-                    !isUndefined(checkboxRef.value) &&
-                    selectedValues.has(checkboxRef.value);
-                } else {
-                  checkboxRef.checked =
-                    fieldValue === checkboxRef.value || !!fieldValue;
-                }
-              }
-            });
-          } else {
-            fieldReference.refs.forEach(
-              (radioRef: HTMLInputElement) =>
-                (radioRef.checked = radioRef.value === fieldValue),
-            );
-          }
-        } else if (isFileInput(fieldReference.ref)) {
-          fieldReference.ref.value = '';
-        } else {
-          fieldReference.ref.value = fieldValue;
-
-          if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
-            _subjects.state.next({
-              name,
-              values: skipClone
-                ? _formValues
-                : _hasValuesSubscriber(name)
-                  ? cloneObject(_formValues)
-                  : undefined,
-            });
-          }
+        if (
+          !fieldReference.refs &&
+          !fieldReference.ref.type &&
+          !skipRender &&
+          !skipValueRender
+        ) {
+          _subjects.state.next({
+            name,
+            values: skipClone
+              ? _formValues
+              : _hasValuesSubscriber(name)
+                ? cloneObject(_formValues)
+                : undefined,
+          });
         }
       }
     }
@@ -1346,6 +1357,19 @@ export function createFormControl<
     }
 
     if (isFieldArray) {
+      // Validation reads the inputs, which keep the previous row values until
+      // the next render.
+      !isValueUnchanged &&
+        iterateFieldsByAction(
+          _fields,
+          (ref, fieldName, _f) => {
+            !_names.array.has(fieldName) &&
+              !isFileInput(ref) &&
+              setInputValue(_f, get(_formValues, fieldName));
+          },
+          [name],
+        );
+
       if (
         !previousFormValues ||
         !deepEqual(get(previousFormValues, name), cloneValue)
