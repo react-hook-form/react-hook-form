@@ -44,6 +44,7 @@ export type Control<TFieldValues extends FieldValues = FieldValues, TContext = a
         mount: boolean;
         action: boolean;
         actionArrayLengths: Map<InternalFieldName, number>;
+        fieldArrayOwners: Map<InternalFieldName, object>;
         fieldArrayVersion: number;
         watch: boolean;
     };
@@ -1280,7 +1281,7 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 // Warnings were encountered during analysis:
 //
 // src/types/form.ts:600:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
-// src/types/form.ts:974:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:975:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:133:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:159:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
