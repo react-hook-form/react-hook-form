@@ -20,6 +20,7 @@ import isObject from '../utils/isObject';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
 import set from '../utils/set';
+import stringToPath from '../utils/stringToPath';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
@@ -290,6 +291,12 @@ export const scopeDefaultValue = (
         )
       : defaultValue;
 
+const getValidatingFlags = (flags: any, path: string) =>
+  stringToPath(path).reduce(
+    (flags, key) => (flags === true ? flags : flags && flags[key]),
+    flags,
+  );
+
 export const scopeFormState = <T extends Record<string, any>>(
   formState: T,
   scope: Scope | undefined,
@@ -325,22 +332,19 @@ export const scopeFormState = <T extends Record<string, any>>(
               pick(scope, control._defaultValues),
             );
           case 'isValidating': {
-            if (scope.isItem) {
-              const rows = get(formState.validatingFields, scope.path);
+            const flags = getValidatingFlags(
+              formState.validatingFields,
+              scope.path,
+            );
+            const items =
+              scope.isItem && Array.isArray(flags) ? flags : [flags];
 
-              return (
-                rows === true ||
-                (Array.isArray(rows) &&
-                  rows.some(
-                    (row) =>
-                      row === true ||
-                      scope.entries!.some(([, name]) => get(row, name)),
-                  ))
-              );
-            }
-
-            const validating = pick(scope, formState.validatingFields);
-            return !!validating && !isEmptyObject(validating);
+            return items.some((item) =>
+              (scope.entries || [['', '']]).some(([, name]) => {
+                const itemFlags = getValidatingFlags(item, name);
+                return !!itemFlags && !isEmptyObject(itemFlags);
+              }),
+            );
           }
           case 'defaultValues':
           case 'values':

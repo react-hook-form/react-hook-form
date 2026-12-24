@@ -13,7 +13,13 @@ import { ErrorMessage } from '../errorMessage';
 import { FieldArray } from '../fieldArray';
 import { createFormControl } from '../logic/createFormControl';
 import { scopeFormState } from '../logic/createSelect';
-import type { Control, FormSelection, FormState } from '../types';
+import type {
+  Control,
+  FieldPath,
+  FormSelection,
+  FormState,
+  UseFormReturn,
+} from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
@@ -2719,6 +2725,77 @@ describe('select', () => {
       expect(items.formState.isValidating).toBe(true);
       await validation;
       expect(items.formState.isValidating).toBe(false);
+    });
+
+    describe('when validating a path related to the selection', () => {
+      type Values = {
+        rows: { name: string; details: { name: string; price: number } }[];
+      };
+      type Form = UseFormReturn<Values>;
+
+      const expectValidating = async (
+        select: (form: Form) => { formState: { isValidating: boolean } },
+        name: FieldPath<Values>,
+        expected: boolean,
+      ) => {
+        const form = createFormControl<Values>();
+        const selection = select(form as unknown as Form);
+
+        form.register(name, { validate: async () => true });
+        expect(selection.formState.isValidating).toBe(false);
+
+        const validation = form.trigger(name);
+        expect(selection.formState.isValidating).toBe(expected);
+        await validation;
+
+        expect(selection.formState.isValidating).toBe(false);
+      };
+
+      it.each<[FieldPath<Values>]>([
+        ['rows'],
+        ['rows.1'],
+        ['rows.1.name'],
+        ['rows.1.details.name'],
+      ])('should track %s with whole items selected', async (name) => {
+        await expectValidating(
+          (form) => form.select('rows').select(['']),
+          name,
+          true,
+        );
+        await expectValidating(
+          (form) => form.select('rows').select([{ item: '' }]),
+          name,
+          true,
+        );
+      });
+
+      it.each<[FieldPath<Values>, boolean]>([
+        ['rows', true],
+        ['rows.1', true],
+        ['rows.1.details', true],
+        ['rows.1.details.name', true],
+        ['rows.1.details.price', false],
+        ['rows.1.name', false],
+      ])(
+        'should track %s as %s with a nested field selected',
+        async (name, expected) => {
+          await expectValidating(
+            (form) => form.select('rows').select([{ label: 'details.name' }]),
+            name,
+            expected,
+          );
+          await expectValidating(
+            (form) => form.select('rows.1').select({ label: 'details.name' }),
+            name,
+            expected,
+          );
+          await expectValidating(
+            (form) => form.select('rows.1.details.name'),
+            name,
+            expected,
+          );
+        },
+      );
     });
 
     it('should scope validate values in Controller rules', async () => {
