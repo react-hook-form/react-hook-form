@@ -2589,7 +2589,6 @@ export function createFormControl<
             }
           }
         } else {
-          // An empty field array has no inputs that register its value again
           for (const name of _names.array) {
             const value = get(values, name);
 
