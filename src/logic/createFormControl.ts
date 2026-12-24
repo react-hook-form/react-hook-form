@@ -1537,7 +1537,7 @@ export function createFormControl<
       }
 
       if (changeResetVersion === _versions.reset) {
-        fieldValue = get(_formValues, name, fieldValue);
+        fieldValue = get(_formValues, name);
       }
 
       const fieldState = updateTouchAndDirty(name, fieldValue, isBlurEvent);
@@ -2423,7 +2423,9 @@ export function createFormControl<
   ) => {
     if (
       _pendingDefaultValues &&
-      !(keepStateOptions.keepValues && keepStateOptions.keepDefaultValues)
+      formValues &&
+      !keepStateOptions.keepValues &&
+      !keepStateOptions.keepDefaultValues
     ) {
       _pendingDefaultValues.cancelled = true;
     }

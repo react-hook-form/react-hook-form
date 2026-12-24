@@ -2308,6 +2308,34 @@ describe('register', () => {
   });
 
   describe('when onChange or onBlur replaces the value with setValue', () => {
+    it('should not mark the field dirty when onChange clears it with setValue', () => {
+      let formState!: { dirtyFields: object };
+      let getValues!: () => { test?: string };
+      const App = () => {
+        const form = useForm<{ test?: string }>();
+        formState = form.formState;
+        getValues = form.getValues;
+
+        return (
+          <input
+            {...form.register('test', {
+              onChange: () => form.setValue('test', undefined),
+            })}
+          />
+        );
+      };
+
+      render(<App />);
+      formState.dirtyFields;
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+
+      expect(getValues().test).toBeUndefined();
+      expect(formState.dirtyFields).toEqual({});
+    });
+
     it.each([
       ['built-in validation', undefined],
       [

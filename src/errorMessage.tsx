@@ -61,9 +61,9 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
 
   const fieldError: FieldError | undefined = name
     ? get(errors, name)
-    : isEmptyObject(errors)
-      ? undefined
-      : (errors as FieldError);
+    : isString(errors.type) || (isFieldArray && !isEmptyObject(errors))
+      ? (errors as FieldError)
+      : undefined;
   // Check the shape, not the truthiness: a child field named `type`,
   // `message` or `types` puts an error object under that key.
   const hasError = (error?: FieldError) =>
@@ -73,7 +73,8 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
       (isObject(error.types) &&
         Object.values(error.types).every((value) => !isObject(value))));
   const error =
-    (isFieldArray && !hasError(fieldError) && fieldError?.root) || fieldError;
+    (isFieldArray && !hasError(fieldError) && fieldError && fieldError.root) ||
+    fieldError;
 
   // A name whose errors are all on its children (`user` when only
   // `user.firstName` failed, or `root` when only `root.server` was set) has no
@@ -82,7 +83,8 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     return null;
   }
 
-  const message = isString(error.message) ? error.message : '';
+  const message =
+    isString(error.type) || isString(error.message) ? error.message || '' : '';
 
   if (render) {
     return render({ message, messages: error.types }) as React.ReactElement;

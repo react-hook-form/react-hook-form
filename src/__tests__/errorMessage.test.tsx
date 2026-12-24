@@ -745,6 +745,75 @@ describe('ErrorMessage', () => {
     });
   });
 
+  describe('message values', () => {
+    it('passes a non-string message to render', () => {
+      const onRender = jest.fn(() => <span />);
+      const App = () => {
+        const { control, setError } = useForm<SimpleForm>();
+
+        React.useEffect(() => {
+          setError('name', {
+            type: 'custom',
+            message: { key: 'required' } as unknown as string,
+          });
+        }, [setError]);
+
+        return <ErrorMessage control={control} name="name" render={onRender} />;
+      };
+
+      render(<App />);
+
+      expect(onRender).toHaveBeenLastCalledWith({
+        message: { key: 'required' },
+        messages: undefined,
+      });
+    });
+
+    it('renders nothing for an empty name when the errors object is not an error', () => {
+      const App = () => {
+        const { control, setError } = useForm<SimpleForm>();
+
+        React.useEffect(() => {
+          setError('name', { type: 'custom', message: 'error' });
+        }, [setError]);
+
+        return (
+          <div data-testid="message">
+            <ErrorMessage control={control} name="" as="p" />
+          </div>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByTestId('message')).toBeEmptyDOMElement();
+    });
+
+    it('renders nothing for an empty name on an object selection', () => {
+      const App = () => {
+        const form = useForm<SimpleForm>();
+
+        React.useEffect(() => {
+          form.setError('nested.field', { type: 'custom', message: 'error' });
+        }, [form]);
+
+        return (
+          <div data-testid="message">
+            <ErrorMessage
+              control={form.select('nested').control}
+              name=""
+              as="p"
+            />
+          </div>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByTestId('message')).toBeEmptyDOMElement();
+    });
+  });
+
   describe('snapshot: prop matrix', () => {
     it('render correctly with no errors', () => {
       const Fixture = () => {
