@@ -2671,6 +2671,56 @@ describe('select', () => {
       },
     );
 
+    it('should only track validation of selected fields in a reshaped array', async () => {
+      const form = createFormControl<{
+        rows: { name: string; price: number }[];
+      }>();
+      const rows = form.select('rows').select([{ label: 'name' }]);
+      const names = form.select('rows').select(['name']);
+
+      form.register('rows.1.name', { validate: async () => true });
+      form.register('rows.1.price', { validate: async () => true });
+
+      expect(rows.formState.isValidating).toBe(false);
+
+      const priceValidation = form.trigger('rows.1.price');
+      expect(rows.formState.isValidating).toBe(false);
+      expect(names.formState.isValidating).toBe(false);
+      await priceValidation;
+
+      const nameValidation = form.trigger('rows.1.name');
+      expect(rows.formState.isValidating).toBe(true);
+      expect(names.formState.isValidating).toBe(true);
+      await nameValidation;
+
+      expect(rows.formState.isValidating).toBe(false);
+      expect(names.formState.isValidating).toBe(false);
+    });
+
+    it('should track validation of a whole row in a reshaped array', async () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      form.register('items.1', { validate: async () => true });
+
+      expect(items.formState.isValidating).toBe(false);
+      const validation = form.trigger('items.1');
+      expect(items.formState.isValidating).toBe(true);
+      await validation;
+      expect(items.formState.isValidating).toBe(false);
+    });
+
+    it('should track validation of the entire reshaped array', async () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      items.register({ validate: async () => true });
+
+      expect(items.formState.isValidating).toBe(false);
+      const validation = items.trigger();
+      expect(items.formState.isValidating).toBe(true);
+      await validation;
+      expect(items.formState.isValidating).toBe(false);
+    });
+
     it('should scope validate values in Controller rules', async () => {
       const validate = jest.fn(() => true);
       const { result } = renderHook(() => {
