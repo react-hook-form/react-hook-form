@@ -9,6 +9,7 @@ const knownFailures = [
   'getFieldState with field name supplied when input is primitive data type display error state',
   'React Compiler compatibility should refresh read methods called on the useForm return value',
   'React Compiler compatibility should refresh formState read from a spread copy of the useForm return value',
+  'React Compiler compatibility should refresh formState read from a form passed as a prop',
 ];
 
 const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

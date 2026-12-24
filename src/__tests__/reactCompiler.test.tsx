@@ -203,6 +203,30 @@ describe('React Compiler compatibility', () => {
     expect(await screen.findByText('has error: true')).toBeVisible();
   });
 
+  it('should refresh formState read from a form passed as a prop', async () => {
+    const Child = ({ form }: { form: UseFormReturn<FormValues> }) => (
+      <p>has error: {String(!!form.formState.errors.test)}</p>
+    );
+
+    const Form = () => {
+      const form = useForm<FormValues>({ defaultValues: { test: '' } });
+
+      return (
+        <form onSubmit={form.handleSubmit(() => {})}>
+          <input {...form.register('test', { required: true })} />
+          <button>submit</button>
+          <Child form={form} />
+        </form>
+      );
+    };
+
+    render(<Form />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('has error: true')).toBeVisible();
+  });
+
   it('should not loop when the methods object is an effect dependency', async () => {
     const onReset = jest.fn();
 

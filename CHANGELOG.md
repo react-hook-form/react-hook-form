@@ -40,6 +40,7 @@
   - `getValues(...)` and `getFieldState(name)` called in render
   - `watch` taken from `useFormContext()` or passed as a prop (`useForm().watch` works, because the compiler skips components that use it)
   - methods called through the whole `useForm()` object (`methods.getFieldState(...)`) or a copy of it (`{ ...methods }`), including when it is passed to a memoized child
+  - `formState` read from a whole `useForm()` object passed as a prop (`<Child form={form} />`): use `useFormState({ control: form.control })` in the child, or pass `formState={form.formState}`
 - `FormProvider` `form` prop: `<FormProvider form={methods}>`. Spreading (`{...methods}`) still works
 - `useFieldArray` support for arrays of primitives such as `string[]` and `number[]`, with `null` and `undefined` rows kept so indexes match the form values
 - `ResolverOptions.signal`: an `AbortSignal` passed to background `isValid` checks, aborted when a newer check starts or the form resets
