@@ -16,6 +16,7 @@ import type {
   GlobalError,
   UseFormSetError,
 } from '../../types';
+import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { FormProvider, useFormContext } from '../../useFormContext';
 
@@ -275,6 +276,40 @@ describe('setError', () => {
       type: 'custom',
       message: 'add another item',
     });
+  });
+
+  it('should reindex row errors when the field array root error is set first', () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ items: { name: string }[] }>({
+        defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { remove } = useFieldArray({
+        control: form.control,
+        name: 'items',
+      });
+      return { ...form, remove };
+    });
+
+    act(() => {
+      result.current.setError('items.root', {
+        type: 'manual',
+        message: 'Array error',
+      });
+      result.current.setError('items.1.name', {
+        type: 'required',
+        message: 'Name is required',
+      });
+    });
+
+    act(() => {
+      result.current.remove(0);
+    });
+
+    expect(result.current.getErrors('items.0.name')?.message).toBe(
+      'Name is required',
+    );
+    expect(result.current.getErrors('items.1.name')).toBeUndefined();
+    expect(result.current.getErrors('items.root')?.message).toBe('Array error');
   });
 
   it('allow sequential calls to set with child after ancestor', async () => {
