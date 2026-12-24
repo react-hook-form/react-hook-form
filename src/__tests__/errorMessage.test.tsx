@@ -620,30 +620,6 @@ describe('ErrorMessage', () => {
   });
 
   describe('names with only child errors', () => {
-    it('does not render an empty `as` element for a parent object', async () => {
-      const App = () => {
-        const {
-          register,
-          control,
-          handleSubmit,
-          formState: { errors },
-        } = useForm<{ user: { firstName: string } }>();
-        return (
-          <form onSubmit={handleSubmit(() => {})}>
-            <input {...register('user.firstName', { required: 'Required' })} />
-            <ErrorMessage control={control} name="user" as="p" />
-            <span>{errors.user && 'Invalid'}</span>
-            <button type="submit">Submit</button>
-          </form>
-        );
-      };
-
-      const { container } = render(<App />);
-      fireEvent.click(screen.getByRole('button'));
-      await screen.findByText('Invalid');
-      expect(container.querySelector('p')).toBeNull();
-    });
-
     it('does not call render for a parent object', async () => {
       const renderMessage = jest.fn(() => <p>message</p>);
       const App = () => {
@@ -673,7 +649,7 @@ describe('ErrorMessage', () => {
       expect(renderMessage).not.toHaveBeenCalled();
     });
 
-    it.each(['type', 'message', 'types'] as const)(
+    it.each(['firstName', 'type', 'message', 'types'] as const)(
       'does not render an empty `as` element for a parent object whose child field is named `%s`',
       async (child) => {
         const App = () => {

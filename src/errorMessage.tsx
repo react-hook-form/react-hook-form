@@ -1,6 +1,5 @@
 import React from 'react';
 
-import isEmptyObject from './utils/isEmptyObject';
 import isObject from './utils/isObject';
 import isString from './utils/isString';
 import type {
@@ -26,6 +25,11 @@ export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
       messages?: MultipleFieldErrors;
     }) => React.ReactNode;
   };
+
+const hasOwnError = (error: FieldError) =>
+  isString(error.type) ||
+  isString(error.message) ||
+  (isObject(error.types) && !Object.values(error.types).some(isObject));
 
 /**
  * Displays the validation error for a single field.
@@ -61,25 +65,13 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
 
   const fieldError: FieldError | undefined = name
     ? get(errors, name)
-    : isString(errors.type) || (isFieldArray && !isEmptyObject(errors))
-      ? (errors as FieldError)
-      : undefined;
-  // Check the shape, not the truthiness: a child field named `type`,
-  // `message` or `types` puts an error object under that key.
-  const hasError = (error?: FieldError) =>
-    !!error &&
-    (isString(error.type) ||
-      isString(error.message) ||
-      (isObject(error.types) &&
-        Object.values(error.types).every((value) => !isObject(value))));
+    : (errors as FieldError);
   const error =
-    (isFieldArray && !hasError(fieldError) && fieldError && fieldError.root) ||
-    fieldError;
+    isFieldArray && fieldError && !hasOwnError(fieldError)
+      ? fieldError.root
+      : fieldError;
 
-  // A name whose errors are all on its children (`user` when only
-  // `user.firstName` failed, or `root` when only `root.server` was set) has no
-  // message of its own, so render nothing instead of an empty `as` element.
-  if (!error || !hasError(error)) {
+  if (!error || !hasOwnError(error)) {
     return null;
   }
 
