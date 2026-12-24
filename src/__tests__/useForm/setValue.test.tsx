@@ -2269,6 +2269,50 @@ describe('setValue', () => {
       expect(errors).toEqual({});
     });
 
+    it('report errors for the new values when trigger is called right after', async () => {
+      render(<App row={validRow} />);
+
+      let isValid;
+
+      await act(async () => {
+        setValue('items', [invalidRow]);
+        isValid = await trigger('items');
+      });
+
+      expect(isValid).toBe(false);
+      expect(errors.items?.[0]?.name?.type).toBe('required');
+      expect(errors.items?.[0]?.amount?.type).toBe('min');
+      expect(errors.items?.[0]?.agree?.type).toBe('required');
+    });
+
+    it('not write to the replaced inputs', async () => {
+      render(<App row={invalidRow} />);
+
+      const input = screen.getByTestId('name') as HTMLInputElement;
+
+      await act(async () => {
+        setValue('items', [validRow], { shouldValidate: true });
+      });
+
+      expect(input).not.toBeInTheDocument();
+      expect(input.value).toBe('');
+    });
+
+    it('validate the inputs again once the new rows are rendered', async () => {
+      render(<App row={invalidRow} />);
+
+      await act(async () => setValue('items', [validRow]));
+
+      const input = screen.getByTestId('name') as HTMLInputElement;
+      input.value = '';
+
+      await act(async () => {
+        await trigger('items');
+      });
+
+      expect(errors.items?.[0]?.name?.type).toBe('required');
+    });
+
     it('report errors for the new values', async () => {
       render(<App row={validRow} />);
 

@@ -90,6 +90,7 @@ import isTraversable from '../utils/isTraversable';
 import isUndefined from '../utils/isUndefined';
 import isWeb from '../utils/isWeb';
 import live from '../utils/live';
+import noop from '../utils/noop';
 import set from '../utils/set';
 import stringToPath from '../utils/stringToPath';
 import unset from '../utils/unset';
@@ -382,10 +383,20 @@ export function createFormControl<
     }
   };
 
+  const _isPendingRow = (name: InternalFieldName) => {
+    for (const arrayName of _state.fieldArrayTriggers.keys()) {
+      if (name.startsWith(`${arrayName}.`)) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
   const _validatePendingRows = (name: InternalFieldName) => {
     for (const [arrayName, validate] of _state.fieldArrayTriggers) {
       if (name === arrayName || name.startsWith(`${arrayName}.`)) {
-        _state.fieldArrayTriggers.delete(arrayName);
+        _state.fieldArrayTriggers.set(arrayName, noop);
         validate();
       }
     }
@@ -1029,7 +1040,9 @@ export function createFormControl<
 
           const fieldVersion = _versions.fields;
           const fieldError = await validateField(
-            field as Field,
+            _isPendingRow(_f.name)
+              ? { _f: { ..._f, _c: true } }
+              : (field as Field),
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
@@ -1148,53 +1161,6 @@ export function createFormControl<
       ),
     );
 
-  const setInputValue = (fieldReference: Field['_f'], value: unknown) => {
-    const fieldValue =
-      isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
-        ? ''
-        : value;
-
-    if (isMultipleSelect(fieldReference.ref)) {
-      const selectedValues = new Set<unknown>(
-        isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
-      );
-
-      for (const optionRef of fieldReference.ref.options) {
-        optionRef.selected = selectedValues.has(optionRef.value);
-      }
-    } else if (fieldReference.refs) {
-      if (isCheckBoxInput(fieldReference.ref)) {
-        const selectedValues = Array.isArray(fieldValue)
-          ? new Set(fieldValue)
-          : undefined;
-
-        fieldReference.refs.forEach((checkboxRef) => {
-          if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
-            if (selectedValues) {
-              checkboxRef.checked =
-                !isUndefined(checkboxRef.value) &&
-                selectedValues.has(checkboxRef.value);
-            } else {
-              checkboxRef.checked =
-                fieldValue === checkboxRef.value || !!fieldValue;
-            }
-          }
-        });
-      } else {
-        fieldReference.refs.forEach(
-          (radioRef: HTMLInputElement) =>
-            (radioRef.checked = radioRef.value === fieldValue),
-        );
-      }
-    } else if (isFileInput(fieldReference.ref)) {
-      fieldReference.ref.value = '';
-    } else {
-      fieldReference.ref.value = fieldValue;
-    }
-
-    return fieldValue;
-  };
-
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1213,22 +1179,58 @@ export function createFormControl<
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
 
-        fieldValue = setInputValue(fieldReference, value);
+        fieldValue =
+          isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
+            ? ''
+            : value;
 
-        if (
-          !fieldReference.refs &&
-          !fieldReference.ref.type &&
-          !skipRender &&
-          !skipValueRender
-        ) {
-          _subjects.state.next({
-            name,
-            values: skipClone
-              ? _formValues
-              : _hasValuesSubscriber(name)
-                ? cloneObject(_formValues)
-                : undefined,
-          });
+        if (isMultipleSelect(fieldReference.ref)) {
+          const selectedValues = new Set<unknown>(
+            isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
+          );
+
+          for (const optionRef of fieldReference.ref.options) {
+            optionRef.selected = selectedValues.has(optionRef.value);
+          }
+        } else if (fieldReference.refs) {
+          if (isCheckBoxInput(fieldReference.ref)) {
+            const selectedValues = Array.isArray(fieldValue)
+              ? new Set(fieldValue)
+              : undefined;
+
+            fieldReference.refs.forEach((checkboxRef) => {
+              if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
+                if (selectedValues) {
+                  checkboxRef.checked =
+                    !isUndefined(checkboxRef.value) &&
+                    selectedValues.has(checkboxRef.value);
+                } else {
+                  checkboxRef.checked =
+                    fieldValue === checkboxRef.value || !!fieldValue;
+                }
+              }
+            });
+          } else {
+            fieldReference.refs.forEach(
+              (radioRef: HTMLInputElement) =>
+                (radioRef.checked = radioRef.value === fieldValue),
+            );
+          }
+        } else if (isFileInput(fieldReference.ref)) {
+          fieldReference.ref.value = '';
+        } else {
+          fieldReference.ref.value = fieldValue;
+
+          if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
+            _subjects.state.next({
+              name,
+              values: skipClone
+                ? _formValues
+                : _hasValuesSubscriber(name)
+                  ? cloneObject(_formValues)
+                  : undefined,
+            });
+          }
         }
       }
     }
@@ -1417,24 +1419,13 @@ export function createFormControl<
     }
 
     if (isFieldArray) {
-      // Validation reads the inputs, which keep the previous row values until
-      // the next render.
-      !isValueUnchanged &&
-        iterateFieldsByAction(
-          _fields,
-          (ref, fieldName, _f) => {
-            !_names.array.has(fieldName) &&
-              !isFileInput(ref) &&
-              setInputValue(_f, get(_formValues, fieldName));
-          },
-          [name],
-        );
-
       const shouldRenderRows =
         !previousFormValues || !deepEqual(previous, cloneValue);
+      const isPending = shouldRenderRows && _state.fieldArrayOwners.has(name);
+
+      isPending && _state.fieldArrayTriggers.set(name, noop);
 
       if (shouldRenderRows) {
-        _state.fieldArrayTriggers.delete(name);
         _subjects.array.next({
           name,
           values: skipClone ? _formValues : cloneObject(_formValues),
@@ -1460,7 +1451,7 @@ export function createFormControl<
             delayError: options.delayError,
           } as TriggerConfig & { delayError?: boolean });
 
-        if (shouldRenderRows && _state.fieldArrayOwners.has(name)) {
+        if (isPending) {
           _state.fieldArrayTriggers.set(name, validate);
         } else {
           validate();
