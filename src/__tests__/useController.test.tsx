@@ -11,6 +11,7 @@ import {
 import { Controller } from '../controller';
 import type { Control, FieldPath, FieldValues, UseFormReturn } from '../types';
 import { useController } from '../useController';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
@@ -2616,4 +2617,66 @@ describe('useController', () => {
       ),
     );
   });
+
+  it.each([
+    ['without', {}],
+    ['with', { defaultValue: 'prop' }],
+  ])(
+    'remove an appended field array row on reset %s a Controller defaultValue and shouldUnregister',
+    async (_, props) => {
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const {
+          control,
+          reset,
+          handleSubmit,
+          formState: { isDirty },
+        } = useForm({
+          defaultValues: { list: [{ name: 'first' }] },
+          shouldUnregister: true,
+        });
+        const { fields, append } = useFieldArray({ control, name: 'list' });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            {fields.map((item, index) => (
+              <Controller
+                key={item.id}
+                control={control}
+                name={`list.${index}.name`}
+                {...props}
+                render={({ field }) => <input {...field} />}
+              />
+            ))}
+            <p>{isDirty ? 'dirty' : 'pristine'}</p>
+            <button type="button" onClick={() => append({ name: 'second' })}>
+              append
+            </button>
+            <button type="button" onClick={() => reset()}>
+              reset
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+      expect(await screen.findByText('dirty')).toBeVisible();
+      expect(screen.getAllByRole('textbox')).toHaveLength(2);
+
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+      expect(screen.getAllByRole('textbox')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith({ list: [{ name: 'first' }] }),
+      );
+    },
+  );
 });

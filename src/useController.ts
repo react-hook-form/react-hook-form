@@ -262,20 +262,22 @@ export function useController<
     _shouldUnregister.current = shouldUnregister;
 
     if (control._options.shouldUnregister || shouldUnregister) {
-      const value = cloneObject(
-        get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
-          name,
-          get(
-            control._options.defaultValues,
-            name,
-            _props.current.defaultValue,
-          ),
-        ),
+      const formDefaultValue = get(
+        shouldUnregister
+          ? control._defaultValues
+          : control._options.values || control._defaultValues,
+        name,
+        get(control._options.defaultValues, name),
       );
-      set(control._defaultValues, name, value);
+      const value = cloneObject(
+        isUndefined(formDefaultValue)
+          ? _props.current.defaultValue
+          : formDefaultValue,
+      );
+      // An added field array row isn't part of the default values.
+      if (!isArrayField || !isUndefined(formDefaultValue)) {
+        set(control._defaultValues, name, value);
+      }
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
         control._subjects.state.next({ isDirty: control._getDirty() });
