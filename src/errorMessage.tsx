@@ -1,6 +1,7 @@
 import React from 'react';
 
 import isEmptyObject from './utils/isEmptyObject';
+import isObject from './utils/isObject';
 import isString from './utils/isString';
 import type {
   Control,
@@ -63,8 +64,14 @@ export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
     : isEmptyObject(errors)
       ? undefined
       : (errors as FieldError);
+  // Check the shape, not the truthiness: a child field named `type`,
+  // `message` or `types` puts an error object under that key.
   const hasError = (error?: FieldError) =>
-    !!error && !!(error.type || error.message || error.types);
+    !!error &&
+    (isString(error.type) ||
+      isString(error.message) ||
+      (isObject(error.types) &&
+        Object.values(error.types).every((value) => !isObject(value))));
   const error =
     (isFieldArray && !hasError(fieldError) && fieldError?.root) || fieldError;
 

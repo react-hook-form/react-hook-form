@@ -673,6 +673,52 @@ describe('ErrorMessage', () => {
       expect(renderMessage).not.toHaveBeenCalled();
     });
 
+    it.each(['type', 'message', 'types'] as const)(
+      'does not render an empty `as` element for a parent object whose child field is named `%s`',
+      async (child) => {
+        const App = () => {
+          const {
+            register,
+            control,
+            handleSubmit,
+            formState: { errors },
+          } = useForm<{ user: Record<typeof child, string> }>();
+          return (
+            <form onSubmit={handleSubmit(() => {})}>
+              <input {...register(`user.${child}`, { required: 'Required' })} />
+              <ErrorMessage control={control} name="user" as="p" />
+              <span>{errors.user && 'Invalid'}</span>
+              <button type="submit">Submit</button>
+            </form>
+          );
+        };
+
+        const { container } = render(<App />);
+        fireEvent.click(screen.getByRole('button'));
+        await screen.findByText('Invalid');
+        expect(container.querySelector('p')).toBeNull();
+      },
+    );
+
+    it('renders the error of a child field named `type`', async () => {
+      const App = () => {
+        const { register, control, handleSubmit } = useForm<{
+          user: { type: string };
+        }>();
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <input {...register('user.type', { required: 'Required' })} />
+            <ErrorMessage control={control} name="user.type" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect((await screen.findByText('Required')).tagName).toBe('P');
+    });
+
     it('does not render an empty `as` element for `root` when only `root.server` is set', () => {
       const App = () => {
         const { control, setError } = useForm<SimpleForm>();
