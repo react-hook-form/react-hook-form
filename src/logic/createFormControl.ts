@@ -1357,6 +1357,21 @@ export function createFormControl<
         });
       }
 
+      const previousRows = previousFormValues
+        ? get(previousFormValues, name)
+        : previousValue;
+      const rowCount = Array.isArray(cloneValue) ? cloneValue.length : 0;
+      const removedNames = Array.isArray(previousRows)
+        ? previousRows.slice(rowCount).map((_, i) => `${name}.${rowCount + i}`)
+        : [];
+
+      removedNames.length &&
+        unregister(removedNames as FieldPath<TFieldValues>[], {
+          keepValue: true,
+          keepDefaultValue: true,
+          keepDirty: true,
+        });
+
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
         _formState.isDirty = _getDirty(name, cloneValue);

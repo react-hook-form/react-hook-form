@@ -2190,3 +2190,121 @@ describe('setValue', () => {
     );
   });
 });
+
+describe('setValue on a field array with fewer rows', () => {
+  const setup = () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ items: { name: string }[] }>({
+        defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+      });
+      const { errors, touchedFields } = form.formState;
+      const { fields, append } = useFieldArray({
+        control: form.control,
+        name: 'items',
+      });
+
+      fields.forEach((_, index) =>
+        form.register(`items.${index}.name`, { required: true }),
+      );
+
+      return { ...form, errors, touchedFields, append };
+    });
+
+    return result;
+  };
+
+  it('should not validate the removed rows', async () => {
+    const result = setup();
+
+    await act(async () => {
+      result.current.setValue('items', [], { shouldValidate: true });
+    });
+
+    expect(result.current.errors).toEqual({});
+
+    await act(async () => {
+      result.current.append({ name: 'c' });
+    });
+
+    expect(result.current.errors).toEqual({});
+  });
+
+  it('should not validate the removed rows with setValues', async () => {
+    const result = setup();
+
+    await act(async () => {
+      result.current.setValues(
+        { items: [{ name: '' }] },
+        { shouldValidate: true },
+      );
+    });
+
+    expect(result.current.errors.items?.[1]).toBeUndefined();
+    expect(result.current.errors.items?.[0]?.name?.type).toBe('required');
+  });
+
+  it('should remove the errors and touched state of the removed rows', async () => {
+    const result = setup();
+
+    await act(async () => {
+      result.current.setValue('items.0.name', '', {
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+      result.current.setValue('items.1.name', '', {
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+    });
+
+    expect(result.current.errors.items).toHaveLength(2);
+    expect(result.current.touchedFields.items).toHaveLength(2);
+
+    await act(async () => {
+      result.current.setValue('items', [{ name: '' }]);
+    });
+
+    expect(result.current.errors.items?.[1]).toBeUndefined();
+    expect(result.current.touchedFields.items?.[0]).toEqual({ name: true });
+    expect(result.current.touchedFields.items?.[1]).toBeUndefined();
+
+    await act(async () => {
+      result.current.setValue('items', []);
+    });
+
+    expect(result.current.errors).toEqual({});
+  });
+
+  it.each(['setValue', 'setValues'])(
+    'should remove a manual error of a removed row without inputs with %s',
+    (method) => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ items: { name: string }[] }>({
+          defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+        });
+        useFieldArray({ control: form.control, name: 'items' });
+        return form;
+      });
+
+      act(() => {
+        result.current.setError('items.0.name', { type: 'manual' });
+        result.current.setError('items.1.name', { type: 'manual' });
+      });
+
+      act(() => {
+        if (method === 'setValue') {
+          result.current.setValue('items', [{ name: 'a' }]);
+        } else {
+          result.current.setValues({ items: [{ name: 'a' }] });
+        }
+      });
+
+      expect(result.current.getErrors('items.0.name')?.type).toBe('manual');
+      expect(result.current.getErrors('items.1.name')).toBeUndefined();
+
+      act(() => result.current.setValue('items', []));
+
+      expect(result.current.getErrors()).toEqual({});
+    },
+  );
+});
