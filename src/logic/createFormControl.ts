@@ -1316,28 +1316,13 @@ export function createFormControl<
     }
   };
 
-  const _clearRemovedFieldArrays = (
+  const _clearRemovedFieldArray = (
     name: InternalFieldName,
     previousValue: unknown,
-  ) => {
-    if (!isTraversable(previousValue)) {
-      return;
-    }
-
-    for (const [key, value] of Object.entries(previousValue as object)) {
-      const childName = `${name}.${key}`;
-
-      if (
-        _names.array.has(childName) &&
-        Array.isArray(value) &&
-        !Array.isArray(get(_formValues, childName))
-      ) {
-        _subjects.array.next({ name: childName, values: _formValues });
-      }
-
-      _clearRemovedFieldArrays(childName, value);
-    }
-  };
+  ) =>
+    Array.isArray(previousValue) &&
+    !Array.isArray(get(_formValues, name)) &&
+    _subjects.array.next({ name, values: _formValues });
 
   const _setValue = <
     TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -1415,8 +1400,17 @@ export function createFormControl<
       }
     }
 
-    if (!isValueUnchanged && _names.array.size) {
-      _clearRemovedFieldArrays(name, previousValue);
+    if (!isValueUnchanged && isTraversable(previousValue)) {
+      for (const arrayName of _names.array) {
+        arrayName.startsWith(`${name}.`) &&
+          _clearRemovedFieldArray(
+            arrayName,
+            get(
+              { previousValue },
+              `previousValue${arrayName.slice(name.length)}`,
+            ),
+          );
+      }
     }
 
     if (!isValueUnchanged && !skipStateEmit) {
@@ -1482,12 +1476,11 @@ export function createFormControl<
             true,
             previousFormValues,
           );
-        } else if (
-          _names.array.has(fieldName) &&
-          Array.isArray(get(previousFormValues, fieldName)) &&
-          !Array.isArray(get(_formValues, fieldName))
-        ) {
-          _subjects.array.next({ name: fieldName, values: _formValues });
+        } else if (_names.array.has(fieldName)) {
+          _clearRemovedFieldArray(
+            fieldName,
+            get(previousFormValues, fieldName),
+          );
         }
       }
 
