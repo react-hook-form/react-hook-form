@@ -10,7 +10,7 @@ import {
 
 import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
-import type { Control, UseFieldArrayReturn } from '../../types';
+import type { Control, UseFieldArrayReturn, UseFormReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { useWatch } from '../../useWatch';
@@ -2188,6 +2188,99 @@ describe('setValue', () => {
     expect(result.current.formState.errors.test?.root?.message).toBe(
       'required',
     );
+  });
+
+  describe('when validating the new rows of a field array', () => {
+    type FormValues = {
+      items: { name: string; amount: string; agree: boolean }[];
+    };
+
+    const invalidRow = { name: '', amount: '1', agree: false };
+    const validRow = { name: 'bill', amount: '10', agree: true };
+
+    let setValue: UseFormReturn<FormValues>['setValue'];
+    let trigger: UseFormReturn<FormValues>['trigger'];
+    let errors: UseFormReturn<FormValues>['formState']['errors'];
+
+    const App = ({ row }: { row: FormValues['items'][number] }) => {
+      const methods = useForm<FormValues>({ defaultValues: { items: [row] } });
+      const { control, register } = methods;
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      setValue = methods.setValue;
+      trigger = methods.trigger;
+      errors = methods.formState.errors;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <div key={field.id}>
+              <input
+                data-testid="name"
+                {...register(`items.${index}.name`, { required: true })}
+              />
+              <input
+                type="number"
+                data-testid="amount"
+                {...register(`items.${index}.amount`, { min: 5 })}
+              />
+              <input
+                type="checkbox"
+                data-testid="agree"
+                {...register(`items.${index}.agree`, { required: true })}
+              />
+            </div>
+          ))}
+        </form>
+      );
+    };
+
+    const expectRow = ({ name, amount, agree }: typeof validRow) => {
+      expect(screen.getByTestId('name')).toHaveValue(name);
+      expect(screen.getByTestId('amount')).toHaveValue(+amount);
+      expect((screen.getByTestId('agree') as HTMLInputElement).checked).toBe(
+        agree,
+      );
+    };
+
+    it('not report errors for the previous values with shouldValidate', async () => {
+      render(<App row={invalidRow} />);
+
+      await act(async () => {
+        setValue('items', [validRow], { shouldValidate: true });
+      });
+
+      expectRow(validRow);
+      expect(errors).toEqual({});
+    });
+
+    it('not report errors for the previous values when trigger is called right after', async () => {
+      render(<App row={invalidRow} />);
+
+      let isValid;
+
+      await act(async () => {
+        setValue('items', [validRow]);
+        isValid = await trigger('items');
+      });
+
+      expectRow(validRow);
+      expect(isValid).toBe(true);
+      expect(errors).toEqual({});
+    });
+
+    it('report errors for the new values', async () => {
+      render(<App row={validRow} />);
+
+      await act(async () => {
+        setValue('items', [invalidRow], { shouldValidate: true });
+      });
+
+      expectRow(invalidRow);
+      expect(errors.items?.[0]?.name?.type).toBe('required');
+      expect(errors.items?.[0]?.amount?.type).toBe('min');
+      expect(errors.items?.[0]?.agree?.type).toBe('required');
+    });
   });
 });
 
