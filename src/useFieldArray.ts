@@ -608,8 +608,6 @@ export function useFieldArray<
         return;
       }
 
-      // When setValue replaces the rows of a parent array, the nested array of
-      // the new row mounts before this cleanup runs and owns the name by now.
       const isOwner = control._state.fieldArrayOwners.get(name) === owner;
 
       if (isOwner) {
