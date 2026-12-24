@@ -90,6 +90,7 @@ import isTraversable from '../utils/isTraversable';
 import isUndefined from '../utils/isUndefined';
 import isWeb from '../utils/isWeb';
 import live from '../utils/live';
+import noop from '../utils/noop';
 import set from '../utils/set';
 import stringToPath from '../utils/stringToPath';
 import unset from '../utils/unset';
@@ -190,6 +191,7 @@ export function createFormControl<
     action: false,
     actionArrayLengths: new Map<InternalFieldName, number>(),
     fieldArrayOwners: new Map<InternalFieldName, object>(),
+    fieldArrayTriggers: new Map<InternalFieldName, () => void>(),
     fieldArrayVersion: 0,
     mount: false,
     watch: false,
@@ -381,6 +383,20 @@ export function createFormControl<
     }
   };
 
+  const _isPendingRow = (name: InternalFieldName) =>
+    [..._state.fieldArrayTriggers.keys()].some((arrayName) =>
+      name.startsWith(`${arrayName}.`),
+    );
+
+  const _validatePendingRows = (name: InternalFieldName) => {
+    for (const [arrayName, validate] of _state.fieldArrayTriggers) {
+      if (name === arrayName || name.startsWith(`${arrayName}.`)) {
+        _state.fieldArrayTriggers.set(arrayName, noop);
+        validate();
+      }
+    }
+  };
+
   const _setFieldArray: BatchFieldArrayUpdate = (
     name,
     values = [],
@@ -389,6 +405,8 @@ export function createFormControl<
     shouldSetValues = true,
     shouldUpdateFieldsAndState = true,
   ) => {
+    _validatePendingRows(name);
+
     if (args && method && !_options.disabled) {
       _state.action = true;
       _state.keepIsValid = false;
@@ -583,7 +601,9 @@ export function createFormControl<
       const defaultValue: SetFieldValue<TFieldValues> = get(
         _formValues,
         name,
-        isUndefined(value) ? get(_defaultValues, name) : value,
+        wasUnsetInFormValues && isUndefined(value)
+          ? cloneObject(get(_defaultValues, name))
+          : value,
       );
 
       const isEditedBeforeReady = !!ref && !_formState.isReady && isEdited(ref);
@@ -662,7 +682,6 @@ export function createFormControl<
     Pick<FormState<TFieldValues>, 'dirtyFields' | 'isDirty' | 'touchedFields'>
   > => {
     let shouldUpdateField = false;
-    let isPreviousDirty = false;
     const output: Partial<FormState<TFieldValues>> & { name: string } = {
       name,
     };
@@ -675,14 +694,15 @@ export function createFormControl<
         );
 
         if (_isTracked('isDirty')) {
-          isPreviousDirty = _formState.isDirty;
+          const isPreviousDirty = _formState.isDirty;
 
           _formState.isDirty = output.isDirty =
             !isCurrentFieldPristine || _getDirty();
           shouldUpdateField = isPreviousDirty !== output.isDirty;
         }
 
-        isPreviousDirty = !!get(_formState.dirtyFields, name);
+        const previousDirty = get(_formState.dirtyFields, name);
+        let dirtyFieldsChanged = !!previousDirty;
 
         if (isCurrentFieldPristine) {
           unset(_formState.dirtyFields, name);
@@ -701,10 +721,9 @@ export function createFormControl<
                 )
               : true;
 
+          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue);
           set(_formState.dirtyFields, name, dirtyValue);
         }
-
-        let didResyncDirtyFields = false;
 
         if (
           _dirtyFieldsStale ||
@@ -722,7 +741,7 @@ export function createFormControl<
           );
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
-            didResyncDirtyFields = true;
+            dirtyFieldsChanged = true;
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
           }
         }
@@ -730,9 +749,7 @@ export function createFormControl<
         output.dirtyFields = _formState.dirtyFields;
         shouldUpdateField =
           shouldUpdateField ||
-          (_isTracked('dirtyFields') &&
-            (didResyncDirtyFields ||
-              isPreviousDirty !== !isCurrentFieldPristine));
+          (_isTracked('dirtyFields') && dirtyFieldsChanged);
       }
 
       if (isBlurEvent) {
@@ -1017,7 +1034,9 @@ export function createFormControl<
 
           const fieldVersion = _versions.fields;
           const fieldError = await validateField(
-            field as Field,
+            _isPendingRow(_f.name)
+              ? { _f: { ..._f, _c: true } }
+              : (field as Field),
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
@@ -1340,30 +1359,51 @@ export function createFormControl<
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
+
+    if (!isFieldArray && !previousFormValues) {
+      _validatePendingRows(name);
+    }
 
     if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneValue);
     }
 
-    if (isFieldArray) {
-      if (
-        !previousFormValues ||
-        !deepEqual(get(previousFormValues, name), cloneValue)
-      ) {
-        _subjects.array.next({
-          name,
-          values: skipClone ? _formValues : cloneObject(_formValues),
-        });
-      }
+    const previous = previousFormValues
+      ? get(previousFormValues, name)
+      : previousValue;
 
-      const previousRows = previousFormValues
-        ? get(previousFormValues, name)
-        : previousValue;
-      const rowCount = Array.isArray(cloneValue) ? cloneValue.length : 0;
-      const removedNames = Array.isArray(previousRows)
-        ? previousRows.slice(rowCount).map((_, i) => `${name}.${rowCount + i}`)
-        : [];
+    if (isTraversable(previous)) {
+      const removedNames: InternalFieldName[] = [];
+
+      for (const arrayName of _names.array) {
+        const isCurrent = arrayName === name;
+
+        if (!isCurrent && !arrayName.startsWith(`${name}.`)) {
+          continue;
+        }
+
+        const previousRows = isCurrent
+          ? previous
+          : get({ previous }, `previous${arrayName.slice(name.length)}`);
+
+        if (!Array.isArray(previousRows)) {
+          continue;
+        }
+
+        const rows = get(_formValues, arrayName);
+        const rowCount = Array.isArray(rows) ? rows.length : 0;
+
+        for (let index = rowCount; index < previousRows.length; index++) {
+          removedNames.push(`${arrayName}.${index}`);
+        }
+
+        if (!isValueUnchanged && !isCurrent) {
+          _state.fieldArrayTriggers.delete(arrayName);
+          _clearRemovedFieldArray(arrayName, previousRows);
+        }
+      }
 
       removedNames.length &&
         unregister(removedNames as FieldPath<TFieldValues>[], {
@@ -1371,6 +1411,29 @@ export function createFormControl<
           keepDefaultValue: true,
           keepDirty: true,
         });
+    }
+
+    if (isFieldArray) {
+      const shouldRenderRows =
+        !previousFormValues || !deepEqual(previous, cloneValue);
+      const validate = options.shouldValidate
+        ? () =>
+            trigger(name, {
+              delayError: options.delayError,
+            } as TriggerConfig & { delayError?: boolean })
+        : noop;
+      const isPending = shouldRenderRows && _state.fieldArrayOwners.has(name);
+
+      if (isPending) {
+        _state.fieldArrayTriggers.set(name, validate);
+      }
+
+      if (shouldRenderRows) {
+        _subjects.array.next({
+          name,
+          values: skipClone ? _formValues : cloneObject(_formValues),
+        });
+      }
 
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
@@ -1385,10 +1448,9 @@ export function createFormControl<
         }
       }
 
-      options.shouldValidate &&
-        trigger(name, {
-          delayError: options.delayError,
-        } as TriggerConfig & { delayError?: boolean });
+      if (!isPending) {
+        validate();
+      }
     } else {
       const isEmpty =
         (Array.isArray(cloneValue) && !cloneValue.length) ||
@@ -1413,19 +1475,20 @@ export function createFormControl<
           skipStateEmit,
           skipValueRender,
         );
-      }
-    }
 
-    if (!isValueUnchanged && isTraversable(previousValue)) {
-      for (const arrayName of _names.array) {
-        arrayName.startsWith(`${name}.`) &&
-          _clearRemovedFieldArray(
-            arrayName,
-            get(
-              { previousValue },
-              `previousValue${arrayName.slice(name.length)}`,
-            ),
+        if (
+          options.shouldDirty &&
+          !isValueUnchanged &&
+          isTraversable(get(_defaultValues, name)) &&
+          _isTracked('isDirty', 'dirtyFields')
+        ) {
+          dirtyState = updateTouchAndDirty(
+            name,
+            get(_formValues, name),
+            false,
+            true,
           );
+        }
       }
     }
 
@@ -1444,6 +1507,7 @@ export function createFormControl<
 
       _subjects.state.next({
         ...(watched && _formState),
+        ...dirtyState,
         name: emittedName,
         values,
       });
@@ -2658,6 +2722,7 @@ export function createFormControl<
     _state.keepIsValid = !!keepStateOptions.keepIsValid;
     _state.action = false;
     _state.actionArrayLengths.clear();
+    _state.fieldArrayTriggers.clear();
     _dirtyFieldsStale = false;
 
     if (!keepStateOptions.keepErrors) {

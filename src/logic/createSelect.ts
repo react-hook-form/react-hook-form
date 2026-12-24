@@ -20,6 +20,7 @@ import isObject from '../utils/isObject';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
 import set from '../utils/set';
+import stringToPath from '../utils/stringToPath';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
@@ -290,6 +291,14 @@ export const scopeDefaultValue = (
         )
       : defaultValue;
 
+const getValidatingFlags = (flags: any, path: string) =>
+  stringToPath(path).reduce(
+    (value, key) => (value === true ? true : has(value, key) && value[key]),
+    flags,
+  );
+
+const hasValidation = (flags: unknown) => !!flags && !isEmptyObject(flags);
+
 export const scopeFormState = <T extends Record<string, any>>(
   formState: T,
   scope: Scope | undefined,
@@ -325,8 +334,23 @@ export const scopeFormState = <T extends Record<string, any>>(
               pick(scope, control._defaultValues),
             );
           case 'isValidating': {
-            const validating = pick(scope, formState.validatingFields);
-            return !!validating && !isEmptyObject(validating);
+            const flags = getValidatingFlags(
+              formState.validatingFields,
+              scope.path,
+            );
+            const { entries } = scope;
+            if (!entries) {
+              return hasValidation(flags);
+            }
+
+            const matches = (item: unknown) =>
+              entries.some(([, name]) =>
+                hasValidation(getValidatingFlags(item, name)),
+              );
+
+            return scope.isItem && Array.isArray(flags)
+              ? flags.some(matches)
+              : matches(flags);
           }
           case 'defaultValues':
           case 'values':

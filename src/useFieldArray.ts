@@ -581,6 +581,13 @@ export function useFieldArray<
 
     control._names.focus = '';
 
+    const validate = control._state.fieldArrayTriggers.get(name);
+
+    if (validate) {
+      control._state.fieldArrayTriggers.delete(name);
+      validate();
+    }
+
     control._setValid();
     _actioned.current = false;
   }, [fields, name, control, disabled]);
@@ -612,6 +619,7 @@ export function useFieldArray<
 
       if (isOwner) {
         control._state.fieldArrayOwners.delete(name);
+        control._state.fieldArrayTriggers.delete(name);
       }
 
       const shouldKeepFieldArrayValues = !(
