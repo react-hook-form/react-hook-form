@@ -1346,6 +1346,45 @@ export function createFormControl<
       set(_formValues, name, cloneValue);
     }
 
+    const previous = previousFormValues
+      ? get(previousFormValues, name)
+      : previousValue;
+
+    if (isTraversable(previous)) {
+      const removedNames: InternalFieldName[] = [];
+
+      for (const arrayName of _names.array) {
+        if (arrayName === name || arrayName.startsWith(`${name}.`)) {
+          const previousRows = get(
+            { previous },
+            `previous${arrayName.slice(name.length)}`,
+          );
+          const rows = get(_formValues, arrayName);
+
+          if (Array.isArray(previousRows)) {
+            for (
+              let index = Array.isArray(rows) ? rows.length : 0;
+              index < previousRows.length;
+              index++
+            ) {
+              removedNames.push(`${arrayName}.${index}`);
+            }
+          }
+
+          !isValueUnchanged &&
+            arrayName !== name &&
+            _clearRemovedFieldArray(arrayName, previousRows);
+        }
+      }
+
+      removedNames.length &&
+        unregister(removedNames as FieldPath<TFieldValues>[], {
+          keepValue: true,
+          keepDefaultValue: true,
+          keepDirty: true,
+        });
+    }
+
     if (isFieldArray) {
       if (
         !previousFormValues ||
@@ -1356,21 +1395,6 @@ export function createFormControl<
           values: skipClone ? _formValues : cloneObject(_formValues),
         });
       }
-
-      const previousRows = previousFormValues
-        ? get(previousFormValues, name)
-        : previousValue;
-      const rowCount = Array.isArray(cloneValue) ? cloneValue.length : 0;
-      const removedNames = Array.isArray(previousRows)
-        ? previousRows.slice(rowCount).map((_, i) => `${name}.${rowCount + i}`)
-        : [];
-
-      removedNames.length &&
-        unregister(removedNames as FieldPath<TFieldValues>[], {
-          keepValue: true,
-          keepDefaultValue: true,
-          keepDirty: true,
-        });
 
       if (_isTracked('isDirty', 'dirtyFields') && options.shouldDirty) {
         _updateDirtyFields();
@@ -1385,10 +1409,22 @@ export function createFormControl<
         }
       }
 
-      options.shouldValidate &&
+      if (options.shouldValidate) {
+        for (const fieldName of _names.mount) {
+          const fieldValue: SetFieldValue<TFieldValues> = get(
+            _formValues,
+            fieldName,
+          );
+
+          fieldName.startsWith(`${name}.`) &&
+            !isUndefined(fieldValue) &&
+            setFieldValue(fieldName, fieldValue, {}, true, true);
+        }
+
         trigger(name, {
           delayError: options.delayError,
         } as TriggerConfig & { delayError?: boolean });
+      }
     } else {
       const isEmpty =
         (Array.isArray(cloneValue) && !cloneValue.length) ||
@@ -1413,19 +1449,6 @@ export function createFormControl<
           skipStateEmit,
           skipValueRender,
         );
-      }
-    }
-
-    if (!isValueUnchanged && isTraversable(previousValue)) {
-      for (const arrayName of _names.array) {
-        arrayName.startsWith(`${name}.`) &&
-          _clearRemovedFieldArray(
-            arrayName,
-            get(
-              { previousValue },
-              `previousValue${arrayName.slice(name.length)}`,
-            ),
-          );
       }
     }
 

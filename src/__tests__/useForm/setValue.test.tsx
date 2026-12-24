@@ -2349,4 +2349,76 @@ describe('setValue on a field array with fewer rows', () => {
 
     expect(callback).not.toHaveBeenCalled();
   });
+
+  type NestedForm = {
+    group: { items: { name: string; tags: { value: string }[] }[] };
+  };
+  let nestedForm: UseFormReturn<NestedForm>;
+
+  const Tags = ({ index }: { index: number }) => {
+    const { control, register } = nestedForm;
+    const name = `group.items.${index}.tags` as const;
+    const { fields } = useFieldArray({ control, name });
+
+    return fields.map((field, tagIndex) => (
+      <input
+        key={field.id}
+        {...register(`${name}.${tagIndex}.value`, { required: true })}
+      />
+    ));
+  };
+
+  const NestedApp = () => {
+    nestedForm = useForm<NestedForm>({
+      defaultValues: {
+        group: { items: [{ name: '', tags: [{ value: 'tag' }] }] },
+      },
+    });
+    nestedForm.formState.errors;
+    const { control, register } = nestedForm;
+    const { fields } = useFieldArray({ control, name: 'group.items' });
+
+    return fields.map((field, index) => (
+      <div key={field.id}>
+        <input {...register(`group.items.${index}.name`, { required: true })} />
+        <Tags index={index} />
+      </div>
+    ));
+  };
+
+  it.each(['array', 'parent'])(
+    'should not validate the removed rows of a nested field array when setting the %s',
+    async (target) => {
+      render(<NestedApp />);
+
+      const items = [{ name: 'a', tags: [] }];
+
+      await act(async () => {
+        if (target === 'array') {
+          nestedForm.setValue('group.items', items, { shouldValidate: true });
+        } else {
+          nestedForm.setValue('group', { items }, { shouldValidate: true });
+        }
+      });
+
+      expect(nestedForm.formState.errors).toEqual({});
+    },
+  );
+
+  it('should validate the new value of a row whose input was empty', async () => {
+    render(<NestedApp />);
+
+    await act(async () => {
+      nestedForm.setValue(
+        'group.items',
+        [{ name: 'a', tags: [{ value: '' }] }],
+        { shouldValidate: true },
+      );
+    });
+
+    const error = nestedForm.formState.errors.group?.items?.[0];
+
+    expect(error?.name).toBeUndefined();
+    expect(error?.tags?.[0]?.value?.type).toBe('required');
+  });
 });
