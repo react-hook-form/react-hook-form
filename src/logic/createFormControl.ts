@@ -1324,6 +1324,34 @@ export function createFormControl<
     !Array.isArray(get(_formValues, name)) &&
     _subjects.array.next({ name, values: _formValues });
 
+  const _trimFieldArray = (name: InternalFieldName, length: number) => {
+    const trim = (state: object) => {
+      const rows: any = get(state, name);
+      const removed = isTraversable(rows)
+        ? Object.keys(rows).filter((key) => +key >= length)
+        : [];
+
+      removed.forEach((key) => delete rows[key]);
+
+      if (Array.isArray(rows) && rows.length > length) {
+        rows.length = length;
+      }
+
+      return !!removed.length;
+    };
+
+    trim(_fields);
+    const isTouchedTrimmed = trim(_formState.touchedFields);
+
+    if (trim(_formState.errors)) {
+      unsetEmptyArray(_formState.errors, name);
+      _formState.errors = { ..._formState.errors };
+      return true;
+    }
+
+    return isTouchedTrimmed;
+  };
+
   const _setValue = <
     TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   >(
@@ -1353,6 +1381,22 @@ export function createFormControl<
         _subjects.array.next({
           name,
           values: skipClone ? _formValues : cloneObject(_formValues),
+        });
+      }
+
+      // The inputs of removed rows are still registered until the next render,
+      // so drop them here to not validate them or keep their state.
+      if (
+        _trimFieldArray(
+          name,
+          Array.isArray(cloneValue) ? cloneValue.length : 0,
+        ) &&
+        !skipStateEmit
+      ) {
+        _subjects.state.next({
+          name,
+          errors: _formState.errors,
+          touchedFields: _formState.touchedFields,
         });
       }
 
