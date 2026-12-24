@@ -5,6 +5,7 @@ import type { Subject, Subscription } from '../utils/createSubject';
 
 import type {
   ErrorOption,
+  FieldError,
   FieldErrors,
   FieldPathError,
   GlobalError,
@@ -372,17 +373,32 @@ export type ErrorNamespacePath =
   | 'form'
   | `form.${string}`;
 
+/**
+ * Path to the array-level error of a field array, which `useFieldArray`
+ * `rules` validation stores under `root`.
+ */
+export type FieldArrayRootErrorPath<TFieldValues extends FieldValues> =
+  `${FieldArrayPath<TFieldValues>}.root`;
+
+/** Path accepted by `setError`, `clearErrors` and `getErrors`. */
+export type FormErrorPath<TFieldValues extends FieldValues> =
+  | FieldPath<TFieldValues>
+  | FieldArrayRootErrorPath<TFieldValues>
+  | ErrorNamespacePath;
+
 /** Resolves the error type returned for a single `getErrors` path. */
 export type GetErrorsResult<
   TFieldValues extends FieldValues,
-  TName extends FieldPath<TFieldValues> | ErrorNamespacePath,
+  TName extends FormErrorPath<TFieldValues>,
 > = TName extends 'root'
   ? (Record<string, GlobalError> & GlobalError) | undefined
   : TName extends ErrorNamespacePath
     ? GlobalError | undefined
     : TName extends FieldPath<TFieldValues>
       ? FieldPathError<TFieldValues, TName> | undefined
-      : never;
+      : TName extends FieldArrayRootErrorPath<TFieldValues>
+        ? FieldError | undefined
+        : never;
 
 /** Gets currently stored form errors without subscribing or running validation. */
 export type UseFormGetErrors<TFieldValues extends FieldValues> = {
@@ -410,7 +426,7 @@ export type UseFormGetErrors<TFieldValues extends FieldValues> = {
    * const emailError = getErrors("email");
    * ```
    */
-  <TName extends FieldPath<TFieldValues> | ErrorNamespacePath>(
+  <TName extends FormErrorPath<TFieldValues>>(
     name: TName,
   ): GetErrorsResult<TFieldValues, TName>;
 
@@ -426,7 +442,7 @@ export type UseFormGetErrors<TFieldValues extends FieldValues> = {
    * const [emailError, nameError] = getErrors(["email", "name"]);
    * ```
    */
-  <TNames extends (FieldPath<TFieldValues> | ErrorNamespacePath)[]>(
+  <TNames extends FormErrorPath<TFieldValues>[]>(
     names: readonly [...TNames],
   ): {
     [K in keyof TNames]: GetErrorsResult<TFieldValues, TNames[K]>;
@@ -637,10 +653,9 @@ export type UseFormTrigger<TFieldValues extends FieldValues> = (
  */
 export type UseFormClearErrors<TFieldValues extends FieldValues> = (
   name?:
-    | FieldPath<TFieldValues>
-    | FieldPath<TFieldValues>[]
-    | readonly FieldPath<TFieldValues>[]
-    | ErrorNamespacePath,
+    | FormErrorPath<TFieldValues>
+    | FormErrorPath<TFieldValues>[]
+    | readonly FormErrorPath<TFieldValues>[],
 ) => void;
 
 /**
@@ -707,7 +722,7 @@ export type UseFormSetValues<TFieldValues extends FieldValues> = (
  * ```
  */
 export type UseFormSetError<TFieldValues extends FieldValues> = (
-  name: FieldPath<TFieldValues> | ErrorNamespacePath,
+  name: FormErrorPath<TFieldValues>,
   error: ErrorOption,
   options?: {
     shouldFocus: boolean;

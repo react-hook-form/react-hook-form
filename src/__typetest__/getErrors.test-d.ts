@@ -145,6 +145,33 @@ import { _ } from './__fixtures__';
     >;
   }
 
+  /** it should type a field array root path like `formState.errors` */
+  {
+    const actual = getErrors('items.root');
+    void actual;
+    void (_ as Expect<Equal<typeof actual, FieldError | undefined>>);
+    void (_ as Expect<
+      Equal<
+        typeof actual,
+        NonNullable<FieldErrors<FormValues>['items']>['root']
+      >
+    >);
+
+    const [itemsRoot, email] = getErrors(['items.root', 'email']);
+    void itemsRoot;
+    void email;
+    void (_ as Expect<Equal<typeof itemsRoot, FieldError | undefined>>);
+    void (_ as Expect<Equal<typeof email, FieldError | undefined>>);
+  }
+
+  /** it should reject a root error path for a field that is not a field array */
+  {
+    // @ts-expect-error `email` is not a field array
+    getErrors('email.root');
+    // @ts-expect-error `user` is not a field array
+    getErrors('user.root');
+  }
+
   /** it should preserve the flat error fallback for generic forms */
   {
     /* eslint-disable react-hooks/rules-of-hooks */
@@ -152,6 +179,17 @@ import { _ } from './__fixtures__';
     const fieldValues = useForm<FieldValues>().getErrors('anything');
     type _t1 = Expect<Equal<typeof loose, FieldError | undefined>>;
     type _t2 = Expect<Equal<typeof fieldValues, FieldError | undefined>>;
+  }
+
+  /** it should keep `.root` paths of generic forms resolving as before */
+  {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const loose = useForm<any>().getErrors('anything.root');
+    const fieldValues = useForm<FieldValues>().getErrors('anything.root');
+    void loose;
+    void fieldValues;
+    void (_ as Expect<Equal<typeof loose, GlobalError | undefined>>);
+    void (_ as Expect<Equal<typeof fieldValues, GlobalError | undefined>>);
   }
 
   /** it should reject an unknown field path */

@@ -1899,6 +1899,17 @@ export function createFormControl<
   const setError: UseFormSetError<TFieldValues> = (name, error, options) => {
     cancelDelayedErrorTree(name);
 
+    if (name.endsWith(`.${ROOT_ERROR_TYPE}`)) {
+      const arrayName = name.slice(0, name.lastIndexOf('.'));
+
+      if (
+        _names.array.has(arrayName) &&
+        isUndefined(get(_formState.errors, arrayName))
+      ) {
+        set(_formState.errors, arrayName, []);
+      }
+    }
+
     const field: Partial<Field> = get(_fields, name, { _f: {} });
     const ref = field._f && field._f.ref;
     const currentError: Partial<FieldError> =

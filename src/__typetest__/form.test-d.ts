@@ -261,6 +261,70 @@ const schema = z.object({
   }
 }
 
+/** {@link UseFormSetError} */ {
+  type FormValues = {
+    name: string;
+    user: { name: string };
+    items: { name: string; tags: { value: string }[] }[];
+  };
+
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const { setError } = useForm<FormValues>();
+
+  /** it should accept the root error path of a field array */ {
+    setError('items.root', { type: 'minLength', message: 'min' });
+    setError('items.0.tags.root', { type: 'minLength', message: 'min' });
+  }
+
+  /** it should reject a root error path for a field that is not a field array */ {
+    // @ts-expect-error `name` is not a field array
+    setError('name.root', { type: 'custom' });
+    // @ts-expect-error `user` is not a field array
+    setError('user.root', { type: 'custom' });
+    // @ts-expect-error unknown field array
+    setError('missing.root', { type: 'custom' });
+  }
+}
+
+/** {@link UseFormClearErrors} */ {
+  type FormValues = {
+    name: string;
+    user: { name: string };
+    items: { name: string; tags: { value: string }[] }[];
+  };
+
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const { clearErrors } = useForm<FormValues>();
+
+  /** it should accept the root error path of a field array */ {
+    clearErrors('items.root');
+    clearErrors('items.0.tags.root');
+  }
+
+  /** it should accept the root error path of a field array in a list of names */ {
+    clearErrors(['items.root', 'name']);
+    clearErrors(['items.0.tags.root', 'items.root'] as const);
+  }
+
+  /** it should accept error namespace paths in a list of names */ {
+    clearErrors(['root', 'root.server', 'form', 'form.custom']);
+    clearErrors(['root.server', 'name', 'items.root'] as const);
+  }
+
+  /** it should reject a root error path for a field that is not a field array */ {
+    // @ts-expect-error `name` is not a field array
+    clearErrors('name.root');
+    // @ts-expect-error `user` is not a field array
+    clearErrors('user.root');
+    // @ts-expect-error unknown field array
+    clearErrors('missing.root');
+    // @ts-expect-error `name` is not a field array
+    clearErrors(['name.root']);
+    // @ts-expect-error unknown field path
+    clearErrors(['root.server', 'missing']);
+  }
+}
+
 /** {@link UseFormSubscribe} */ {
   /** it should allow subscribing to submit state fields */ {
     /* eslint-disable react-hooks/rules-of-hooks */
