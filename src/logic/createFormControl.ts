@@ -2149,7 +2149,9 @@ export function createFormControl<
       ...(options.keepIsValidating
         ? {}
         : { isValidating: !isEmptyObject(_formState.validatingFields) }),
-      ...(_valuesSubscribers.size ? { values: cloneObject(_formValues) } : {}),
+      ...(!options.keepValue && _valuesSubscribers.size
+        ? { values: cloneObject(_formValues) }
+        : {}),
     });
 
     !options.keepIsValid && _setValid();

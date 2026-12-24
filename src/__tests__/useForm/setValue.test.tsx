@@ -2307,4 +2307,46 @@ describe('setValue on a field array with fewer rows', () => {
       expect(result.current.getErrors()).toEqual({});
     },
   );
+
+  it.each(['watch', 'subscribe'])(
+    'should call a %s callback once with the field array name when rows are removed',
+    (method) => {
+      const result = setup();
+      const callback = jest.fn();
+
+      if (method === 'watch') {
+        result.current.watch((_, { name }) => callback(name));
+      } else {
+        result.current.subscribe({
+          formState: { values: true },
+          callback: ({ name }) => callback(name),
+        });
+      }
+
+      act(() => result.current.setValue('items', [{ name: 'a' }]));
+
+      expect(callback.mock.calls).toEqual([['items']]);
+    },
+  );
+
+  it('should not call a subscriber of another field when rows are removed', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { title: '', items: [{ name: 'a' }] },
+      });
+      useFieldArray({ control: form.control, name: 'items' });
+      return form;
+    });
+    const callback = jest.fn();
+
+    result.current.subscribe({
+      name: 'title',
+      formState: { values: true },
+      callback,
+    });
+
+    act(() => result.current.setValue('items', []));
+
+    expect(callback).not.toHaveBeenCalled();
+  });
 });
