@@ -2787,6 +2787,30 @@ describe('setValue on a parent with shouldDirty', () => {
     });
   });
 
+  it.each([
+    ['a field changes', false, { title: 'new', tags: [{ name: 'a' }] }, 1],
+    ['a field changes', true, { title: 'new', tags: [{ name: 'a' }] }, 2],
+    ['a nested array is left out', true, { title: 'new' }, 3],
+    ['nothing changes', false, { title: 'x', tags: [{ name: 'a' }] }, 0],
+  ])(
+    'not add subscription callbacks when %s and values is %s',
+    (_, values, value, expectedCallbacks) => {
+      const result = setup({ title: 'x', tags: [{ name: 'a' }] });
+      const callback = jest.fn();
+
+      result.current.subscribe({
+        formState: { values, isDirty: true, dirtyFields: true },
+        callback,
+      });
+
+      act(() => {
+        result.current.setValue('group', value, { shouldDirty: true });
+      });
+
+      expect(callback).toHaveBeenCalledTimes(expectedCallbacks);
+    },
+  );
+
   it('not mark a nested array as dirty without shouldDirty', () => {
     const result = setup({ tags: [{ name: 'a' }] });
 

@@ -1365,6 +1365,7 @@ export function createFormControl<
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    let isDirtyStateChanged = false;
 
     if (!isFieldArray && !previousFormValues) {
       _validatePendingRows(name);
@@ -1482,32 +1483,20 @@ export function createFormControl<
           skipValueRender,
         );
 
-        // setFieldValues only visits the values that are present, so a nested
-        // array that was emptied (or a key that was removed) isn't marked as
-        // dirty yet. Recompute the parent dirty state and emit it only when it
-        // actually changed.
         if (
           options.shouldDirty &&
           !isValueUnchanged &&
           isTraversable(get(_defaultValues, name)) &&
           _isTracked('isDirty', 'dirtyFields')
         ) {
-          const previousIsDirty = _formState.isDirty;
-          const previousDirtyFields = cloneObject(_formState.dirtyFields);
+          const { isDirty } = _formState;
+          const dirtyFields = cloneObject(_formState.dirtyFields);
 
           updateTouchAndDirty(name, get(_formValues, name), false, true);
 
-          if (
-            !skipStateEmit &&
-            (previousIsDirty !== _formState.isDirty ||
-              !deepEqual(previousDirtyFields, _formState.dirtyFields))
-          ) {
-            _subjects.state.next({
-              name,
-              dirtyFields: _formState.dirtyFields,
-              isDirty: _formState.isDirty,
-            });
-          }
+          isDirtyStateChanged =
+            isDirty !== _formState.isDirty ||
+            !deepEqual(dirtyFields, _formState.dirtyFields);
         }
       }
     }
@@ -1527,6 +1516,10 @@ export function createFormControl<
 
       _subjects.state.next({
         ...(watched && _formState),
+        ...(isDirtyStateChanged && {
+          isDirty: _formState.isDirty,
+          dirtyFields: _formState.dirtyFields,
+        }),
         name: emittedName,
         values,
       });
