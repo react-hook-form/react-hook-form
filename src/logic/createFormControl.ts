@@ -2371,7 +2371,7 @@ export function createFormControl<
     };
 
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
-    if (get(_fields, name)) {
+    if (get(_fields, name) || _names.array.has(name)) {
       const callId = ++_versions.fields;
       _fieldVersions[name] = callId;
 

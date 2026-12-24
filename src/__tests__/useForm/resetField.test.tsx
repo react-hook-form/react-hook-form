@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 
+import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
@@ -1354,5 +1355,82 @@ describe('resetField', () => {
       '',
       '',
     ]);
+  });
+
+  it('clear the error of an empty field array', async () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: { value: string }[] }>({
+        defaultValues: { test: [] },
+      });
+      useFieldArray({ control: form.control, name: 'test' });
+      form.formState.errors;
+
+      return form;
+    });
+
+    act(() => result.current.setError('test', { message: 'add an item' }));
+
+    expect(result.current.formState.errors.test?.message).toBe('add an item');
+
+    act(() => result.current.resetField('test'));
+
+    expect(result.current.formState.errors.test).toBeUndefined();
+  });
+
+  it('update the rows of an empty field array with the provided defaultValue', async () => {
+    const { result } = renderHook(() => {
+      const form = useForm<{ test: { value: string }[] }>({
+        defaultValues: { test: [] },
+      });
+      const { fields } = useFieldArray({ control: form.control, name: 'test' });
+
+      return { ...form, fields, isDirty: form.formState.isDirty };
+    });
+
+    act(() =>
+      result.current.resetField('test', { defaultValue: [{ value: 'new' }] }),
+    );
+
+    expect(result.current.fields).toEqual([
+      { id: expect.any(String), value: 'new' },
+    ]);
+    expect(result.current.getValues()).toEqual({ test: [{ value: 'new' }] });
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('restore the rows of a field array emptied by setValue with shouldUnregister', async () => {
+    const App = () => {
+      const { control, register, resetField, setValue } = useForm<{
+        test: { value: string }[];
+      }>({
+        defaultValues: { test: [{ value: 'default' }] },
+        shouldUnregister: true,
+      });
+      const { fields } = useFieldArray({ control, name: 'test' });
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`test.${index}.value`)} />
+          ))}
+          <button type="button" onClick={() => setValue('test', [])}>
+            empty
+          </button>
+          <button type="button" onClick={() => resetField('test')}>
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'empty' }));
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    expect(await screen.findByRole('textbox')).toHaveValue('default');
   });
 });
