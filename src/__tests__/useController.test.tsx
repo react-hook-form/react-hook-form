@@ -11,6 +11,7 @@ import {
 import { Controller } from '../controller';
 import type { Control, FieldPath, FieldValues, UseFormReturn } from '../types';
 import { useController } from '../useController';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
@@ -2614,6 +2615,58 @@ describe('useController', () => {
         { address: { street: null } },
         expect.anything(),
       ),
+    );
+  });
+
+  it('submit the values set on a field array of Controllers with shouldUnregister', async () => {
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const { control, setValue, handleSubmit } = useForm({
+        defaultValues: { list: [{ name: 'old' }] },
+        shouldUnregister: true,
+      });
+      const { fields } = useFieldArray({ control, name: 'list' });
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          {fields.map((item, index) => (
+            <Controller
+              key={item.id}
+              control={control}
+              name={`list.${index}.name`}
+              render={({ field }) => <input {...field} />}
+            />
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setValue('list', [{ name: 'new' }, { name: 'second' }])
+            }
+          >
+            set
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'set' }));
+
+    expect(
+      screen
+        .getAllByRole('textbox')
+        .map((input) => (input as HTMLInputElement).value),
+    ).toEqual(['new', 'second']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        list: [{ name: 'new' }, { name: 'second' }],
+      }),
     );
   });
 });

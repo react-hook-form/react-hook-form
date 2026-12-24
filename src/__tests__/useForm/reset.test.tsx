@@ -5564,4 +5564,49 @@ describe('reset', () => {
       expect(control._names.array.has('items')).toBe(false);
     });
   });
+
+  it('keep the form pristine after resetting an empty field array with shouldUnregister', async () => {
+    type FormValues = { name: string; items: { value: string }[] };
+
+    const App = () => {
+      const {
+        register,
+        reset,
+        control,
+        handleSubmit,
+        formState: { isDirty },
+      } = useForm<FormValues>({
+        shouldUnregister: true,
+        defaultValues: { name: 'a', items: [] },
+      });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <form onSubmit={handleSubmit((data) => reset(data))}>
+          <input {...register('name')} />
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.value`)} />
+          ))}
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button>save</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'b' } });
+    screen.getByText('dirty');
+
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await screen.findByText('pristine');
+
+    fireEvent.change(input, { target: { value: 'c' } });
+    screen.getByText('dirty');
+
+    fireEvent.change(input, { target: { value: 'b' } });
+    screen.getByText('pristine');
+  });
 });
