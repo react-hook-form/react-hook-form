@@ -208,6 +208,7 @@ export type Field = {
         refs?: HTMLInputElement[];
         mount?: boolean;
         _c?: boolean;
+        _owner?: object;
     } & RegisterOptions;
 };
 
