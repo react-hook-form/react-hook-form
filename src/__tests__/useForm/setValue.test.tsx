@@ -2768,6 +2768,29 @@ describe('setValue on a parent with shouldDirty', () => {
     });
   });
 
+  it('should update dirtyFields when an already dirty parent loses rows', () => {
+    const result = setup({ title: 'x', tags: [{ name: 'a' }] });
+
+    act(() => {
+      result.current.setValue('group.title', 'new', { shouldDirty: true });
+    });
+    expect(result.current.dirtyFields).toEqual({ group: { title: true } });
+
+    act(() => {
+      result.current.setValue(
+        'group',
+        { title: 'new', tags: [] },
+        {
+          shouldDirty: true,
+        },
+      );
+    });
+
+    expect(result.current.dirtyFields).toEqual({
+      group: { title: true, tags: [{ name: true }] },
+    });
+  });
+
   it('keep the dirty state of each field in a row without a default value', () => {
     const result = setup({ tags: [] });
 

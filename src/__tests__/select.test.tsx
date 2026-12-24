@@ -13,13 +13,7 @@ import { ErrorMessage } from '../errorMessage';
 import { FieldArray } from '../fieldArray';
 import { createFormControl } from '../logic/createFormControl';
 import { scopeFormState } from '../logic/createSelect';
-import type {
-  Control,
-  FieldPath,
-  FormSelection,
-  FormState,
-  UseFormReturn,
-} from '../types';
+import type { Control, FieldPath, FormSelection, FormState } from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
@@ -2703,6 +2697,11 @@ describe('select', () => {
       expect(names.formState.isValidating).toBe(false);
     });
 
+    it('should ignore inherited properties of the validation flags', () => {
+      const form = createFormControl<{ toString: string }>();
+      expect(form.select('toString').formState.isValidating).toBe(false);
+    });
+
     it('should track validation of a whole row in a reshaped array', async () => {
       const form = createFormControl<FormValues>({ defaultValues });
       const items = form.select('items').select([{ label: 'name' }]);
@@ -2731,7 +2730,7 @@ describe('select', () => {
       type Values = {
         rows: { name: string; details: { name: string; price: number } }[];
       };
-      type Form = UseFormReturn<Values>;
+      type Form = ReturnType<typeof createFormControl<Values>>;
 
       const expectValidating = async (
         select: (form: Form) => { formState: { isValidating: boolean } },
@@ -2739,7 +2738,7 @@ describe('select', () => {
         expected: boolean,
       ) => {
         const form = createFormControl<Values>();
-        const selection = select(form as unknown as Form);
+        const selection = select(form);
 
         form.register(name, { validate: async () => true });
         expect(selection.formState.isValidating).toBe(false);

@@ -685,7 +685,6 @@ export function createFormControl<
     Pick<FormState<TFieldValues>, 'dirtyFields' | 'isDirty' | 'touchedFields'>
   > => {
     let shouldUpdateField = false;
-    let isPreviousDirty = false;
     const output: Partial<FormState<TFieldValues>> & { name: string } = {
       name,
     };
@@ -698,14 +697,15 @@ export function createFormControl<
         );
 
         if (_isTracked('isDirty')) {
-          isPreviousDirty = _formState.isDirty;
+          const isPreviousDirty = _formState.isDirty;
 
           _formState.isDirty = output.isDirty =
             !isCurrentFieldPristine || _getDirty();
           shouldUpdateField = isPreviousDirty !== output.isDirty;
         }
 
-        isPreviousDirty = !!get(_formState.dirtyFields, name);
+        const previousDirty = get(_formState.dirtyFields, name);
+        let dirtyFieldsChanged = !!previousDirty;
 
         if (isCurrentFieldPristine) {
           unset(_formState.dirtyFields, name);
@@ -724,10 +724,12 @@ export function createFormControl<
                 )
               : true;
 
+          dirtyFieldsChanged =
+            dirtyValue === true
+              ? previousDirty !== true
+              : !deepEqual(previousDirty, dirtyValue);
           set(_formState.dirtyFields, name, dirtyValue);
         }
-
-        let didResyncDirtyFields = false;
 
         if (
           _dirtyFieldsStale ||
@@ -745,7 +747,7 @@ export function createFormControl<
           );
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
-            didResyncDirtyFields = true;
+            dirtyFieldsChanged = true;
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
           }
         }
@@ -753,9 +755,7 @@ export function createFormControl<
         output.dirtyFields = _formState.dirtyFields;
         shouldUpdateField =
           shouldUpdateField ||
-          (_isTracked('dirtyFields') &&
-            (didResyncDirtyFields ||
-              isPreviousDirty !== !isCurrentFieldPristine));
+          (_isTracked('dirtyFields') && dirtyFieldsChanged);
       }
 
       if (isBlurEvent) {
@@ -1365,7 +1365,7 @@ export function createFormControl<
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
-    let isDirtyStateChanged = false;
+    let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
       _validatePendingRows(name);
@@ -1422,9 +1422,18 @@ export function createFormControl<
     if (isFieldArray) {
       const shouldRenderRows =
         !previousFormValues || !deepEqual(previous, cloneValue);
+      const validate = options.shouldValidate
+        ? () =>
+            trigger(name, {
+              delayError: options.delayError,
+            } as TriggerConfig & { delayError?: boolean })
+        : noop;
       const isPending = shouldRenderRows && _state.fieldArrayOwners.has(name);
 
-      isPending && _state.fieldArrayTriggers.set(name, noop);
+      // Pending rows must ignore stale input refs even without validation.
+      if (isPending) {
+        _state.fieldArrayTriggers.set(name, validate);
+      }
 
       if (shouldRenderRows) {
         _subjects.array.next({
@@ -1446,17 +1455,8 @@ export function createFormControl<
         }
       }
 
-      if (options.shouldValidate) {
-        const validate = () =>
-          trigger(name, {
-            delayError: options.delayError,
-          } as TriggerConfig & { delayError?: boolean });
-
-        if (isPending) {
-          _state.fieldArrayTriggers.set(name, validate);
-        } else {
-          validate();
-        }
+      if (!isPending) {
+        validate();
       }
     } else {
       const isEmpty =
@@ -1489,14 +1489,12 @@ export function createFormControl<
           isTraversable(get(_defaultValues, name)) &&
           _isTracked('isDirty', 'dirtyFields')
         ) {
-          const { isDirty } = _formState;
-          const dirtyFields = cloneObject(_formState.dirtyFields);
-
-          updateTouchAndDirty(name, get(_formValues, name), false, true);
-
-          isDirtyStateChanged =
-            isDirty !== _formState.isDirty ||
-            !deepEqual(dirtyFields, _formState.dirtyFields);
+          dirtyState = updateTouchAndDirty(
+            name,
+            get(_formValues, name),
+            false,
+            true,
+          );
         }
       }
     }
@@ -1516,10 +1514,7 @@ export function createFormControl<
 
       _subjects.state.next({
         ...(watched && _formState),
-        ...(isDirtyStateChanged && {
-          isDirty: _formState.isDirty,
-          dirtyFields: _formState.dirtyFields,
-        }),
+        ...dirtyState,
         name: emittedName,
         values,
       });

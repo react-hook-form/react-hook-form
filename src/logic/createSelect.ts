@@ -293,9 +293,11 @@ export const scopeDefaultValue = (
 
 const getValidatingFlags = (flags: any, path: string) =>
   stringToPath(path).reduce(
-    (flags, key) => (flags === true ? flags : flags && flags[key]),
+    (value, key) => (value === true ? true : has(value, key) && value[key]),
     flags,
   );
+
+const hasValidation = (flags: unknown) => !!flags && !isEmptyObject(flags);
 
 export const scopeFormState = <T extends Record<string, any>>(
   formState: T,
@@ -336,15 +338,19 @@ export const scopeFormState = <T extends Record<string, any>>(
               formState.validatingFields,
               scope.path,
             );
-            const items =
-              scope.isItem && Array.isArray(flags) ? flags : [flags];
+            const { entries } = scope;
+            if (!entries) {
+              return hasValidation(flags);
+            }
 
-            return items.some((item) =>
-              (scope.entries || [['', '']]).some(([, name]) => {
-                const itemFlags = getValidatingFlags(item, name);
-                return !!itemFlags && !isEmptyObject(itemFlags);
-              }),
-            );
+            const matches = (item: unknown) =>
+              entries.some(([, name]) =>
+                hasValidation(getValidatingFlags(item, name)),
+              );
+
+            return scope.isItem && Array.isArray(flags)
+              ? flags.some(matches)
+              : matches(flags);
           }
           case 'defaultValues':
           case 'values':
