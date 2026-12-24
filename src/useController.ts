@@ -274,7 +274,6 @@ export function useController<
           ? _props.current.defaultValue
           : formDefaultValue,
       );
-      // An added field array row isn't part of the default values.
       if (!isArrayField || !isUndefined(formDefaultValue)) {
         set(control._defaultValues, name, value);
       }
