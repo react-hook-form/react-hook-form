@@ -298,8 +298,6 @@ export function useController<
     }
   }, [control, name, isArrayField, shouldUnregister]);
 
-  // setValue on a field array replaces its rows. The layout effect of the new row
-  // runs before the cleanup of the old one, which must not unregister the field.
   useIsomorphicLayoutEffect(() => {
     const field: Field | undefined = get(control._fields, name);
 
