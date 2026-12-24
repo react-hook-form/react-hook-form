@@ -2538,6 +2538,223 @@ describe('useFieldArray', () => {
       },
     );
 
+    it.each([
+      ['setValue', 'null'],
+      ['setValue', 'an object without the array'],
+      ['setValues', 'null'],
+    ])(
+      'clear the displayed rows when %s sets the parent of a field array to %s',
+      async (method, parent) => {
+        let methods: UseFormReturn<{
+          group: { title: string; items?: { name: string }[] } | null;
+        }>;
+
+        const App = () => {
+          methods = useForm<{
+            group: { title: string; items?: { name: string }[] } | null;
+          }>({
+            defaultValues: {
+              group: { title: 'title', items: [{ name: 'old' }] },
+            },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+
+          return (
+            <form>
+              <input {...methods.register('group.title')} />
+              {fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...methods.register(`group.items.${index}.name`)}
+                />
+              ))}
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        expect(screen.getByDisplayValue('old')).toBeVisible();
+
+        const group = parent === 'null' ? null : { title: 'new title' };
+
+        act(() => {
+          if (method === 'setValue') {
+            methods.setValue('group', group);
+          } else {
+            methods.setValues({ group });
+          }
+        });
+
+        expect(methods.getValues('group.items')).toBeUndefined();
+        await waitFor(() =>
+          expect(screen.queryByDisplayValue('old')).not.toBeInTheDocument(),
+        );
+      },
+    );
+
+    it('clear the rows of a nested field array that setValue drops from a row', async () => {
+      type FormValues = {
+        group: { items: { name: string; tags?: { value: string }[] }[] };
+      };
+      let methods: UseFormReturn<FormValues>;
+
+      const Tags = () => {
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items.0.tags',
+        });
+
+        return <p>tags: {fields.length}</p>;
+      };
+
+      const App = () => {
+        methods = useForm<FormValues>({
+          defaultValues: {
+            group: { items: [{ name: 'item', tags: [{ value: 'tag' }] }] },
+          },
+        });
+
+        return <Tags />;
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('tags: 1')).toBeVisible();
+
+      act(() => methods.setValue('group', { items: [{ name: 'item' }] }));
+
+      expect(await screen.findByText('tags: 0')).toBeVisible();
+    });
+
+    it.each(['setValue', 'setValues'])(
+      'clear the rows of a nested field array when %s replaces the rows of its registered parent',
+      (method) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            items: { name: string; tags?: { value: string }[] }[];
+          }>({
+            defaultValues: {
+              items: [{ name: 'old', tags: [{ value: 'tag' }] }],
+            },
+          });
+          const { control } = methods;
+          const items = useFieldArray({ control, name: 'items' });
+          const tags = useFieldArray({ control, name: 'items.0.tags' });
+
+          return { ...methods, items, tags };
+        });
+
+        expect(result.current.tags.fields).toHaveLength(1);
+
+        act(() => {
+          if (method === 'setValue') {
+            result.current.setValue('items', [{ name: 'new' }]);
+          } else {
+            result.current.setValues({ items: [{ name: 'new' }] });
+          }
+        });
+
+        expect(result.current.items.fields).toEqual([
+          { id: expect.any(String), name: 'new' },
+        ]);
+        expect(result.current.tags.fields).toEqual([]);
+      },
+    );
+
+    it('not notify a field array that was already absent when setValues updates another field', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          group: { items?: { name: string }[] };
+        }>({
+          defaultValues: { title: '', group: {} },
+        });
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items',
+        });
+
+        return { ...methods, fields };
+      });
+
+      act(() => result.current.setValue('group', {}));
+
+      expect(result.current.getValues('group.items')).toBeUndefined();
+
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValues({ title: 'new', group: {} }));
+
+      expect(result.current.getValues('title')).toBe('new');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it.each([null, undefined])(
+      'notify a field array once when setValue sets it to %s through its parent',
+      (items) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            group: { items?: { name: string }[] | null };
+          }>({
+            defaultValues: { group: { items: [{ name: 'old' }] } },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+          methods.register('group.items.0.name');
+
+          return { ...methods, fields };
+        });
+        const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+        act(() => result.current.setValue('group', { items }));
+
+        expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+          'group.items',
+        ]);
+        expect(result.current.fields).toEqual([]);
+      },
+    );
+
+    it('only notify the field arrays that setValue removes', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          first: { items: { name: string }[] } | null;
+          second: { items: { name: string }[] };
+        }>({
+          defaultValues: {
+            title: '',
+            first: { items: [{ name: 'a' }] },
+            second: { items: [{ name: 'b' }] },
+          },
+        });
+        const { control } = methods;
+        const first = useFieldArray({ control, name: 'first.items' });
+        const second = useFieldArray({ control, name: 'second.items' });
+
+        return { ...methods, first, second };
+      });
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValue('title', 'new'));
+
+      expect(next).not.toHaveBeenCalled();
+
+      act(() => result.current.setValue('first', null));
+
+      expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+        'first.items',
+      ]);
+      expect(result.current.first.fields).toEqual([]);
+      expect(result.current.second.fields).toHaveLength(1);
+    });
+
     it.each(['isDirty', 'dirtyFields'])(
       'should set name to dirtyFieldRef if array field values are different with default value when formState.%s is defined',
       async (property) => {

@@ -1266,7 +1266,7 @@ export function createFormControl<
       const fieldName = name + '.' + fieldKey;
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
-      if (_names.array.has(fieldName)) {
+      if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
         _subjects.array.next({
           name: fieldName,
           values: skipClone ? _formValues : cloneObject(_formValues),
@@ -1315,6 +1315,14 @@ export function createFormControl<
           );
     }
   };
+
+  const _clearRemovedFieldArray = (
+    name: InternalFieldName,
+    previousValue: unknown,
+  ) =>
+    Array.isArray(previousValue) &&
+    !Array.isArray(get(_formValues, name)) &&
+    _subjects.array.next({ name, values: _formValues });
 
   const _setValue = <
     TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -1392,6 +1400,19 @@ export function createFormControl<
       }
     }
 
+    if (!isValueUnchanged && isTraversable(previousValue)) {
+      for (const arrayName of _names.array) {
+        arrayName.startsWith(`${name}.`) &&
+          _clearRemovedFieldArray(
+            arrayName,
+            get(
+              { previousValue },
+              `previousValue${arrayName.slice(name.length)}`,
+            ),
+          );
+      }
+    }
+
     if (!isValueUnchanged && !skipStateEmit) {
       const watched = isWatched(name, _names);
       const emittedName = _state.mount || watched ? name : undefined;
@@ -1454,6 +1475,11 @@ export function createFormControl<
             true,
             true,
             previousFormValues,
+          );
+        } else if (_names.array.has(fieldName)) {
+          _clearRemovedFieldArray(
+            fieldName,
+            get(previousFormValues, fieldName),
           );
         }
       }
