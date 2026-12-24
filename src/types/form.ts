@@ -964,6 +964,7 @@ export type Control<
     mount: boolean;
     action: boolean;
     actionArrayLengths: Map<InternalFieldName, number>;
+    fieldArrayOwners: Map<InternalFieldName, object>;
     fieldArrayVersion: number;
     watch: boolean;
   };
