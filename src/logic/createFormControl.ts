@@ -252,6 +252,8 @@ export function createFormControl<
     reset: 0,
     fields: 0,
     submit: 0,
+    schema: 0,
+    settledSchema: 0,
   };
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
@@ -282,6 +284,17 @@ export function createFormControl<
     }
   };
 
+  // Resolver passes can settle in a different order than they started, so an
+  // older one must not overwrite the isValid of a newer one.
+  const _isNewestSchema = (version: number) => {
+    if (version < _versions.settledSchema) {
+      return false;
+    }
+
+    _versions.settledSchema = version;
+    return true;
+  };
+
   const _setValid = async (shouldUpdateValid?: boolean) => {
     if (_state.keepIsValid) {
       return;
@@ -289,6 +302,7 @@ export function createFormControl<
     if (!_options.disabled && (_isTracked('isValid') || shouldUpdateValid)) {
       const callId = ++_versions.isValid;
       const resetVersion = _versions.reset;
+      const schemaVersion = _options.resolver ? ++_versions.schema : 0;
       let isValid: boolean;
       if (_options.resolver) {
         isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
@@ -305,6 +319,9 @@ export function createFormControl<
       }
       if (resetVersion !== _versions.reset) {
         return _setValid(shouldUpdateValid);
+      }
+      if (schemaVersion && !_isNewestSchema(schemaVersion)) {
+        return;
       }
       if (isValid !== _formState.isValid) {
         _subjects.state.next({
@@ -1693,6 +1710,7 @@ export function createFormControl<
 
       if (_options.resolver) {
         const resetVersion = _versions.reset;
+        const schemaVersion = ++_versions.schema;
         const { errors } = await _runSchema([name]);
 
         if (resetVersion !== _versions.reset) {
@@ -1724,7 +1742,9 @@ export function createFormControl<
         error = errorLookupResult.error;
         name = errorLookupResult.name;
 
-        isValid = isEmptyObject(errors);
+        isValid = _isNewestSchema(schemaVersion)
+          ? isEmptyObject(errors)
+          : undefined;
       } else {
         const resetVersion = _versions.reset;
         const validVersion = ++_versions.isValid;
@@ -1806,13 +1826,18 @@ export function createFormControl<
     const resetVersion = _versions.reset;
 
     if (_options.resolver) {
+      const schemaVersion = ++_versions.schema;
       const errors = await executeSchemaAndUpdateState(
         isUndefined(name) ? name : fieldNames,
       );
-      isValid = isEmptyObject(errors);
+      const hasNoErrors = isEmptyObject(errors);
       validationResult = name
         ? !fieldNames.some((name) => get(errors, name))
-        : isValid;
+        : hasNoErrors;
+      isValid =
+        resetVersion === _versions.reset && _isNewestSchema(schemaVersion)
+          ? hasNoErrors
+          : _formState.isValid;
     } else if (name) {
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);

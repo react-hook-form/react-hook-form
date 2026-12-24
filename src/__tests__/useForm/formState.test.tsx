@@ -661,6 +661,147 @@ describe('formState', () => {
         expect(screen.getByText('invalid')).toBeVisible();
       });
     });
+
+    describe('when resolver passes settle out of order', () => {
+      const passes: Array<{ values: string; resolve: () => void }> = [];
+
+      const settle = async (values: string) => {
+        const index = passes.findIndex((pass) => pass.values === values);
+
+        expect(index).toBeGreaterThan(-1);
+
+        await act(async () => {
+          passes.splice(index, 1)[0].resolve();
+        });
+      };
+
+      const App = () => {
+        const {
+          register,
+          setValue,
+          formState: { isValid },
+        } = useForm({
+          mode: 'onChange',
+          defaultValues: { a: '', b: '' },
+          resolver: ({ a, b }) =>
+            new Promise((resolve) => {
+              passes.push({
+                values: `${a}|${b}`,
+                resolve: () =>
+                  resolve(
+                    a && b
+                      ? { values: { a, b }, errors: {} }
+                      : {
+                          values: {},
+                          errors: {
+                            ...(a ? {} : { a: { type: 'required' } }),
+                            ...(b ? {} : { b: { type: 'required' } }),
+                          },
+                        },
+                  ),
+              });
+            }),
+        });
+
+        const options = { shouldValidate: true };
+
+        return (
+          <form>
+            <input data-testid="a" {...register('a')} />
+            <input data-testid="b" {...register('b')} />
+            <button type="button" onClick={() => setValue('a', '1', options)}>
+              set a
+            </button>
+            <button type="button" onClick={() => setValue('b', '1', options)}>
+              set b
+            </button>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const type = (id: string, value: string) =>
+        fireEvent.change(screen.getByTestId(id), { target: { value } });
+
+      beforeEach(() => {
+        passes.length = 0;
+      });
+
+      it('keep isValid true when the pass of an earlier change settles last', async () => {
+        render(<App />);
+        await settle('|');
+
+        type('a', '1');
+        type('b', '1');
+        await settle('1|1');
+
+        expect(screen.getByText('valid')).toBeVisible();
+
+        await settle('1|');
+
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('keep isValid false when the pass of an earlier change settles last', async () => {
+        render(<App />);
+        await settle('|');
+
+        type('a', '1');
+        await settle('1|');
+        type('b', '1');
+        type('a', '');
+        await settle('|1');
+        await settle('1|1');
+
+        expect(screen.getByText('invalid')).toBeVisible();
+      });
+
+      it('keep isValid true when the mount pass settles after a change', async () => {
+        render(<App />);
+
+        type('a', '1');
+        type('b', '1');
+        await settle('1|');
+        await settle('1|1');
+        await settle('|');
+
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('keep isValid true when the pass of an earlier setValue settles last', async () => {
+        render(<App />);
+        await settle('|');
+
+        fireEvent.click(screen.getByText('set a'));
+        fireEvent.click(screen.getByText('set b'));
+        await settle('1|1');
+        await settle('1|');
+
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+
+      it('still apply every pass when they settle in order', async () => {
+        render(<App />);
+        await settle('|');
+
+        type('a', '1');
+        type('b', '1');
+        type('b', '');
+        await settle('1|');
+
+        expect(screen.getByText('invalid')).toBeVisible();
+
+        await settle('1|1');
+        await settle('1|');
+
+        expect(screen.getByText('invalid')).toBeVisible();
+
+        type('b', '1');
+        await settle('1|1');
+
+        expect(screen.getByText('valid')).toBeVisible();
+      });
+    });
   });
 
   it('be a proxy object that returns undefined for unknown properties', () => {
