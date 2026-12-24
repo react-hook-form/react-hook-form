@@ -2693,6 +2693,34 @@ describe('useFieldArray', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+    it.each([null, undefined])(
+      'notify a field array once when setValue sets it to %s through its parent',
+      (items) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            group: { items?: { name: string }[] | null };
+          }>({
+            defaultValues: { group: { items: [{ name: 'old' }] } },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+          methods.register('group.items.0.name');
+
+          return { ...methods, fields };
+        });
+        const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+        act(() => result.current.setValue('group', { items }));
+
+        expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+          'group.items',
+        ]);
+        expect(result.current.fields).toEqual([]);
+      },
+    );
+
     it('only notify the field arrays that setValue removes', () => {
       const { result } = renderHook(() => {
         const methods = useForm<{

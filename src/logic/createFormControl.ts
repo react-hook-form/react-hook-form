@@ -1266,7 +1266,7 @@ export function createFormControl<
       const fieldName = name + '.' + fieldKey;
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
-      if (_names.array.has(fieldName)) {
+      if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
         _subjects.array.next({
           name: fieldName,
           values: skipClone ? _formValues : cloneObject(_formValues),
