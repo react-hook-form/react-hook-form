@@ -2274,4 +2274,37 @@ describe('setValue on a field array with fewer rows', () => {
 
     expect(result.current.errors).toEqual({});
   });
+
+  it.each(['setValue', 'setValues'])(
+    'should remove a manual error of a removed row without inputs with %s',
+    (method) => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ items: { name: string }[] }>({
+          defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+        });
+        useFieldArray({ control: form.control, name: 'items' });
+        return form;
+      });
+
+      act(() => {
+        result.current.setError('items.0.name', { type: 'manual' });
+        result.current.setError('items.1.name', { type: 'manual' });
+      });
+
+      act(() => {
+        if (method === 'setValue') {
+          result.current.setValue('items', [{ name: 'a' }]);
+        } else {
+          result.current.setValues({ items: [{ name: 'a' }] });
+        }
+      });
+
+      expect(result.current.getErrors('items.0.name')?.type).toBe('manual');
+      expect(result.current.getErrors('items.1.name')).toBeUndefined();
+
+      act(() => result.current.setValue('items', []));
+
+      expect(result.current.getErrors()).toEqual({});
+    },
+  );
 });

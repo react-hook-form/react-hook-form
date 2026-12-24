@@ -1357,10 +1357,13 @@ export function createFormControl<
         });
       }
 
+      const previousRows = previousFormValues
+        ? get(previousFormValues, name)
+        : previousValue;
       const rowCount = Array.isArray(cloneValue) ? cloneValue.length : 0;
-      const removedNames = Object.keys(field || {})
-        .filter((key) => +key >= rowCount)
-        .map((key) => `${name}.${key}`);
+      const removedNames = Array.isArray(previousRows)
+        ? previousRows.slice(rowCount).map((_, i) => `${name}.${rowCount + i}`)
+        : [];
 
       removedNames.length &&
         unregister(removedNames as FieldPath<TFieldValues>[], {
