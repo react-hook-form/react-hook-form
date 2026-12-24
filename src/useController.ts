@@ -2,6 +2,7 @@ import React from 'react';
 
 import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
+import getFieldArrayItemNames from './logic/getFieldArrayItemNames';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
@@ -276,7 +277,14 @@ export function useController<
           ),
         ),
       );
-      set(control._defaultValues, name, value);
+      const isAddedRow = getFieldArrayItemNames(
+        control._names.array,
+        name,
+      ).some((rowName) => isUndefined(get(control._defaultValues, rowName)));
+
+      if (!isAddedRow) {
+        set(control._defaultValues, name, value);
+      }
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
         control._subjects.state.next({ isDirty: control._getDirty() });

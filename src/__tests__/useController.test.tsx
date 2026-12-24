@@ -2618,6 +2618,68 @@ describe('useController', () => {
     );
   });
 
+  it.each([
+    ['without', {}],
+    ['with', { defaultValue: 'prop' }],
+  ])(
+    'remove an appended field array row on reset %s a Controller defaultValue and shouldUnregister',
+    async (_, props) => {
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const {
+          control,
+          reset,
+          handleSubmit,
+          formState: { isDirty },
+        } = useForm({
+          defaultValues: { list: [{ name: 'first' }] },
+          shouldUnregister: true,
+        });
+        const { fields, append } = useFieldArray({ control, name: 'list' });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            {fields.map((item, index) => (
+              <Controller
+                key={item.id}
+                control={control}
+                name={`list.${index}.name`}
+                {...props}
+                render={({ field }) => <input {...field} />}
+              />
+            ))}
+            <p>{isDirty ? 'dirty' : 'pristine'}</p>
+            <button type="button" onClick={() => append({ name: 'second' })}>
+              append
+            </button>
+            <button type="button" onClick={() => reset()}>
+              reset
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+      expect(await screen.findByText('dirty')).toBeVisible();
+      expect(screen.getAllByRole('textbox')).toHaveLength(2);
+
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+      expect(screen.getAllByRole('textbox')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith({ list: [{ name: 'first' }] }),
+      );
+    },
+  );
+
   it('submit the values set on a field array of Controllers with shouldUnregister', async () => {
     const onSubmit = jest.fn();
 
@@ -2668,5 +2730,107 @@ describe('useController', () => {
         list: [{ name: 'new' }, { name: 'second' }],
       }),
     );
+  });
+
+  it.each([
+    ['name', 'name'],
+    ['nested name', 'person.name'],
+  ] as const)(
+    'should keep the form pristine on reset when the %s of an existing field array row comes from the Controller defaultValue',
+    async (_, field) => {
+      const App = () => {
+        const {
+          control,
+          reset,
+          formState: { isDirty },
+        } = useForm<{
+          list: { name?: string; person?: { name: string } }[];
+        }>({
+          defaultValues: { list: [{}] },
+          shouldUnregister: true,
+        });
+        const { fields } = useFieldArray({ control, name: 'list' });
+
+        return (
+          <>
+            {fields.map((item, index) => (
+              <Controller
+                key={item.id}
+                control={control}
+                name={`list.${index}.${field}`}
+                defaultValue="John"
+                render={({ field }) => <input {...field} />}
+              />
+            ))}
+            <p>{isDirty ? 'dirty' : 'pristine'}</p>
+            <button type="button" onClick={() => reset()}>
+              reset
+            </button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+      await act(async () => {});
+
+      expect(screen.getByRole('textbox')).toHaveValue('John');
+      expect(screen.getByText('pristine')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'Jane' },
+      });
+      expect(await screen.findByText('dirty')).toBeVisible();
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'John' },
+      });
+      expect(await screen.findByText('pristine')).toBeVisible();
+    },
+  );
+
+  it('should not restore the initial field array rows on reset after the default values were reset to an empty array with shouldUnregister', async () => {
+    const App = () => {
+      const { control, reset } = useForm({
+        defaultValues: { list: [{ name: 'first' }] },
+        shouldUnregister: true,
+      });
+      const { fields, append } = useFieldArray({ control, name: 'list' });
+
+      return (
+        <>
+          {fields.map((item, index) => (
+            <Controller
+              key={item.id}
+              control={control}
+              name={`list.${index}.name`}
+              render={({ field }) => <input {...field} />}
+            />
+          ))}
+          <button type="button" onClick={() => reset({ list: [] })}>
+            clear
+          </button>
+          <button type="button" onClick={() => append({ name: 'new' })}>
+            append
+          </button>
+          <button type="button" onClick={() => reset()}>
+            reset
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    expect(screen.getByRole('textbox')).toHaveValue('new');
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    await act(async () => {});
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
