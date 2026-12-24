@@ -325,6 +325,20 @@ export const scopeFormState = <T extends Record<string, any>>(
               pick(scope, control._defaultValues),
             );
           case 'isValidating': {
+            if (scope.isItem) {
+              const rows = get(formState.validatingFields, scope.path);
+
+              return (
+                rows === true ||
+                (Array.isArray(rows) &&
+                  rows.some(
+                    (row) =>
+                      row === true ||
+                      scope.entries!.some(([, name]) => get(row, name)),
+                  ))
+              );
+            }
+
             const validating = pick(scope, formState.validatingFields);
             return !!validating && !isEmptyObject(validating);
           }
