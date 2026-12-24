@@ -745,6 +745,28 @@ describe('ErrorMessage', () => {
       });
     });
 
+    it('calls render for an error with a numeric type and no message', () => {
+      const App = () => {
+        const { control, setError } = useForm<SimpleForm>();
+
+        React.useEffect(() => {
+          setError('root.server', { type: 500 as unknown as string });
+        }, [setError]);
+
+        return (
+          <ErrorMessage
+            control={control}
+            name="root.server"
+            render={() => <p>Server error</p>}
+          />
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('Server error')).toBeVisible();
+    });
+
     it('renders nothing for an empty name when the errors object is not an error', () => {
       const App = () => {
         const { control, setError } = useForm<SimpleForm>();

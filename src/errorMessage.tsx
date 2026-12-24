@@ -28,6 +28,7 @@ export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
 
 const hasOwnError = (error: FieldError) =>
   isString(error.type) ||
+  typeof error.type === 'number' ||
   isString(error.message) ||
   (isObject(error.types) && !Object.values(error.types).some(isObject));
 
