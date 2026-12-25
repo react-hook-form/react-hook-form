@@ -2536,6 +2536,31 @@ export function createFormControl<
     }
   };
 
+  // a dirty row without a current value was removed by the user, so the
+  // incoming values must not bring it back
+  const _dropRemovedRows = (values: FieldValues) => {
+    for (const name of _names.array) {
+      const dirtyRows = get(_formState.dirtyFields, name);
+      const currentRows = get(_formValues, name);
+      const rows = get(values, name);
+
+      if (
+        Array.isArray(dirtyRows) &&
+        Array.isArray(currentRows) &&
+        Array.isArray(rows) &&
+        dirtyRows.length > currentRows.length
+      ) {
+        set(
+          values,
+          name,
+          rows.filter(
+            (_, index) => index < currentRows.length || !dirtyRows[index],
+          ),
+        );
+      }
+    }
+  };
+
   const _reset: UseFormReset<TFieldValues> = (
     formValues,
     keepStateOptions = {},
@@ -2565,6 +2590,8 @@ export function createFormControl<
 
     if (!keepStateOptions.keepValues) {
       if (keepStateOptions.keepDirtyValues) {
+        _dropRemovedRows(values);
+
         const fieldsToCheck = new Set([
           ..._names.mount,
           ...collectDirtyFieldNames(
@@ -2751,15 +2778,13 @@ export function createFormControl<
       dirtyFields: (isEmptyResetValues
         ? {}
         : keepStateOptions.keepDirtyValues
-          ? keepStateOptions.keepDefaultValues && _formValues
-            ? getDirtyFields(
-                _defaultValues,
-                _formValues,
-                undefined,
-                fieldRefs,
-                fieldArrayNames,
-              )
-            : _formState.dirtyFields
+          ? getDirtyFields(
+              _defaultValues,
+              _formValues,
+              undefined,
+              fieldRefs,
+              fieldArrayNames,
+            )
           : !keepStateOptions.keepValues &&
               keepStateOptions.keepDefaultValues &&
               formValues

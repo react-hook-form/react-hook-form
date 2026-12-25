@@ -13,6 +13,7 @@ import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FieldErrors,
+  UseFieldArrayReturn,
   UseFormProps,
   UseFormRegister,
   UseFormReturn,
@@ -4728,6 +4729,128 @@ describe('reset', () => {
         expect.anything(),
       ),
     );
+  });
+
+  describe('when a field array row is removed before reset with keepDirtyValues', () => {
+    type FormValues = { title: string; items: { name: string }[] };
+
+    const defaultValues = {
+      title: 'old',
+      items: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+    };
+
+    let methods: UseFormReturn<FormValues>;
+    let fieldArray: UseFieldArrayReturn<FormValues, 'items'>;
+
+    function App({ shouldUnregister }: { shouldUnregister?: boolean }) {
+      methods = useForm<FormValues>({ defaultValues, shouldUnregister });
+      fieldArray = useFieldArray({ control: methods.control, name: 'items' });
+
+      methods.formState.dirtyFields;
+
+      return (
+        <form>
+          <input {...methods.register('title')} />
+          {fieldArray.fields.map((field, index) => (
+            <input
+              key={field.id}
+              data-testid="row"
+              {...methods.register(`items.${index}.name`)}
+            />
+          ))}
+        </form>
+      );
+    }
+
+    const getRows = () =>
+      screen
+        .queryAllByTestId<HTMLInputElement>('row')
+        .map((input) => input.value);
+
+    it.each([false, true])(
+      'should not bring the row back with shouldUnregister %s',
+      (shouldUnregister) => {
+        render(<App shouldUnregister={shouldUnregister} />);
+
+        act(() => fieldArray.remove(1));
+        act(() =>
+          methods.reset(
+            { ...defaultValues, title: 'new' },
+            { keepDirtyValues: true },
+          ),
+        );
+
+        expect(getRows()).toEqual(['a', 'c']);
+        expect(methods.getValues()).toEqual({
+          title: 'new',
+          items: [{ name: 'a' }, { name: 'c' }],
+        });
+      },
+    );
+
+    it('should keep the array empty after every row is removed', () => {
+      render(<App />);
+
+      act(() => fieldArray.remove());
+      act(() => methods.reset(defaultValues, { keepDirtyValues: true }));
+
+      expect(getRows()).toEqual([]);
+      expect(methods.getValues('items')).toEqual([]);
+    });
+
+    it('should still add a row that is new in the reset values', () => {
+      render(<App />);
+
+      act(() => fieldArray.remove(2));
+      act(() =>
+        methods.reset(
+          { ...defaultValues, items: [...defaultValues.items, { name: 'd' }] },
+          { keepDirtyValues: true },
+        ),
+      );
+
+      expect(getRows()).toEqual(['a', 'b', 'd']);
+    });
+  });
+
+  it('should clear dirtyFields when reset with keepDirtyValues receives the current value', () => {
+    let methods: UseFormReturn<{ first: string; last: string }>;
+
+    function App() {
+      methods = useForm({ defaultValues: { first: '', last: '' } });
+      methods.formState.dirtyFields;
+      methods.formState.isDirty;
+
+      return (
+        <form>
+          <input {...methods.register('first')} placeholder="first" />
+          <input {...methods.register('last')} placeholder="last" />
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByPlaceholderText('first'), {
+      target: { value: 'bill' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('last'), {
+      target: { value: 'luo' },
+    });
+
+    act(() =>
+      methods.reset({ first: 'bill', last: '' }, { keepDirtyValues: true }),
+    );
+
+    expect(methods!.getValues()).toEqual({ first: 'bill', last: 'luo' });
+    expect(methods!.formState.dirtyFields).toEqual({ last: true });
+
+    act(() =>
+      methods.reset({ first: 'bill', last: 'luo' }, { keepDirtyValues: true }),
+    );
+
+    expect(methods!.formState.isDirty).toBe(false);
+    expect(methods!.formState.dirtyFields).toEqual({});
   });
 
   describe('when a row is missing from the new values and shouldUnregister is true', () => {
