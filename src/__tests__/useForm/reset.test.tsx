@@ -5786,4 +5786,60 @@ describe('reset', () => {
     fireEvent.change(input, { target: { value: 'b' } });
     screen.getByText('pristine');
   });
+
+  it.each([
+    ['the values prop', undefined],
+    ['reset with keepFieldsRef', { keepFieldsRef: true }],
+    ['reset with keepDirtyValues', { keepDirtyValues: true }],
+  ])(
+    'keep a field array that becomes empty with %s and shouldUnregister',
+    async (_, resetOptions) => {
+      type FormValues = { name: string; items: { value: string }[] };
+
+      const onValid = jest.fn();
+      const current: FormValues = { name: 'a', items: [{ value: '1' }] };
+      const next: FormValues = { name: 'a', items: [] };
+      let methods: UseFormReturn<FormValues>;
+
+      function App({ values }: { values: FormValues }) {
+        methods = useForm<FormValues>({
+          shouldUnregister: true,
+          ...(resetOptions ? { defaultValues: current } : { values }),
+        });
+        const { control, register, handleSubmit, formState } = methods;
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onValid(data))}>
+            <input {...register('name')} />
+            {fields.map((field, index) => (
+              <input key={field.id} {...register(`items.${index}.value`)} />
+            ))}
+            <p>{formState.isDirty ? 'dirty' : 'pristine'}</p>
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App values={current} />);
+
+      if (resetOptions) {
+        act(() => methods!.reset(next, resetOptions));
+      } else {
+        rerender(<App values={next} />);
+      }
+
+      const input = screen.getByRole('textbox');
+
+      fireEvent.change(input, { target: { value: 'b' } });
+      screen.getByText('dirty');
+
+      fireEvent.change(input, { target: { value: 'a' } });
+      screen.getByText('pristine');
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(onValid).toHaveBeenCalledWith(next));
+    },
+  );
 });
