@@ -2801,11 +2801,20 @@ export function createFormControl<
     const values = isFunction(formValues)
       ? formValues(_formValues)
       : formValues;
-    _formState.isSubmitting = false;
-    _reset(values, {
+    const resetOptions = {
       ..._options.resetOptions,
       ...keepStateOptions,
-    });
+    };
+    _formState.isSubmitting = false;
+    _reset(values, resetOptions);
+
+    if (
+      _state.mount &&
+      !resetOptions.keepValues &&
+      (resetOptions.keepFieldsRef || resetOptions.keepDirtyValues)
+    ) {
+      _setValid();
+    }
   };
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {

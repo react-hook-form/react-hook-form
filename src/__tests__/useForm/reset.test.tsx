@@ -13,6 +13,7 @@ import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FieldErrors,
+  UseFormProps,
   UseFormRegister,
   UseFormReturn,
 } from '../../types';
@@ -4432,6 +4433,78 @@ describe('reset', () => {
       });
 
       expect(input).toHaveFocus();
+    });
+  });
+
+  describe('isValid after a reset that keeps the fields', () => {
+    const resolver = async (values: { name: string }) =>
+      values.name
+        ? { values, errors: {} }
+        : { values: {}, errors: { name: { type: 'required' } } };
+
+    const setup = async (
+      name: string,
+      options: UseFormProps<{ name: string }> = {},
+    ) => {
+      const App = () => {
+        const {
+          register,
+          reset,
+          formState: { isValid },
+        } = useForm({ defaultValues: { name }, ...options });
+
+        methods = { reset };
+
+        return (
+          <form>
+            <input {...register('name', { required: !options.resolver })} />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      let methods: Pick<UseFormReturn<{ name: string }>, 'reset'>;
+
+      render(<App />);
+      await screen.findByText(name ? 'valid' : 'invalid');
+
+      return (...args: Parameters<typeof methods.reset>) =>
+        act(async () => methods.reset(...args));
+    };
+
+    describe.each([
+      ['rules', {}],
+      ['a resolver', { resolver }],
+      ['shouldUnregister', { shouldUnregister: true }],
+    ])('with %s', (_, options) => {
+      it.each([{ keepFieldsRef: true }, { keepDirtyValues: true }])(
+        'follow the new values with %j',
+        async (resetOptions) => {
+          const reset = await setup('', options);
+
+          await reset({ name: 'a' }, resetOptions);
+          expect(screen.getByText('valid')).toBeVisible();
+
+          await reset({ name: '' }, resetOptions);
+          expect(screen.getByText('invalid')).toBeVisible();
+        },
+      );
+    });
+
+    it('follow the new values when the option comes from resetOptions', async () => {
+      const reset = await setup('', { resetOptions: { keepFieldsRef: true } });
+
+      await reset({ name: 'a' });
+
+      expect(screen.getByText('valid')).toBeVisible();
+    });
+
+    it('stay the same with keepIsValid', async () => {
+      const reset = await setup('a');
+
+      await reset({ name: '' }, { keepFieldsRef: true, keepIsValid: true });
+
+      expect(screen.getByText('valid')).toBeVisible();
     });
   });
 
