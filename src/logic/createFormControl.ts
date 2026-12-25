@@ -2556,10 +2556,34 @@ export function createFormControl<
     const values = cloneUpdatedValues;
     const fieldRefs = _fields;
     const fieldArrayNames = _names.array;
+    const retainedArrays = new Set<InternalFieldName>();
 
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
 
     if (!keepStateOptions.keepDefaultValues) {
+      if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
+        for (const name of fieldArrayNames) {
+          if (!get(_formState.dirtyFields, name)) {
+            continue;
+          }
+
+          const previous = get(_defaultValues, name);
+          const current = get(_formValues, name);
+          const incoming = get(values, name);
+
+          if (
+            Array.isArray(previous) &&
+            Array.isArray(current) &&
+            Array.isArray(incoming) &&
+            current.length < previous.length &&
+            deepEqual(previous, incoming.slice(0, previous.length))
+          ) {
+            set(values, name, current.concat(incoming.slice(previous.length)));
+            retainedArrays.add(name);
+          }
+        }
+      }
+
       _defaultValues = updatedValues;
     }
 
@@ -2651,7 +2675,11 @@ export function createFormControl<
           keepStateOptions.keepDirtyValues
         ) {
           for (const name of _names.array) {
-            if (isNameInFieldArray(_names.array, name) && has(values, name)) {
+            if (
+              (retainedArrays.has(name) ||
+                isNameInFieldArray(_names.array, name)) &&
+              has(values, name)
+            ) {
               set(_formValues, name, get(values, name));
             }
           }

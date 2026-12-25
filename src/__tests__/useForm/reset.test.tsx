@@ -4730,6 +4730,110 @@ describe('reset', () => {
     );
   });
 
+  describe('reset with keepDirtyValues after removing a field array row', () => {
+    const a = { name: 'a' };
+    const b = { name: 'b', note: 'only on b' };
+    const c = { name: 'c' };
+    const d = { name: 'd' };
+    const e = { name: 'e' };
+    const items = [a, b, c];
+    type Values = { title: string; items: { name: string; note?: string }[] };
+
+    it.each([
+      { remove: 1, incoming: items, expected: [a, c] },
+      { remove: undefined, incoming: items, expected: [] },
+      { remove: 2, incoming: [a, b, c, d], expected: [a, b, d] },
+      { remove: 2, incoming: [a, b, d], expected: [a, b, d] },
+      { remove: 1, incoming: [a, c, d], expected: [a, c, d] },
+    ])(
+      'preserves the correct rows for %j',
+      ({ remove, incoming, expected }) => {
+        const { result } = renderHook(() => {
+          const form = useForm<Values>({
+            defaultValues: { title: 'old', items },
+          });
+          const array = useFieldArray({ control: form.control, name: 'items' });
+          return { form, array, dirtyFields: form.formState.dirtyFields };
+        });
+
+        act(() => result.current.array.remove(remove));
+        act(() =>
+          result.current.form.reset(
+            { title: 'new', items: incoming },
+            { keepDirtyValues: true },
+          ),
+        );
+
+        expect(result.current.form.getValues()).toStrictEqual({
+          title: 'new',
+          items: expected,
+        });
+        expect(result.current.array.fields.map(({ name }) => name)).toEqual(
+          expected.map(({ name }) => name),
+        );
+      },
+    );
+
+    it('registers the appended row at its shifted index', () => {
+      const rows = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+      let form: UseFormReturn<{ items: typeof rows }>;
+
+      function App() {
+        form = useForm({
+          defaultValues: { items: rows },
+          shouldUnregister: true,
+        });
+        const { fields, remove } = useFieldArray({
+          control: form.control,
+          name: 'items',
+        });
+        form.formState.dirtyFields;
+
+        return (
+          <>
+            {fields.map((field, index) => (
+              <input key={field.id} {...form.register(`items.${index}.name`)} />
+            ))}
+            <button onClick={() => remove(2)}>remove</button>
+          </>
+        );
+      }
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      act(() => form.reset({ items: [...rows, d] }, { keepDirtyValues: true }));
+
+      expect(screen.getAllByRole('textbox')[2]).toHaveValue('d');
+      expect(form!.getValues('items')).toEqual([rows[0], rows[1], d]);
+    });
+
+    it('keeps an appended row once across repeated refetches', () => {
+      const { result } = renderHook(() => {
+        const form = useForm({ defaultValues: { items } });
+        const array = useFieldArray({ control: form.control, name: 'items' });
+        return { form, array, dirtyFields: form.formState.dirtyFields };
+      });
+
+      act(() => result.current.array.remove(1));
+      for (const rows of [
+        [a, b, c, d],
+        [a, b, c, d],
+        [a, b, c, d, e],
+      ]) {
+        act(() =>
+          result.current.form.reset({ items: rows }, { keepDirtyValues: true }),
+        );
+      }
+
+      expect(result.current.form.getValues('items')).toStrictEqual([
+        a,
+        c,
+        d,
+        e,
+      ]);
+    });
+  });
+
   describe('when a row is missing from the new values and shouldUnregister is true', () => {
     type FormValues = { items: { name: string }[] };
 
