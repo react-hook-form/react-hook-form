@@ -3387,4 +3387,56 @@ describe('formState', () => {
       },
     );
   });
+
+  it('should clear validatingFields when the form becomes disabled during validation', async () => {
+    let form!: UseFormReturn<{ name: string }>;
+
+    const App = ({ disabled }: { disabled: boolean }) => {
+      form = useForm<{ name: string }>({
+        defaultValues: { name: '' },
+        disabled,
+      });
+      const { isValidating, validatingFields } = form.formState;
+
+      return (
+        <>
+          <input
+            {...form.register('name', {
+              validate: async () => {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                return true;
+              },
+            })}
+          />
+          <span data-testid="validating">
+            {String(isValidating)} {JSON.stringify(validatingFields)}
+          </span>
+        </>
+      );
+    };
+
+    const { rerender } = render(<App disabled={false} />);
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = form.trigger('name');
+    });
+
+    expect(screen.getByTestId('validating')).toHaveTextContent(
+      'true {"name":true}',
+    );
+
+    rerender(<App disabled={true} />);
+
+    await act(async () => {
+      await pending;
+    });
+
+    expect(form.formState.validatingFields).toEqual({});
+    expect(form.formState.isValidating).toBe(false);
+
+    rerender(<App disabled={false} />);
+
+    expect(screen.getByTestId('validating')).toHaveTextContent('false {}');
+  });
 });
