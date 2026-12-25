@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { DevTool } from '../devtools';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 
@@ -215,5 +216,74 @@ describe('DevTool', () => {
     open();
 
     expect(await screen.findByText('"updated"')).toBeVisible();
+  });
+
+  describe('field array errors', () => {
+    const FieldArrayApp = () => {
+      const { control, handleSubmit, register, setError } = useForm<{
+        items: { value: string }[];
+      }>({ defaultValues: { items: [] } });
+      const { append, fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { required: 'Add at least one item' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              {...register(`items.${index}.value`, {
+                required: 'Value is required',
+              })}
+            />
+          ))}
+          <button type="button" onClick={() => append({ value: '' })}>
+            append
+          </button>
+          <button
+            type="button"
+            onClick={() => setError('items', { message: 'Set on the array' })}
+          >
+            setError
+          </button>
+          <button>submit</button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    it('should show the root error of a field array', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Add at least one item')).toBeVisible();
+      expect(screen.getByText('required')).toBeVisible();
+    });
+
+    it('should show the error set on the field array name', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError' }));
+
+      expect(await screen.findByText('Set on the array')).toBeVisible();
+    });
+
+    it('should not mark a field array as invalid when only a row has an error', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Value is required')).toBeVisible();
+      expect(
+        screen.getByText('items.0.value').closest('details'),
+      ).toHaveAttribute('data-error');
+      expect(screen.getByText('items').closest('details')).not.toHaveAttribute(
+        'data-error',
+      );
+    });
   });
 });
