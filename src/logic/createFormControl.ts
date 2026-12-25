@@ -682,7 +682,7 @@ export function createFormControl<
     Pick<FormState<TFieldValues>, 'dirtyFields' | 'isDirty' | 'touchedFields'>
   > => {
     let shouldUpdateField = false;
-    const output: Partial<FormState<TFieldValues>> & { name: string } = {
+    const output: Partial<FormState<TFieldValues>> & { name?: string } = {
       name,
     };
 
@@ -742,6 +742,8 @@ export function createFormControl<
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;
+            // other fields changed too, so notify more than this field
+            output.name = undefined;
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
           }
         }
