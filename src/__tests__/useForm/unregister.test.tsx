@@ -48,6 +48,29 @@ describe('unregister', () => {
     expect(result.current.getValues()).toEqual({});
   });
 
+  it('clear native validation messages only for unregistered fields', async () => {
+    const { result } = renderHook(() =>
+      useForm({ shouldUseNativeValidation: true }),
+    );
+    const first = document.createElement('input');
+    const last = document.createElement('input');
+
+    result.current.register('first', { required: 'first required' }).ref(first);
+    result.current.register('last', { required: 'last required' }).ref(last);
+
+    await act(async () => {
+      await result.current.trigger('first');
+      await result.current.trigger('last');
+    });
+
+    expect(first.validationMessage).toBe('first required');
+
+    act(() => result.current.unregister('first'));
+
+    expect(first.checkValidity()).toBe(true);
+    expect(last.validationMessage).toBe('last required');
+  });
+
   it('unregister all inputs', async () => {
     const { result } = renderHook(() =>
       useForm<{
