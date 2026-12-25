@@ -103,6 +103,7 @@ import getEventValue from './getEventValue';
 import getFieldArrayItemNames from './getFieldArrayItemNames';
 import getFieldValue from './getFieldValue';
 import getFieldValueAs from './getFieldValueAs';
+import getProxyFormState from './getProxyFormState';
 import getResolverOptions from './getResolverOptions';
 import getRuleValue from './getRuleValue';
 import getValidationModes from './getValidationModes';
@@ -2128,8 +2129,31 @@ export function createFormControl<
     };
   };
 
-  const subscribe: UseFormSubscribe<TFieldValues> = (props) => {
+  const subscribe: UseFormSubscribe<TFieldValues> = (
+    props: Omit<Parameters<UseFormSubscribe<TFieldValues>>[0], 'compute'> & {
+      compute?: (data: any) => unknown;
+    },
+  ) => {
     _state.mount = true;
+
+    const { compute } = props;
+    const callback = props.callback as (data: unknown) => void;
+    const formState = {
+      ...defaultProxyFormState,
+      ...props.formState,
+      ...(compute && { values: true }),
+    };
+    const getOutput = (data: any) =>
+      compute!(getProxyFormState(data, methods.control, formState, false));
+    let output =
+      compute &&
+      cloneObject(
+        getOutput({
+          ..._formState,
+          defaultValues: _defaultValues,
+          values: { ..._formValues },
+        }),
+      );
 
     const trackedKeys = (
       Object.keys(props.formState || {}) as (keyof ReadFormState)[]
@@ -2141,9 +2165,18 @@ export function createFormControl<
 
     const unsubscribe = _subscribe({
       ...props,
-      formState: {
-        ...defaultProxyFormState,
-        ...props.formState,
+      formState,
+      callback: (data) => {
+        if (!compute) {
+          return callback(data);
+        }
+
+        const nextOutput = getOutput(data);
+
+        if (!deepEqual(output, nextOutput)) {
+          output = cloneObject(nextOutput);
+          callback(output);
+        }
       },
     });
 

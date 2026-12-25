@@ -116,7 +116,7 @@
     "files": [
       {
         "path": "./dist/index.cjs.js",
-        "maxSize": "20 kB"
+        "maxSize": "21 kB"
       }
     ]
   },

@@ -627,19 +627,29 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           ? pick(scope, methods.getValues())
           : value;
       },
-      subscribe: (props: Parameters<UseFormReturn['subscribe']>[0]) => {
+      subscribe: (
+        props: Omit<Parameters<UseFormReturn['subscribe']>[0], 'compute'> & {
+          compute?: Method;
+        },
+      ) => {
         const names = scopeNames(scope, props.name);
+        const { compute } = props;
 
         return methods.subscribe({
           ...props,
           name: names,
-          callback: (data) => {
-            const scoped = scopeFormState(data, scope, control);
+          compute:
+            compute &&
+            ((data: any) => compute(scopeFormState(data, scope, control))),
+          callback: compute
+            ? props.callback
+            : (data: any) => {
+                const scoped = scopeFormState(data, scope, control);
 
-            matchesScope(names, data.name, scoped.name) &&
-              props.callback(scoped);
-          },
-        });
+                matchesScope(names, data.name, scoped.name) &&
+                  props.callback(scoped);
+              },
+        } as Parameters<UseFormReturn['subscribe']>[0]);
       },
       map: <T, R>(
         fields: T[],

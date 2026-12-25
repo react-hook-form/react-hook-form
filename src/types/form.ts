@@ -506,20 +506,32 @@ useEffect(() => {
 })
  * ```
  */
-export type UseFormSubscribe<TFieldValues extends FieldValues> = <
-  TFieldNames extends readonly FieldPath<TFieldValues>[],
->(payload: {
-  name?: readonly [...TFieldNames] | TFieldNames[number];
-  formState?: Partial<ReadFormState>;
-  callback: (
-    data: Partial<FormState<TFieldValues>> & {
-      values: TFieldValues;
-      name?: InternalFieldName;
-      type?: EventType;
-    },
-  ) => void;
-  exact?: boolean;
-}) => () => void;
+export type UseFormSubscribe<TFieldValues extends FieldValues> = {
+  <
+    TFieldNames extends readonly FieldPath<TFieldValues>[],
+    TComputeValue,
+  >(payload: {
+    name?: readonly [...TFieldNames] | TFieldNames[number];
+    compute: (
+      data: FormState<TFieldValues> & { values: TFieldValues },
+    ) => TComputeValue;
+    callback: (value: TComputeValue) => void;
+    exact?: boolean;
+  }): () => void;
+  <TFieldNames extends readonly FieldPath<TFieldValues>[]>(payload: {
+    name?: readonly [...TFieldNames] | TFieldNames[number];
+    formState?: Partial<ReadFormState>;
+    compute?: undefined;
+    callback: (
+      data: Partial<FormState<TFieldValues>> & {
+        values: TFieldValues;
+        name?: InternalFieldName;
+        type?: EventType;
+      },
+    ) => void;
+    exact?: boolean;
+  }): () => void;
+};
 
 export type UseFormWatch<TFieldValues extends FieldValues> = {
   /**
