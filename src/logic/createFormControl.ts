@@ -2808,8 +2808,6 @@ export function createFormControl<
     _formState.isSubmitting = false;
     _reset(values, resetOptions);
 
-    // Kept fields do not register again, so nothing else validates the values
-    // they were just given.
     if (
       _state.mount &&
       !resetOptions.keepValues &&
