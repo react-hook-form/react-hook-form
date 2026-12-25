@@ -987,6 +987,7 @@ export function createFormControl<
     context = {
       valid: true,
       runRootValidation: false,
+      fieldVersion: _versions.fields,
     },
   }: {
     fields: FieldRefs;
@@ -996,10 +997,12 @@ export function createFormControl<
     context?: {
       valid: boolean;
       runRootValidation?: boolean;
+      fieldVersion: number;
       hasNativeError?: boolean;
     };
   }) => {
     const resetVersion = _versions.reset;
+    const { fieldVersion } = context;
     if (_options.validate && !context.runRootValidation) {
       context.runRootValidation = true;
       const result = await validateForm({
@@ -1007,6 +1010,10 @@ export function createFormControl<
         eventType,
         onlyCheckValid,
       });
+
+      if (resetVersion !== _versions.reset) {
+        return context.valid;
+      }
 
       if (!result) {
         context.valid = false;
@@ -1023,7 +1030,7 @@ export function createFormControl<
       if (field) {
         const { _f, ...fieldValue } = field as Field;
 
-        if (_f) {
+        if (_f && !_isStale(_f.name, fieldVersion)) {
           const isFieldArrayRoot = _names.array.has(_f.name);
           const isPromiseFunction = hasPromiseValidation(_f);
           const shouldTrackIsValidatingState = _isTracked(
@@ -1035,7 +1042,6 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          const fieldVersion = _versions.fields;
           const fieldError = await validateField(
             _isPendingRow(_f.name)
               ? { _f: { ..._f, _c: true } }
@@ -1817,6 +1823,7 @@ export function createFormControl<
         ? !fieldNames.some((name) => get(errors, name))
         : isValid;
     } else if (name) {
+      const fieldVersion = _versions.fields;
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);
         return field && field._f ? { [fieldName]: field } : field;
@@ -1827,13 +1834,17 @@ export function createFormControl<
           name: name as FieldPath<TFieldValues>,
           eventType: EVENTS.TRIGGER,
         }));
+      if (resetVersion !== _versions.reset) {
+        return formValid;
+      }
+
       validationResult =
         (
           await Promise.all(
             fields.map((field) =>
               executeBuiltInValidation({
                 fields: field,
-                context: { valid: true, runRootValidation: true },
+                context: { valid: true, runRootValidation: true, fieldVersion },
                 eventType: EVENTS.TRIGGER,
               }),
             ),
