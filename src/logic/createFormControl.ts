@@ -2172,6 +2172,10 @@ export function createFormControl<
       }
     }
 
+    if (!options.keepError) {
+      clearCustomValidity(_fields, requestedNames);
+    }
+
     if (!options.keepIsValidating) {
       _updateValidatingFields(fieldNames);
     }
