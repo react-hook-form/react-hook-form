@@ -15,6 +15,7 @@ You can view the source code for most examples within their folder, or visit Cod
 | Array of Field Array                   | https://codesandbox.io/s/react-hook-form-usefieldarray-nested-arrays-m8w6j              |
 | Basic                                  | https://codesandbox.io/s/react-hook-form-basic-6mlii                                    |
 | Basic Validation                       | https://codesandbox.io/s/react-hook-form-basic-validation-qdyye                         |
+| Compile-time field bindings (experimental) | [Source](./V7/compileTimeFieldBindings.tsx) |
 | Custom Validation                      | https://codesandbox.io/s/react-hook-form-custom-validation-8kuu7                        |
 | Conditional Fields                     | https://codesandbox.io/s/react-hook-form-conditional-fields-qgr41                       |
 | Custom Input                           | https://codesandbox.io/s/react-hook-form-custom-input-hmyeu                             |

@@ -58,6 +58,45 @@ function App() {
 }
 ```
 
+### Compile-time field bindings (experimental)
+
+The form and name must be expressions without side effects because the output reads them more than once.
+The build evaluates a moved attribute expression in the `register` call, at the position of the spread.
+
+This experimental feature supports Babel only. Add the plugin to your Babel configuration:
+
+```json
+{ "plugins": ["react-hook-form/babel"] }
+```
+
+Before compilation:
+
+```tsx
+import { field } from 'react-hook-form/macro';
+
+<input {...field(form, 'username')} required minLength={3} />
+```
+
+After compilation:
+
+```tsx
+<input
+  {...form.register('username', { required: true, minLength: 3 })}
+  aria-invalid={form.formState.errors.username ? 'true' : 'false'}
+/>
+```
+
+The plugin acts only in files that import `field` from `react-hook-form/macro`.
+It moves `required`, `min`, `max`, `minLength`, and `maxLength` into the register
+options; `pattern` and `disabled` stay on the element. An optional third argument
+provides additional register options, such as
+`field(form, 'username', { validate: (value) => value !== 'admin' })`.
+On a component, the plugin moves no attribute.
+The plugin adds `aria-invalid` unless the element already has it. Without the
+plugin, `field` throws an error telling you to add the plugin.
+
+See the [two-field example](examples/V7/compileTimeFieldBindings.tsx).
+
 ### Sponsors
 
 We’re incredibly grateful to these kind and generous sponsors for their support!
