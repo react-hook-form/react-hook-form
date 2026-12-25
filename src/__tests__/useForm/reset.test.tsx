@@ -5842,4 +5842,86 @@ describe('reset', () => {
       await waitFor(() => expect(onValid).toHaveBeenCalledWith(next));
     },
   );
+
+  it.each([
+    ['more', ['a'], ['b', 'c']],
+    ['fewer', ['a', 'b', 'c'], ['d']],
+  ])(
+    'render the nested field array from the new values when it has %s rows with keepDefaultValues and shouldUnregister',
+    async (_, current, next) => {
+      type FormValues = { items: { tags: { value: string }[] }[] };
+
+      const createValues = (tags: string[]): FormValues => ({
+        items: [{ tags: tags.map((value) => ({ value })) }],
+      });
+      const onValid = jest.fn();
+      let methods: UseFormReturn<FormValues>;
+
+      function Tags({ index }: { index: number }) {
+        const { control, register } = methods;
+        const { fields } = useFieldArray({
+          control,
+          name: `items.${index}.tags`,
+        });
+
+        return (
+          <>
+            {fields.map((field, i) => (
+              <input
+                key={field.id}
+                {...register(`items.${index}.tags.${i}.value`, {
+                  required: true,
+                })}
+              />
+            ))}
+          </>
+        );
+      }
+
+      function App() {
+        methods = useForm<FormValues>({
+          shouldUnregister: true,
+          defaultValues: createValues(current),
+        });
+        const { control, handleSubmit, formState } = methods;
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onValid(data))}>
+            {fields.map((field, index) => (
+              <Tags key={field.id} index={index} />
+            ))}
+            <p>{formState.isValid ? 'valid' : 'invalid'}</p>
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      await screen.findByText('valid');
+
+      act(() =>
+        methods!.reset(createValues(next), { keepDefaultValues: true }),
+      );
+
+      expect(
+        screen
+          .getAllByRole<HTMLInputElement>('textbox')
+          .map(({ value }) => value),
+      ).toEqual(next);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() =>
+        expect(onValid).toHaveBeenCalledWith(createValues(next)),
+      );
+
+      fireEvent.change(screen.getAllByRole('textbox')[0], {
+        target: { value: '' },
+      });
+
+      await screen.findByText('invalid');
+    },
+  );
 });

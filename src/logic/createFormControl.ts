@@ -2744,7 +2744,8 @@ export function createFormControl<
       !!keepStateOptions.keepIsValid ||
       !!keepStateOptions.keepValues ||
       !!keepStateOptions.keepDirtyValues ||
-      (!_options.shouldUnregister && !isEmptyObject(values));
+      ((!_options.shouldUnregister || !!keepStateOptions.keepDefaultValues) &&
+        !isEmptyObject(values));
 
     _state.watch = !!_options.shouldUnregister;
     _state.keepIsValid = !!keepStateOptions.keepIsValid;
