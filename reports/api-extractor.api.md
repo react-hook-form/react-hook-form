@@ -1058,10 +1058,27 @@ export function useFormState<T>(props: {
     name?: '';
     disabled?: boolean;
     exact?: boolean;
+    compute?: undefined;
 }): SelectionLeafFormState<T>;
 
 // @public
-export function useFormState<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props?: UseFormStateProps<TFieldValues, TTransformedValues>): UseFormStateReturn<TFieldValues>;
+export function useFormState<T, TComputeValue>(props: {
+    control: SelectionLeafControl<T>;
+    name?: '';
+    disabled?: boolean;
+    exact?: boolean;
+    compute: (formState: SelectionLeafFormState<T>) => TComputeValue;
+}): TComputeValue;
+
+// @public
+export function useFormState<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues, TComputeValue = unknown>(props: UseFormStateProps<TFieldValues, TTransformedValues> & {
+    compute: (formState: UseFormStateReturn<TFieldValues>) => TComputeValue;
+}): TComputeValue;
+
+// @public
+export function useFormState<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props?: UseFormStateProps<TFieldValues, TTransformedValues> & {
+    compute?: undefined;
+}): UseFormStateReturn<TFieldValues>;
 
 // @public (undocumented)
 export type UseFormStateProps<TFieldValues extends FieldValues, TTransformedValues = TFieldValues> = Partial<{
@@ -1075,16 +1092,27 @@ export type UseFormStateProps<TFieldValues extends FieldValues, TTransformedValu
 export type UseFormStateReturn<TFieldValues extends FieldValues> = FormState_2<TFieldValues>;
 
 // @public
-export type UseFormSubscribe<TFieldValues extends FieldValues> = <TFieldNames extends readonly FieldPath<TFieldValues>[]>(payload: {
-    name?: readonly [...TFieldNames] | TFieldNames[number];
-    formState?: Partial<ReadFormState>;
-    callback: (data: Partial<FormState_2<TFieldValues>> & {
-        values: TFieldValues;
-        name?: InternalFieldName;
-        type?: EventType;
-    }) => void;
-    exact?: boolean;
-}) => () => void;
+export type UseFormSubscribe<TFieldValues extends FieldValues> = {
+    <TFieldNames extends readonly FieldPath<TFieldValues>[], TComputeValue>(payload: {
+        name?: readonly [...TFieldNames] | TFieldNames[number];
+        compute: (data: FormState_2<TFieldValues> & {
+            values: TFieldValues;
+        }) => TComputeValue;
+        callback: (value: TComputeValue) => void;
+        exact?: boolean;
+    }): () => void;
+    <TFieldNames extends readonly FieldPath<TFieldValues>[]>(payload: {
+        name?: readonly [...TFieldNames] | TFieldNames[number];
+        formState?: Partial<ReadFormState>;
+        compute?: undefined;
+        callback: (data: Partial<FormState_2<TFieldValues>> & {
+            values: TFieldValues;
+            name?: InternalFieldName;
+            type?: EventType;
+        }) => void;
+        exact?: boolean;
+    }): () => void;
+};
 
 // @public
 export type UseFormTrigger<TFieldValues extends FieldValues> = (name?: FieldPath<TFieldValues> | FieldPath<TFieldValues>[] | readonly FieldPath<TFieldValues>[], options?: TriggerConfig) => Promise<boolean>;
@@ -1281,8 +1309,8 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 
 // Warnings were encountered during analysis:
 //
-// src/types/form.ts:600:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
-// src/types/form.ts:976:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:612:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:988:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:133:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:159:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 

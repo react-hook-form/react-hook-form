@@ -3,6 +3,8 @@ import React from 'react';
 import { scopeFormState } from './logic/createSelect';
 import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
+import cloneObject from './utils/cloneObject';
+import deepEqual from './utils/deepEqual';
 import type {
   FieldValues,
   FormState,
@@ -22,7 +24,26 @@ export function useFormState<T>(props: {
   name?: '';
   disabled?: boolean;
   exact?: boolean;
+  compute?: undefined;
 }): SelectionLeafFormState<T>;
+/** Computed form state of a leaf selection. */
+export function useFormState<T, TComputeValue>(props: {
+  control: SelectionLeafControl<T>;
+  name?: '';
+  disabled?: boolean;
+  exact?: boolean;
+  compute: (formState: SelectionLeafFormState<T>) => TComputeValue;
+}): TComputeValue;
+/** Subscribes to form state and derives a value via `compute`. */
+export function useFormState<
+  TFieldValues extends FieldValues = FieldValues,
+  TTransformedValues = TFieldValues,
+  TComputeValue = unknown,
+>(
+  props: UseFormStateProps<TFieldValues, TTransformedValues> & {
+    compute: (formState: UseFormStateReturn<TFieldValues>) => TComputeValue;
+  },
+): TComputeValue;
 /**
  * Subscribes to form state with re-renders isolated to this hook.
  * Optionally scope to specific field names to minimize re-render surface.
@@ -32,13 +53,16 @@ export function useFormState<T>(props: {
  * @example
  * ```tsx
  * const { errors, isDirty } = useFormState({ control, name: "email" });
+ * const canSave = useFormState({ control, compute: (s) => s.isDirty && s.isValid });
  * ```
  */
 export function useFormState<
   TFieldValues extends FieldValues = FieldValues,
   TTransformedValues = TFieldValues,
 >(
-  props?: UseFormStateProps<TFieldValues, TTransformedValues>,
+  props?: UseFormStateProps<TFieldValues, TTransformedValues> & {
+    compute?: undefined;
+  },
 ): UseFormStateReturn<TFieldValues>;
 export function useFormState<
   TFieldValues extends FieldValues = FieldValues,
@@ -47,11 +71,11 @@ export function useFormState<
   formStateProps?:
     | UseFormStateProps<TFieldValues, TTransformedValues>
     | { control: SelectionLeafControl<any>; name?: '' },
-): UseFormStateReturn<TFieldValues> {
+): unknown {
   const props = formStateProps as UseFormStateProps<
     TFieldValues,
     TTransformedValues
-  >;
+  > & { compute?: (formState: UseFormStateReturn<TFieldValues>) => unknown };
   const formControl = useFormControlContext<
     TFieldValues,
     unknown,
@@ -62,6 +86,7 @@ export function useFormState<
     disabled,
     name: _name,
     exact,
+    compute,
   } = props || {};
   const [control, name, scope] = useScope(_control, _name);
   if (!control) {
@@ -72,6 +97,8 @@ export function useFormState<
 
   const [formState, updateFormState] =
     React.useState<FormState<TFieldValues>>(getCurrentFormState);
+  const _latestFormState = React.useRef(formState);
+  const _output = React.useRef<unknown>(undefined);
   const _localProxyFormState = React.useRef({
     isDirty: false,
     isLoading: false,
@@ -87,15 +114,47 @@ export function useFormState<
     FormState<TFieldValues>
   >(getCurrentFormState, cloneFormState);
 
+  const getScopedFormState = React.useCallback(
+    (formState: FormState<TFieldValues>) =>
+      scopeFormState(
+        getProxyFormState(
+          formState,
+          control,
+          _localProxyFormState.current,
+          false,
+        ),
+        scope,
+        control,
+      ),
+    [control, scope],
+  );
+  const getOutput =
+    compute &&
+    ((formState: FormState<TFieldValues>) =>
+      compute(getScopedFormState(formState)));
+  const _getOutput = React.useRef(getOutput);
+  _getOutput.current = getOutput;
+
   useIsomorphicLayoutEffect(() => {
-    resyncIfNeeded(!disabled, getCurrentFormState, updateFormState);
+    const update = (formState: FormState<TFieldValues>) => {
+      _latestFormState.current = formState;
+
+      if (
+        !_getOutput.current ||
+        !deepEqual(_output.current, _getOutput.current(formState))
+      ) {
+        updateFormState(formState);
+      }
+    };
+
+    resyncIfNeeded(!disabled, getCurrentFormState, update);
 
     const unsubscribe = control._subscribe({
       name,
       formState: _localProxyFormState.current,
       exact,
       callback: (formState) => {
-        !disabled && updateFormState(getFormStateSnapshot(control, formState));
+        !disabled && update(getFormStateSnapshot(control, formState));
       },
     });
 
@@ -109,14 +168,20 @@ export function useFormState<
     _localProxyFormState.current.isValid && control._setValid(true);
   }, [control]);
 
-  return React.useMemo(() => {
-    const proxyFormState = getProxyFormState(
-      formState,
-      control,
-      _localProxyFormState.current,
-      false,
-    );
+  const scopedFormState = React.useMemo(
+    () => getScopedFormState(formState),
+    [formState, getScopedFormState],
+  );
 
-    return scopeFormState(proxyFormState, scope, control);
-  }, [formState, control, scope]);
+  if (!getOutput) {
+    return scopedFormState;
+  }
+
+  const output = getOutput(_latestFormState.current);
+
+  if (!deepEqual(_output.current, output)) {
+    _output.current = cloneObject(output);
+  }
+
+  return _output.current;
 }
