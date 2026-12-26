@@ -167,20 +167,24 @@ export default async <T extends FieldValues>(
         new Date(new Date().toDateString() + ' ' + time);
       const isTime = ref.type == 'time';
       const isWeek = ref.type == 'week';
+      const timeOrWeek =
+        field._f.valueAsDate && isDateObject(inputValue)
+          ? ref.value
+          : inputValue;
 
       if (isString(maxOutput.value) && inputValue) {
         exceedMax = isTime
-          ? convertTimeToDate(inputValue) > convertTimeToDate(maxOutput.value)
+          ? convertTimeToDate(timeOrWeek) > convertTimeToDate(maxOutput.value)
           : isWeek
-            ? inputValue > maxOutput.value
+            ? timeOrWeek > maxOutput.value
             : valueDate > new Date(maxOutput.value);
       }
 
       if (isString(minOutput.value) && inputValue) {
         exceedMin = isTime
-          ? convertTimeToDate(inputValue) < convertTimeToDate(minOutput.value)
+          ? convertTimeToDate(timeOrWeek) < convertTimeToDate(minOutput.value)
           : isWeek
-            ? inputValue < minOutput.value
+            ? timeOrWeek < minOutput.value
             : valueDate < new Date(minOutput.value);
       }
 

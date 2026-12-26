@@ -1194,6 +1194,73 @@ describe('register', () => {
   });
 
   describe('register valueAs', () => {
+    it.each([
+      [
+        'time',
+        '09:30',
+        '17:45',
+        '1970-01-01T09:30:00.000Z',
+        '1970-01-01T17:45:00.000Z',
+      ],
+      [
+        'week',
+        '2026-W52',
+        '2027-W03',
+        '2026-12-21T00:00:00.000Z',
+        '2027-01-18T00:00:00.000Z',
+      ],
+    ])(
+      'read a valid %s as a date on change and setValue',
+      (type, first, next, expected, updated) => {
+        const { result } = renderHook(() => useForm());
+        const { register, getValues, setValue } = result.current;
+        render(
+          <input
+            type={type}
+            data-testid="slot"
+            {...register('slot', { valueAsDate: true })}
+          />,
+        );
+
+        fireEvent.change(screen.getByTestId('slot'), {
+          target: { value: first },
+        });
+        expect(getValues('slot')).toEqual(new Date(expected));
+
+        act(() => setValue('slot', next));
+        expect(getValues('slot')).toEqual(new Date(updated));
+      },
+    );
+
+    it.each([
+      ['time', '09:30', '08:00', '17:00', '07:00', '18:00'],
+      ['week', '2026-W25', '2026-W10', '2026-W40', '2026-W09', '2026-W41'],
+    ])(
+      'validate the min and max of a %s with valueAsDate',
+      async (type, inside, min, max, early, late) => {
+        const { result } = renderHook(() => useForm());
+        const { register, trigger, getFieldState } = result.current;
+        render(
+          <input
+            type={type}
+            data-testid="slot"
+            {...register('slot', { valueAsDate: true, min, max })}
+          />,
+        );
+        const validate = async (value: string) => {
+          fireEvent.change(screen.getByTestId('slot'), { target: { value } });
+          await act(async () => {
+            await trigger('slot');
+          });
+          return getFieldState('slot').error?.type;
+        };
+
+        expect(await validate(inside)).toBeUndefined();
+        expect(await validate(early)).toBe('min');
+        expect(await validate(late)).toBe('max');
+      },
+    );
+
     it('return number value with valueAsNumber', async () => {
       let output = {};
       const Component = () => {
