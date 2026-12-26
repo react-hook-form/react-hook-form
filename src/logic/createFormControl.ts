@@ -198,6 +198,7 @@ export function createFormControl<
     keepIsValid: false,
   };
   let _dirtyFieldsStale = false;
+  let _dirtyFieldsRecomputed = false;
   let _names: Names = {
     mount: new Set(),
     disabled: new Set(),
@@ -682,7 +683,7 @@ export function createFormControl<
     Pick<FormState<TFieldValues>, 'dirtyFields' | 'isDirty' | 'touchedFields'>
   > => {
     let shouldUpdateField = false;
-    const output: Partial<FormState<TFieldValues>> & { name?: string } = {
+    const output: Partial<FormState<TFieldValues>> & { name: string } = {
       name,
     };
 
@@ -742,8 +743,7 @@ export function createFormControl<
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;
-            // other fields changed too, so notify more than this field
-            output.name = undefined;
+            _dirtyFieldsRecomputed = true;
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
           }
         }
@@ -1469,6 +1469,8 @@ export function createFormControl<
           skipValueRender,
         );
       } else {
+        _dirtyFieldsRecomputed = false;
+
         setFieldValues(
           name,
           cloneValue,
@@ -1490,6 +1492,18 @@ export function createFormControl<
             false,
             true,
           );
+        }
+
+        if (
+          _dirtyFieldsRecomputed &&
+          !skipStateEmit &&
+          _isTracked('dirtyFields')
+        ) {
+          // the update of one child also changed its siblings, so notify them
+          _subjects.state.next({
+            name,
+            dirtyFields: _formState.dirtyFields,
+          });
         }
       }
     }
