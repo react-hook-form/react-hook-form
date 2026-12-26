@@ -75,7 +75,10 @@ function Field({
   dirty: boolean;
   expanded: boolean;
 }) {
-  const ref: any = get(control._fields, `${name}._f.ref`);
+  const field: any = get(control._fields, `${name}._f`);
+  const ref = field?.ref;
+  // radio buttons and checkboxes keep their elements in `refs`
+  const element = field?.refs ? field.refs[0] : ref;
 
   return (
     <details
@@ -99,12 +102,12 @@ function Field({
       <div className="rhf-dt-chips">
         <Chip on={touched}>touched</Chip>
         <Chip on={dirty}>dirty</Chip>
-        {typeof ref?.scrollIntoView === 'function' && (
+        {typeof element?.scrollIntoView === 'function' && (
           <button
             type="button"
             className="rhf-dt-link"
             onClick={() =>
-              ref.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }
           >
             Scroll into view

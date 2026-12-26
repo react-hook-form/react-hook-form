@@ -138,6 +138,39 @@ describe('DevTool', () => {
     );
   });
 
+  it.each(['radio', 'checkbox'])(
+    'should scroll a %s group into view',
+    async (type) => {
+      const scrollIntoView = jest.fn();
+
+      const Component = () => {
+        const { register, control } = useForm();
+
+        return (
+          <form>
+            <input type={type} value="a" {...register('choice')} />
+            <input type={type} value="b" {...register('choice')} />
+            <DevTool control={control} />
+          </form>
+        );
+      };
+
+      render(<Component />);
+      const [first] = screen.getAllByRole(type);
+      first.scrollIntoView = scrollIntoView;
+      open();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Scroll into view' }),
+      );
+
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    },
+  );
+
   it('should throw a helpful error without control or provider', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
