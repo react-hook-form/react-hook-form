@@ -1,6 +1,9 @@
 import React from 'react';
-import type { Control, FieldError } from 'react-hook-form';
+import type { Control, FieldError, FieldErrors } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
+
+import hasOwnError from '../logic/hasOwnError';
+import live from '../utils/live';
 
 import { Logo } from './logo';
 
@@ -33,6 +36,17 @@ const stringify = (value: unknown) => {
   } catch {
     return String(value);
   }
+};
+
+const getFieldError = (control: Control, errors: FieldErrors, name: string) => {
+  const error: (FieldError & { root?: FieldError }) | undefined = get(
+    errors,
+    name,
+  );
+
+  return error && control._names.array.has(name) && !hasOwnError(error)
+    ? error.root
+    : error;
 };
 
 const Row = ({
@@ -75,7 +89,10 @@ function Field({
   dirty: boolean;
   expanded: boolean;
 }) {
-  const ref: any = get(control._fields, `${name}._f.ref`);
+  const field: any = get(control._fields, `${name}._f`);
+  const ref = field?.ref;
+  // radio buttons and checkboxes keep their elements in `refs`
+  const element = field?.refs?.find(live) ?? ref;
 
   return (
     <details
@@ -99,12 +116,12 @@ function Field({
       <div className="rhf-dt-chips">
         <Chip on={touched}>touched</Chip>
         <Chip on={dirty}>dirty</Chip>
-        {typeof ref?.scrollIntoView === 'function' && (
+        {typeof element?.scrollIntoView === 'function' && (
           <button
             type="button"
             className="rhf-dt-link"
             onClick={() =>
-              ref.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }
           >
             Scroll into view
@@ -200,7 +217,7 @@ export function Panel({
             name={name}
             control={control}
             value={get(values, name)}
-            error={get(formState.errors, name)}
+            error={getFieldError(control, formState.errors, name)}
             touched={!!get(formState.touchedFields, name)}
             dirty={!!get(formState.dirtyFields, name)}
             expanded={expanded}

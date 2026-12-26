@@ -13,6 +13,7 @@ import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FieldErrors,
+  Resolver,
   UseFormProps,
   UseFormRegister,
   UseFormReturn,
@@ -5840,6 +5841,160 @@ describe('reset', () => {
       fireEvent.click(screen.getByRole('button'));
 
       await waitFor(() => expect(onValid).toHaveBeenCalledWith(next));
+    },
+  );
+
+  it.each([
+    ['more', ['a'], ['b', 'c']],
+    ['fewer', ['a', 'b', 'c'], ['d']],
+  ])(
+    'render the nested field array from the new values when it has %s rows with keepDefaultValues and shouldUnregister',
+    async (_, current, next) => {
+      type FormValues = { items: { tags: { value: string }[] }[] };
+
+      const createValues = (tags: string[]): FormValues => ({
+        items: [{ tags: tags.map((value) => ({ value })) }],
+      });
+      const onValid = jest.fn();
+      let methods: UseFormReturn<FormValues>;
+
+      function Tags({ index }: { index: number }) {
+        const { control, register } = methods;
+        const { fields } = useFieldArray({
+          control,
+          name: `items.${index}.tags`,
+        });
+
+        return (
+          <>
+            {fields.map((field, i) => (
+              <input
+                key={field.id}
+                {...register(`items.${index}.tags.${i}.value`, {
+                  required: true,
+                })}
+              />
+            ))}
+          </>
+        );
+      }
+
+      function App() {
+        methods = useForm<FormValues>({
+          shouldUnregister: true,
+          defaultValues: createValues(current),
+        });
+        const { control, handleSubmit, formState } = methods;
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onValid(data))}>
+            {fields.map((field, index) => (
+              <Tags key={field.id} index={index} />
+            ))}
+            <p>{formState.isValid ? 'valid' : 'invalid'}</p>
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      await screen.findByText('valid');
+
+      act(() =>
+        methods!.reset(createValues(next), { keepDefaultValues: true }),
+      );
+
+      expect(
+        screen
+          .getAllByRole<HTMLInputElement>('textbox')
+          .map(({ value }) => value),
+      ).toEqual(next);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() =>
+        expect(onValid).toHaveBeenCalledWith(createValues(next)),
+      );
+
+      fireEvent.change(screen.getAllByRole('textbox')[0], {
+        target: { value: '' },
+      });
+
+      await screen.findByText('invalid');
+    },
+  );
+
+  describe.each([
+    ['with a resolver and registered fields', true, true],
+    ['with a resolver and no registered fields', true, false],
+    ['with built-in validation', false, true],
+  ])(
+    'isValid right after reset with keepDefaultValues and shouldUnregister %s',
+    (_, hasResolver, hasFields) => {
+      it.each([
+        ['valid to invalid', 'a', ''],
+        ['invalid to valid', '', 'a'],
+      ])('should update from %s', async (_, current, next) => {
+        type FormValues = { items: { value: string }[] };
+
+        const createValues = (value: string): FormValues => ({
+          items: [{ value }],
+        });
+        const getStatus = (value: string) => (value ? 'valid' : 'invalid');
+        const resolver: Resolver<FormValues> = async (values) =>
+          values.items && values.items.every(({ value }) => value)
+            ? { values, errors: {} }
+            : {
+                values: {},
+                errors: { items: { type: 'required', message: 'required' } },
+              };
+        let methods: UseFormReturn<FormValues>;
+
+        function Items() {
+          const { control, register } = methods;
+          const { fields } = useFieldArray({ control, name: 'items' });
+
+          return (
+            <>
+              {fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...register(`items.${index}.value`, {
+                    required: !hasResolver,
+                  })}
+                />
+              ))}
+            </>
+          );
+        }
+
+        function App() {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            defaultValues: createValues('default'),
+            resolver: hasResolver ? resolver : undefined,
+          });
+
+          return (
+            <>
+              {hasFields && <Items />}
+              <p>{methods.formState.isValid ? 'valid' : 'invalid'}</p>
+            </>
+          );
+        }
+
+        render(<App />);
+
+        for (const value of [current, next]) {
+          await act(async () =>
+            methods.reset(createValues(value), { keepDefaultValues: true }),
+          );
+
+          await screen.findByText(getStatus(value));
+        }
+      });
     },
   );
 });

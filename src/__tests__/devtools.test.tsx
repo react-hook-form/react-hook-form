@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { DevTool } from '../devtools';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 
@@ -138,6 +139,72 @@ describe('DevTool', () => {
     );
   });
 
+  it.each(['radio', 'checkbox'])(
+    'should scroll a %s group into view',
+    async (type) => {
+      const scrollIntoView = jest.fn();
+
+      const Component = () => {
+        const { register, control } = useForm();
+
+        return (
+          <form>
+            <input type={type} value="a" {...register('choice')} />
+            <input type={type} value="b" {...register('choice')} />
+            <DevTool control={control} />
+          </form>
+        );
+      };
+
+      render(<Component />);
+      const [first] = screen.getAllByRole(type);
+      first.scrollIntoView = scrollIntoView;
+      open();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Scroll into view' }),
+      );
+
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    },
+  );
+
+  it('should scroll to a mounted option when the first one is unmounted', async () => {
+    const scrollIntoView = jest.fn();
+
+    const Component = () => {
+      const { register, control } = useForm();
+      const [showFirst, setShowFirst] = React.useState(true);
+
+      return (
+        <form>
+          {showFirst && (
+            <input type="radio" value="a" {...register('choice')} />
+          )}
+          <input type="radio" value="b" {...register('choice')} />
+          <button type="button" onClick={() => setShowFirst(false)}>
+            hide
+          </button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    screen.getAllByRole('radio')[1].scrollIntoView = scrollIntoView;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Scroll into view' }),
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it('should throw a helpful error without control or provider', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -215,5 +282,94 @@ describe('DevTool', () => {
     open();
 
     expect(await screen.findByText('"updated"')).toBeVisible();
+  });
+
+  describe('field array errors', () => {
+    const FieldArrayApp = () => {
+      const { control, handleSubmit, register, setError } = useForm<{
+        items: { value: string }[];
+      }>({ defaultValues: { items: [] } });
+      const { append, fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { required: 'Add at least one item' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              {...register(`items.${index}.value`, {
+                required: 'Value is required',
+              })}
+            />
+          ))}
+          <button type="button" onClick={() => append({ value: '' })}>
+            append
+          </button>
+          <button
+            type="button"
+            onClick={() => setError('items', { message: 'Set on the array' })}
+          >
+            setError
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setError('items', { types: { server: 'Invalid items' } })
+            }
+          >
+            setError types
+          </button>
+          <button>submit</button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    it('should show the root error of a field array', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Add at least one item')).toBeVisible();
+      expect(screen.getByText('required')).toBeVisible();
+    });
+
+    it('should show the error set on the field array name', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError' }));
+
+      expect(await screen.findByText('Set on the array')).toBeVisible();
+    });
+
+    it('should mark a field array as invalid when its error only has types', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError types' }));
+
+      await waitFor(() =>
+        expect(screen.getByText('items').closest('details')).toHaveAttribute(
+          'data-error',
+        ),
+      );
+    });
+
+    it('should not mark a field array as invalid when only a row has an error', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Value is required')).toBeVisible();
+      expect(
+        screen.getByText('items.0.value').closest('details'),
+      ).toHaveAttribute('data-error');
+      expect(screen.getByText('items').closest('details')).not.toHaveAttribute(
+        'data-error',
+      );
+    });
   });
 });
