@@ -1,6 +1,8 @@
 import React from 'react';
-import type { Control, FieldError } from 'react-hook-form';
+import type { Control, FieldError, FieldErrors } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
+
+import hasOwnError from '../logic/hasOwnError';
 
 import { Logo } from './logo';
 
@@ -33,6 +35,17 @@ const stringify = (value: unknown) => {
   } catch {
     return String(value);
   }
+};
+
+const getFieldError = (control: Control, errors: FieldErrors, name: string) => {
+  const error: (FieldError & { root?: FieldError }) | undefined = get(
+    errors,
+    name,
+  );
+
+  return error && control._names.array.has(name) && !hasOwnError(error)
+    ? error.root
+    : error;
 };
 
 const Row = ({
@@ -200,7 +213,7 @@ export function Panel({
             name={name}
             control={control}
             value={get(values, name)}
-            error={get(formState.errors, name)}
+            error={getFieldError(control, formState.errors, name)}
             touched={!!get(formState.touchedFields, name)}
             dirty={!!get(formState.dirtyFields, name)}
             expanded={expanded}
