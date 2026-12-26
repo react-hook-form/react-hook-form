@@ -198,7 +198,6 @@ export function createFormControl<
     keepIsValid: false,
   };
   let _dirtyFieldsStale = false;
-  let _dirtyFieldsRecomputed = false;
   let _names: Names = {
     mount: new Set(),
     disabled: new Set(),
@@ -746,7 +745,7 @@ export function createFormControl<
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;
-            _dirtyFieldsRecomputed = true;
+            output.name = stringToPath(name)[0];
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
           }
         }
@@ -1472,8 +1471,6 @@ export function createFormControl<
           skipValueRender,
         );
       } else {
-        _dirtyFieldsRecomputed = false;
-
         setFieldValues(
           name,
           cloneValue,
@@ -1495,18 +1492,6 @@ export function createFormControl<
             false,
             true,
           );
-        }
-
-        if (
-          _dirtyFieldsRecomputed &&
-          !skipStateEmit &&
-          _isTracked('dirtyFields')
-        ) {
-          // the update of one child also changed its siblings, so notify them
-          _subjects.state.next({
-            name,
-            dirtyFields: _formState.dirtyFields,
-          });
         }
       }
     }
