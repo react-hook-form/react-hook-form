@@ -2,6 +2,8 @@ import React from 'react';
 import type { Control, FieldError } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
 
+import live from '../utils/live';
+
 import { Logo } from './logo';
 
 type PanelProps = {
@@ -78,7 +80,7 @@ function Field({
   const field: any = get(control._fields, `${name}._f`);
   const ref = field?.ref;
   // radio buttons and checkboxes keep their elements in `refs`
-  const element = field?.refs ? field.refs[0] : ref;
+  const element = field?.refs?.find(live) ?? ref;
 
   return (
     <details

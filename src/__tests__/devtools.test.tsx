@@ -171,6 +171,39 @@ describe('DevTool', () => {
     },
   );
 
+  it('should scroll to a mounted option when the first one is unmounted', async () => {
+    const scrollIntoView = jest.fn();
+
+    const Component = () => {
+      const { register, control } = useForm();
+      const [showFirst, setShowFirst] = React.useState(true);
+
+      return (
+        <form>
+          {showFirst && (
+            <input type="radio" value="a" {...register('choice')} />
+          )}
+          <input type="radio" value="b" {...register('choice')} />
+          <button type="button" onClick={() => setShowFirst(false)}>
+            hide
+          </button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    screen.getAllByRole('radio')[1].scrollIntoView = scrollIntoView;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Scroll into view' }),
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it('should throw a helpful error without control or provider', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
