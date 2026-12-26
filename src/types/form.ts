@@ -968,7 +968,6 @@ export type Control<
     fieldArrayTriggers: Map<InternalFieldName, () => void>;
     fieldArrayVersion: number;
     watch: boolean;
-    shouldValidate: boolean;
   };
   _reset: UseFormReset<TFieldValues>;
   _options: UseFormProps<TFieldValues, TContext, TTransformedValues>;
