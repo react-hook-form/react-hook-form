@@ -248,6 +248,14 @@ describe('DevTool', () => {
           >
             setError
           </button>
+          <button
+            type="button"
+            onClick={() =>
+              setError('items', { types: { server: 'Invalid items' } })
+            }
+          >
+            setError types
+          </button>
           <button>submit</button>
           <DevTool control={control} />
         </form>
@@ -269,6 +277,18 @@ describe('DevTool', () => {
       fireEvent.click(screen.getByRole('button', { name: 'setError' }));
 
       expect(await screen.findByText('Set on the array')).toBeVisible();
+    });
+
+    it('should mark a field array as invalid when its error only has types', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError types' }));
+
+      await waitFor(() =>
+        expect(screen.getByText('items').closest('details')).toHaveAttribute(
+          'data-error',
+        ),
+      );
     });
 
     it('should not mark a field array as invalid when only a row has an error', async () => {

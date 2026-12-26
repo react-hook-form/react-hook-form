@@ -2,6 +2,8 @@ import React from 'react';
 import type { Control, FieldError, FieldErrors } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
 
+import hasOwnError from '../logic/hasOwnError';
+
 import { Logo } from './logo';
 
 type PanelProps = {
@@ -41,10 +43,7 @@ const getFieldError = (control: Control, errors: FieldErrors, name: string) => {
     name,
   );
 
-  return error &&
-    !error.type &&
-    !error.message &&
-    control._names.array.has(name)
+  return error && control._names.array.has(name) && !hasOwnError(error)
     ? error.root
     : error;
 };

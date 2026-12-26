@@ -1,6 +1,6 @@
 import React from 'react';
 
-import isObject from './utils/isObject';
+import hasOwnError from './logic/hasOwnError';
 import isString from './utils/isString';
 import type {
   Control,
@@ -25,12 +25,6 @@ export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
       messages?: MultipleFieldErrors;
     }) => React.ReactNode;
   };
-
-const hasOwnError = (error: FieldError) =>
-  isString(error.type) ||
-  typeof error.type === 'number' ||
-  isString(error.message) ||
-  (isObject(error.types) && !Object.values(error.types).some(isObject));
 
 /**
  * Displays the validation error for a single field.
