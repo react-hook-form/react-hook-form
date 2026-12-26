@@ -13,6 +13,7 @@ import { Controller } from '../../controller';
 import type { Control, UseFieldArrayReturn, UseFormReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import get from '../../utils/get';
 import isFunction from '../../utils/isFunction';
@@ -2843,4 +2844,121 @@ describe('setValue on a parent with shouldDirty', () => {
 
     expect(result.current.dirtyFields).toEqual({});
   });
+
+  it('update isDirty of a nested field when setValue on its parent leaves a sibling unchanged', async () => {
+    type FormValues = {
+      user: { first: string; last: string };
+      items: { value: string }[];
+    };
+
+    const LastNameState = ({ control }: { control: Control<FormValues> }) => {
+      const { dirtyFields } = useFormState({ control, name: 'user.last' });
+
+      return <p>state: {dirtyFields.user?.last ? 'dirty' : 'pristine'}</p>;
+    };
+
+    const App = () => {
+      const { register, control, setValue } = useForm<FormValues>({
+        defaultValues: { user: { first: 'a', last: 'b' }, items: [] },
+      });
+      const { append } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <>
+          <input {...register('user.first')} />
+          <Controller
+            control={control}
+            name="user.last"
+            render={({ field, fieldState }) => (
+              <>
+                <input {...field} />
+                <p>controller: {fieldState.isDirty ? 'dirty' : 'pristine'}</p>
+              </>
+            )}
+          />
+          <LastNameState control={control} />
+          <button onClick={() => append({ value: '1' })}>append</button>
+          <button
+            onClick={() =>
+              setValue('user', { first: 'a', last: 'c' }, { shouldDirty: true })
+            }
+          >
+            set
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    fireEvent.click(screen.getByRole('button', { name: 'set' }));
+
+    expect(await screen.findByText('controller: dirty')).toBeVisible();
+    expect(screen.getByText('state: dirty')).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'not notify dirtyFields subscribers of unrelated fields when setValue on a parent changes a nested field with exact: %s',
+    (exact) => {
+      type FormValues = {
+        user: { first: string; last: string };
+        other: string;
+        items: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({
+          defaultValues: {
+            user: { first: 'a', last: 'b' },
+            other: '',
+            items: [],
+          },
+        });
+        const { append } = useFieldArray({
+          control: form.control,
+          name: 'items',
+        });
+
+        form.register('user.first');
+        form.register('user.last');
+        form.register('other');
+
+        return { ...form, append };
+      });
+      const onLastName = jest.fn();
+      const onOther = jest.fn();
+
+      result.current.subscribe({
+        name: 'user.last',
+        exact,
+        formState: { dirtyFields: true },
+        callback: onLastName,
+      });
+      result.current.subscribe({
+        name: 'other',
+        exact,
+        formState: { dirtyFields: true },
+        callback: onOther,
+      });
+
+      act(() => result.current.append({ value: '1' }));
+      onLastName.mockClear();
+      onOther.mockClear();
+
+      act(() =>
+        result.current.setValue(
+          'user',
+          { first: 'a', last: 'c' },
+          { shouldDirty: true },
+        ),
+      );
+
+      expect(onLastName).toHaveBeenCalled();
+      expect(onLastName.mock.lastCall[0].dirtyFields.user).toEqual({
+        last: true,
+      });
+      expect(onOther).not.toHaveBeenCalled();
+    },
+  );
 });
