@@ -1152,7 +1152,7 @@ export function createFormControl<
   ): Partial<TFieldArrayValues>[] =>
     compact(
       get(
-        _state.mount ? _formValues : _defaultValues,
+        _state.mount || has(_formValues, name) ? _formValues : _defaultValues,
         name,
         _options.shouldUnregister ? get(_defaultValues, name, []) : [],
       ),
