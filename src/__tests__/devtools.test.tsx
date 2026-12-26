@@ -62,6 +62,15 @@ describe('DevTool', () => {
     expect(screen.getByText('required')).toBeVisible();
   });
 
+  it('should keep the filter out of the surrounding form', () => {
+    render(<App />);
+    open();
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter fields' }),
+    ).toHaveProperty('form', null);
+  });
+
   it('should filter fields by name', async () => {
     render(<App />);
     open();
