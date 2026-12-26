@@ -1001,7 +1001,7 @@ export function createFormControl<
       valid: true,
       fieldVersion: _versions.fields,
     };
-    const { fieldVersion } = context;
+
     if (!parentContext && _options.validate) {
       context.valid = await validateForm({
         name,
@@ -1022,6 +1022,11 @@ export function createFormControl<
 
       if (field) {
         const { _f, ...fieldValue } = field as Field;
+
+        const fieldVersion =
+          eventType === EVENTS.TRIGGER
+            ? context.fieldVersion
+            : _versions.fields;
 
         if (_f && !_isStale(_f.name, fieldVersion)) {
           const isFieldArrayRoot = _names.array.has(_f.name);
