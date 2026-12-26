@@ -844,9 +844,9 @@ export function createFormControl<
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
     const resetVersion = _versions.reset;
     const fieldVersion = _versions.fields;
-    const registeredNames = names
-      ? new Set(names.filter((name) => get(_fields, name)))
-      : undefined;
+    const registeredNames = new Set(
+      (names || []).filter((name) => get(_fields, name)),
+    );
     const { errors } = await _runSchema(names);
 
     if (resetVersion !== _versions.reset) {
@@ -861,7 +861,7 @@ export function createFormControl<
       for (const name of names) {
         const field = get(_fields, name);
         if (
-          (!field && registeredNames?.has(name)) ||
+          (!field && registeredNames.has(name)) ||
           _isStale(name, fieldVersion)
         ) {
           unset(errors, name);
@@ -988,6 +988,7 @@ export function createFormControl<
     context = {
       valid: true,
       runRootValidation: false,
+      fieldVersion: _versions.fields,
     },
   }: {
     fields: FieldRefs;
@@ -997,6 +998,7 @@ export function createFormControl<
     context?: {
       valid: boolean;
       runRootValidation?: boolean;
+      fieldVersion: number;
       hasNativeError?: boolean;
     };
   }) => {
@@ -1016,6 +1018,10 @@ export function createFormControl<
           return context.valid;
         }
       }
+
+      if (resetVersion !== _versions.reset) {
+        return context.valid;
+      }
     }
 
     for (const name in fields) {
@@ -1024,7 +1030,12 @@ export function createFormControl<
       if (field) {
         const { _f, ...fieldValue } = field as Field;
 
-        if (_f) {
+        const fieldVersion =
+          eventType === EVENTS.TRIGGER
+            ? context.fieldVersion
+            : _versions.fields;
+
+        if (_f && !_isStale(_f.name, fieldVersion)) {
           const isFieldArrayRoot = _names.array.has(_f.name);
           const isPromiseFunction = hasPromiseValidation(_f);
           const shouldTrackIsValidatingState = _isTracked(
@@ -1036,7 +1047,6 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          const fieldVersion = _versions.fields;
           const fieldError = await validateField(
             _isPendingRow(_f.name)
               ? { _f: { ..._f, _c: true } }
@@ -1818,6 +1828,7 @@ export function createFormControl<
         ? !fieldNames.some((name) => get(errors, name))
         : isValid;
     } else if (name) {
+      const fieldVersion = _versions.fields;
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);
         return field && field._f ? { [fieldName]: field } : field;
@@ -1828,13 +1839,18 @@ export function createFormControl<
           name: name as FieldPath<TFieldValues>,
           eventType: EVENTS.TRIGGER,
         }));
+
+      if (resetVersion !== _versions.reset) {
+        return formValid;
+      }
+
       validationResult =
         (
           await Promise.all(
             fields.map((field) =>
               executeBuiltInValidation({
                 fields: field,
-                context: { valid: true, runRootValidation: true },
+                context: { valid: true, runRootValidation: true, fieldVersion },
                 eventType: EVENTS.TRIGGER,
               }),
             ),
