@@ -2897,4 +2897,68 @@ describe('setValue on a parent with shouldDirty', () => {
     expect(await screen.findByText('controller: dirty')).toBeVisible();
     expect(screen.getByText('state: dirty')).toBeVisible();
   });
+
+  it.each([true, false])(
+    'not notify dirtyFields subscribers of unrelated fields when setValue on a parent changes a nested field with exact: %s',
+    (exact) => {
+      type FormValues = {
+        user: { first: string; last: string };
+        other: string;
+        items: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({
+          defaultValues: {
+            user: { first: 'a', last: 'b' },
+            other: '',
+            items: [],
+          },
+        });
+        const { append } = useFieldArray({
+          control: form.control,
+          name: 'items',
+        });
+
+        form.register('user.first');
+        form.register('user.last');
+        form.register('other');
+
+        return { ...form, append };
+      });
+      const onLastName = jest.fn();
+      const onOther = jest.fn();
+
+      result.current.subscribe({
+        name: 'user.last',
+        exact,
+        formState: { dirtyFields: true },
+        callback: onLastName,
+      });
+      result.current.subscribe({
+        name: 'other',
+        exact,
+        formState: { dirtyFields: true },
+        callback: onOther,
+      });
+
+      act(() => result.current.append({ value: '1' }));
+      onLastName.mockClear();
+      onOther.mockClear();
+
+      act(() =>
+        result.current.setValue(
+          'user',
+          { first: 'a', last: 'c' },
+          { shouldDirty: true },
+        ),
+      );
+
+      expect(onLastName).toHaveBeenCalled();
+      expect(onLastName.mock.lastCall[0].dirtyFields.user).toEqual({
+        last: true,
+      });
+      expect(onOther).not.toHaveBeenCalled();
+    },
+  );
 });
