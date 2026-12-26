@@ -1720,6 +1720,29 @@ describe('handleSubmit', () => {
     expect(result.current.getValues()).toEqual({ test: 'after' });
   });
 
+  it('validates a required field reset during pending form validation on submit', async () => {
+    let resolveForm!: (valid: boolean) => void;
+    const form = createFormControl({
+      defaultValues: { email: '' },
+      validate: () =>
+        new Promise<boolean>((resolve) => {
+          resolveForm = resolve;
+        }),
+    });
+    form.register('email', { required: 'Email is required' });
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    const submit = form.handleSubmit(onValid, onInvalid)();
+    form.resetField('email');
+    resolveForm(true);
+    await submit;
+
+    expect(onValid).not.toHaveBeenCalled();
+    expect(onInvalid).toHaveBeenCalledTimes(1);
+    expect(form.getErrors().email?.message).toBe('Email is required');
+  });
+
   it('ignore a stale form-level validate result when reset() runs mid-submit', async () => {
     let resolveValidate!: (v: string | boolean) => void;
     const { result } = renderHook(() =>
