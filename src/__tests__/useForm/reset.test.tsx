@@ -13,6 +13,7 @@ import { createFormControl } from '../../logic/createFormControl';
 import type {
   Control,
   FieldErrors,
+  Resolver,
   UseFormProps,
   UseFormRegister,
   UseFormReturn,
@@ -5922,6 +5923,78 @@ describe('reset', () => {
       });
 
       await screen.findByText('invalid');
+    },
+  );
+
+  describe.each([
+    ['with a resolver and registered fields', true, true],
+    ['with a resolver and no registered fields', true, false],
+    ['with built-in validation', false, true],
+  ])(
+    'isValid right after reset with keepDefaultValues and shouldUnregister %s',
+    (_, hasResolver, hasFields) => {
+      it.each([
+        ['valid to invalid', 'a', ''],
+        ['invalid to valid', '', 'a'],
+      ])('should update from %s', async (_, current, next) => {
+        type FormValues = { items: { value: string }[] };
+
+        const createValues = (value: string): FormValues => ({
+          items: [{ value }],
+        });
+        const getStatus = (value: string) => (value ? 'valid' : 'invalid');
+        const resolver: Resolver<FormValues> = async (values) =>
+          values.items && values.items.every(({ value }) => value)
+            ? { values, errors: {} }
+            : {
+                values: {},
+                errors: { items: { type: 'required', message: 'required' } },
+              };
+        let methods: UseFormReturn<FormValues>;
+
+        function Items() {
+          const { control, register } = methods;
+          const { fields } = useFieldArray({ control, name: 'items' });
+
+          return (
+            <>
+              {fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...register(`items.${index}.value`, {
+                    required: !hasResolver,
+                  })}
+                />
+              ))}
+            </>
+          );
+        }
+
+        function App() {
+          methods = useForm<FormValues>({
+            shouldUnregister: true,
+            defaultValues: createValues('default'),
+            resolver: hasResolver ? resolver : undefined,
+          });
+
+          return (
+            <>
+              {hasFields && <Items />}
+              <p>{methods.formState.isValid ? 'valid' : 'invalid'}</p>
+            </>
+          );
+        }
+
+        render(<App />);
+
+        for (const value of [current, next]) {
+          await act(async () =>
+            methods.reset(createValues(value), { keepDefaultValues: true }),
+          );
+
+          await screen.findByText(getStatus(value));
+        }
+      });
     },
   );
 });

@@ -196,6 +196,7 @@ export function createFormControl<
     mount: false,
     watch: false,
     keepIsValid: false,
+    shouldValidate: false,
   };
   let _dirtyFieldsStale = false;
   let _names: Names = {
@@ -2746,13 +2747,18 @@ export function createFormControl<
       focus: '',
     };
 
-    _state.mount =
+    const isMounted =
       !_proxyFormState.isValid ||
       !!keepStateOptions.keepIsValid ||
       !!keepStateOptions.keepValues ||
       !!keepStateOptions.keepDirtyValues ||
-      ((!_options.shouldUnregister || !!keepStateOptions.keepDefaultValues) &&
-        !isEmptyObject(values));
+      (!_options.shouldUnregister && !isEmptyObject(values));
+
+    // the new values are only in _formValues, so read them from there
+    _state.mount =
+      isMounted ||
+      (!!keepStateOptions.keepDefaultValues && !isEmptyObject(values));
+    _state.shouldValidate = !isMounted;
 
     _state.watch = !!_options.shouldUnregister;
     _state.keepIsValid = !!keepStateOptions.keepIsValid;
