@@ -247,9 +247,14 @@ export function useForm<
   }, [control, props.values]);
 
   React.useEffect(() => {
-    if (!control._state.mount || (!_isMounted.current && !props.values)) {
+    if (
+      !control._state.mount ||
+      control._state.shouldValidate ||
+      (!_isMounted.current && !props.values)
+    ) {
       control._setValid();
       control._state.mount = true;
+      control._state.shouldValidate = false;
     }
     _isMounted.current = true;
 
