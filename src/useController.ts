@@ -359,13 +359,19 @@ export function useController<
       const shouldUnregisterField =
         control._options.shouldUnregister || _shouldUnregister.current;
 
-      (
+      if (
         isArrayField
           ? shouldUnregisterField && !control._state.action
           : shouldUnregisterField
-      )
-        ? control.unregister(name)
-        : updateMounted(name, false);
+      ) {
+        control.unregister(name);
+      } else {
+        updateMounted(name, false);
+
+        if (!control._formState.isValid && !control._options.resolver) {
+          control._setValid();
+        }
+      }
     };
   }, [name, control, isArrayField]);
 

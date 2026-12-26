@@ -2374,6 +2374,14 @@ export function createFormControl<
 
           if (field._f) {
             field._f.mount = false;
+
+            // An inline ref detaches and attaches again on every render, so
+            // wait to see whether the field is really gone.
+            if (!_formState.isValid && !_options.resolver) {
+              Promise.resolve().then(() => {
+                !get(_fields, `${name}._f.mount`, true) && _setValid();
+              });
+            }
           }
 
           (_options.shouldUnregister || options.shouldUnregister) &&

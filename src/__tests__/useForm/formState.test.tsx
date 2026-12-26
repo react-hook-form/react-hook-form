@@ -40,6 +40,49 @@ describe('formState', () => {
     jest.useRealTimers();
   });
   describe('isValid', () => {
+    it.each(['register', 'Controller'])(
+      'update isValid when an invalid %s field is unmounted and mounted again',
+      async (type) => {
+        const App = () => {
+          const [isCompany, setIsCompany] = React.useState(true);
+          const {
+            register,
+            control,
+            formState: { isValid },
+          } = useForm({ defaultValues: { company: '' } });
+
+          return (
+            <form>
+              {isCompany &&
+                (type === 'register' ? (
+                  <input {...register('company', { required: true })} />
+                ) : (
+                  <Controller
+                    control={control}
+                    name="company"
+                    rules={{ required: true }}
+                    render={({ field }) => <input {...field} />}
+                  />
+                ))}
+              <button type="button" onClick={() => setIsCompany(!isCompany)}>
+                toggle
+              </button>
+              <p>{isValid ? 'valid' : 'invalid'}</p>
+            </form>
+          );
+        };
+
+        render(<App />);
+        await screen.findByText('invalid');
+
+        fireEvent.click(screen.getByRole('button'));
+        await screen.findByText('valid');
+
+        fireEvent.click(screen.getByRole('button'));
+        await screen.findByText('invalid');
+      },
+    );
+
     it('return isValid correctly with resolver', async () => {
       let isValidValue = false;
 
