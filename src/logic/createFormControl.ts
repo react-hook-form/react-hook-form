@@ -843,9 +843,9 @@ export function createFormControl<
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
     const resetVersion = _versions.reset;
     const fieldVersion = _versions.fields;
-    const registeredNames = names
-      ? new Set(names.filter((name) => get(_fields, name)))
-      : undefined;
+    const registeredNames = new Set(
+      (names || []).filter((name) => get(_fields, name)),
+    );
     const { errors } = await _runSchema(names);
 
     if (resetVersion !== _versions.reset) {
@@ -860,7 +860,7 @@ export function createFormControl<
       for (const name of names) {
         const field = get(_fields, name);
         if (
-          (!field && registeredNames?.has(name)) ||
+          (!field && registeredNames.has(name)) ||
           _isStale(name, fieldVersion)
         ) {
           unset(errors, name);

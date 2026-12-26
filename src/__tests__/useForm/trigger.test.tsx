@@ -1679,4 +1679,28 @@ describe('trigger', () => {
       'max too low',
     );
   });
+
+  it('should set a nested resolver error when the parent value is null', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ user: { name: string } | null }>({
+        defaultValues: { user: { name: 'bill' } },
+        resolver: async () => ({
+          values: {},
+          errors: { user: { name: { type: 'required', message: 'required' } } },
+        }),
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.register('user.name');
+
+    await act(async () => {
+      result.current.setValue('user', null);
+      await result.current.trigger('user');
+    });
+
+    expect(result.current.formState.errors.user).toEqual({
+      name: { type: 'required', message: 'required' },
+    });
+  });
 });

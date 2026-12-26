@@ -5997,4 +5997,31 @@ describe('reset', () => {
       });
     },
   );
+
+  it('should not add unregistered row values with keepDirtyValues and shouldUnregister', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        shouldUnregister: true,
+        defaultValues: { items: [{ name: 'a', note: 'a' }] },
+      });
+      const { fields } = useFieldArray({
+        control: form.control,
+        name: 'items',
+      });
+
+      form.formState.dirtyFields;
+      fields.forEach((_, index) => form.register(`items.${index}.name`));
+
+      return form;
+    });
+
+    act(() =>
+      result.current.reset(
+        { items: [{ name: 'b', note: 'b' }] },
+        { keepDirtyValues: true },
+      ),
+    );
+
+    expect(result.current.getValues()).toEqual({ items: [{ name: 'b' }] });
+  });
 });

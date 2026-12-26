@@ -8272,4 +8272,40 @@ describe('nested field array with shouldUnregister when the parent rows are repl
     expect(await screen.findByText('pristine')).toBeVisible();
     expect(screen.getByRole('textbox')).toHaveValue('a');
   });
+
+  it('should render the default rows when mounted after the form with shouldUnregister', () => {
+    let form: UseFormReturn<{ items: { name: string }[] }>;
+
+    const Items = () => {
+      const { fields } = useFieldArray({
+        control: form.control,
+        name: 'items',
+      });
+
+      return (
+        <>
+          {fields.map((field, index) => (
+            <input key={field.id} {...form.register(`items.${index}.name`)} />
+          ))}
+        </>
+      );
+    };
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm({
+        shouldUnregister: true,
+        defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+      });
+
+      return show ? <Items /> : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    rerender(<App show />);
+
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('textbox')
+        .map(({ value }) => value),
+    ).toEqual(['a', 'b']);
+  });
 });
