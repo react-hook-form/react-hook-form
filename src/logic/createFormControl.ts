@@ -984,7 +984,11 @@ export function createFormControl<
     onlyCheckValid,
     name,
     eventType,
-    context: parentContext,
+    context = {
+      valid: true,
+      runRootValidation: false,
+      fieldVersion: _versions.fields,
+    },
   }: {
     fields: FieldRefs;
     onlyCheckValid?: boolean;
@@ -992,27 +996,29 @@ export function createFormControl<
     eventType: ValidateFormEventType;
     context?: {
       valid: boolean;
+      runRootValidation?: boolean;
       fieldVersion: number;
       hasNativeError?: boolean;
     };
   }) => {
     const resetVersion = _versions.reset;
-    const context = parentContext || {
-      valid: true,
-      fieldVersion: _versions.fields,
-    };
-
-    if (!parentContext && _options.validate) {
-      context.valid = await validateForm({
+    if (_options.validate && !context.runRootValidation) {
+      context.runRootValidation = true;
+      const result = await validateForm({
         name,
         eventType,
         onlyCheckValid,
       });
 
-      if (
-        resetVersion !== _versions.reset ||
-        (onlyCheckValid && !context.valid)
-      ) {
+      if (!result) {
+        context.valid = false;
+
+        if (onlyCheckValid) {
+          return context.valid;
+        }
+      }
+
+      if (resetVersion !== _versions.reset) {
         return context.valid;
       }
     }
@@ -1832,6 +1838,7 @@ export function createFormControl<
           name: name as FieldPath<TFieldValues>,
           eventType: EVENTS.TRIGGER,
         }));
+
       if (resetVersion !== _versions.reset) {
         return formValid;
       }
@@ -1842,7 +1849,7 @@ export function createFormControl<
             fields.map((field) =>
               executeBuiltInValidation({
                 fields: field,
-                context: { valid: true, fieldVersion },
+                context: { valid: true, runRootValidation: true, fieldVersion },
                 eventType: EVENTS.TRIGGER,
               }),
             ),
