@@ -571,6 +571,7 @@ export function useFieldArray<
       iterateFieldsByAction(control._fields, (ref, key: string) => {
         if (
           (key === focusName || key.startsWith(focusPrefix)) &&
+          !control._names.disabled.has(key) &&
           isFocusable(ref)
         ) {
           ref.focus();
