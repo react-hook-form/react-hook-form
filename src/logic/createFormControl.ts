@@ -84,6 +84,7 @@ import isKey from '../utils/isKey';
 import isMultipleSelect from '../utils/isMultipleSelect';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 import isObject from '../utils/isObject';
+import isRadioInput from '../utils/isRadioInput';
 import isRadioOrCheckbox from '../utils/isRadioOrCheckbox';
 import isString from '../utils/isString';
 import isTraversable from '../utils/isTraversable';
@@ -1227,7 +1228,12 @@ export function createFormControl<
         } else if (isFileInput(fieldReference.ref)) {
           fieldReference.ref.value = '';
         } else {
-          fieldReference.ref.value = fieldValue;
+          fieldReference.ref.value =
+            fieldReference.valueAsDate &&
+            fieldReference.ref.type === 'date' &&
+            isDateObject(fieldValue)
+              ? (fieldValue.toJSON() || '').slice(0, 10)
+              : fieldValue;
 
           if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
             _subjects.state.next({
@@ -2344,6 +2350,13 @@ export function createFormControl<
               ? refs.find((option: Ref) => option === fieldRef)
               : fieldRef === field._f.ref
           ) {
+            if (
+              _state.action &&
+              isRadioInput(fieldRef) &&
+              fieldRef.value === get(_formValues, name)
+            ) {
+              fieldRef.checked = true;
+            }
             return;
           }
 

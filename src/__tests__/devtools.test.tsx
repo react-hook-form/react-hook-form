@@ -62,6 +62,15 @@ describe('DevTool', () => {
     expect(screen.getByText('required')).toBeVisible();
   });
 
+  it('should keep the filter out of the surrounding form', () => {
+    render(<App />);
+    open();
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter fields' }),
+    ).toHaveProperty('form', null);
+  });
+
   it('should filter fields by name', async () => {
     render(<App />);
     open();
@@ -137,6 +146,32 @@ describe('DevTool', () => {
     await waitFor(() =>
       expect(screen.queryByText('conditional')).not.toBeInTheDocument(),
     );
+  });
+
+  it('should show the names of selected files', async () => {
+    const Component = () => {
+      const { register, control } = useForm();
+
+      return (
+        <form>
+          <input type="file" data-testid="file" {...register('file')} />
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    open();
+
+    const files = Object.assign(Object.create(FileList.prototype), {
+      0: new File(['a'], 'a.png'),
+      1: new File(['b'], 'b.png'),
+    });
+    Object.defineProperty(files, 'length', { value: 2 });
+
+    fireEvent.change(screen.getByTestId('file'), { target: { files } });
+
+    expect(await screen.findByText(/"a\.png",\s+"b\.png"/)).toBeVisible();
   });
 
   it.each(['radio', 'checkbox'])(
@@ -247,15 +282,20 @@ describe('DevTool', () => {
       return <DevTool id={id} control={control} />;
     };
 
-    const { unmount } = render(<Form id="a" />);
+    const { rerender } = render(<Form id="a" />);
     open();
-    unmount();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
 
-    render(<Form id="b" />);
+    rerender(<Form id="b" />);
 
     expect(
       screen.getByRole('button', { name: 'Show dev panel' }),
     ).toBeVisible();
+    open();
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeVisible();
+
+    rerender(<Form id="a" />);
+    expect(screen.getByRole('button', { name: 'Expand all' })).toBeVisible();
   });
 
   it('should reset drag state on pointer cancel', () => {
