@@ -43,14 +43,16 @@ export type ValidateFormEventType = (typeof EVENTS)[keyof typeof EVENTS];
 export type ValidateForm<
   TFormValues extends FieldValues,
   TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>,
-> = (props: {
-  formValues: TFormValues;
-  formState: FormState<TFormValues>;
-  eventType?: ValidateFormEventType;
-  name?: TFieldName | TFieldName[];
-}) =>
-  | FormValidateResult<TFormValues>
-  | Promise<FormValidateResult<TFormValues>>;
+> = {
+  bivarianceHack(props: {
+    formValues: TFormValues;
+    formState: FormState<TFormValues>;
+    eventType?: ValidateFormEventType;
+    name?: TFieldName | TFieldName[];
+  }):
+    | FormValidateResult<TFormValues>
+    | Promise<FormValidateResult<TFormValues>>;
+}['bivarianceHack'];
 
 export type RegisterOptions<
   TFieldValues extends FieldValues = FieldValues,

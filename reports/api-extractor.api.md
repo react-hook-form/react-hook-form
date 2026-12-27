@@ -1201,12 +1201,14 @@ export type UseWatchProps<TFieldValues extends FieldValues = FieldValues> = {
 export type Validate<TFieldValue, TFormValues> = (value: TFieldValue, formValues: TFormValues) => ValidateResult | Promise<ValidateResult>;
 
 // @public (undocumented)
-export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>> = (props: {
-    formValues: TFormValues;
-    formState: FormState_2<TFormValues>;
-    eventType?: ValidateFormEventType;
-    name?: TFieldName | TFieldName[];
-}) => FormValidateResult<TFormValues> | Promise<FormValidateResult<TFormValues>>;
+export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>> = {
+    bivarianceHack(props: {
+        formValues: TFormValues;
+        formState: FormState_2<TFormValues>;
+        eventType?: ValidateFormEventType;
+        name?: TFieldName | TFieldName[];
+    }): FormValidateResult<TFormValues> | Promise<FormValidateResult<TFormValues>>;
+}['bivarianceHack'];
 
 // Warning: (ae-forgotten-export) The symbol "EVENTS" needs to be exported by the entry point index.d.ts
 //
