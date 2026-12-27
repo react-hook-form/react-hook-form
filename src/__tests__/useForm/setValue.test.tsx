@@ -874,6 +874,58 @@ describe('setValue', () => {
   });
 
   describe('with dirty', () => {
+    const renderInput = (defaultValue: string | null | undefined) => {
+      const { result } = renderHook(() => {
+        const form = useForm<{ test?: string | null }>({
+          defaultValues: { test: defaultValue },
+        });
+        const { isDirty, dirtyFields } = form.formState;
+
+        return { ...form, dirtyState: { isDirty, dirtyFields } };
+      });
+
+      render(<input {...result.current.register('test')} />);
+
+      return result;
+    };
+
+    it.each([null, undefined])(
+      'clear dirty state when a mounted input returns to its %p default',
+      (value) => {
+        const result = renderInput(value);
+        const { setValue, getValues } = result.current;
+
+        act(() => setValue('test', 'changed', { shouldDirty: true }));
+
+        expect(result.current.dirtyState).toEqual({
+          isDirty: true,
+          dirtyFields: { test: true },
+        });
+
+        act(() => setValue('test', value, { shouldDirty: true }));
+
+        expect(getValues('test')).toBe(value);
+        expect(screen.getByRole('textbox')).toHaveValue('');
+        expect(result.current.dirtyState).toEqual({
+          isDirty: false,
+          dirtyFields: {},
+        });
+      },
+    );
+
+    it('mark a mounted input dirty when its empty string default changes to null', () => {
+      const result = renderInput('');
+
+      act(() => result.current.setValue('test', null, { shouldDirty: true }));
+
+      expect(result.current.getValues('test')).toBeNull();
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(result.current.dirtyState).toEqual({
+        isDirty: true,
+        dirtyFields: { test: true },
+      });
+    });
+
     it.each(['isDirty', 'dirtyFields'])(
       'should be dirtyFields when %s is defined when shouldDirty is true',
       (property) => {
