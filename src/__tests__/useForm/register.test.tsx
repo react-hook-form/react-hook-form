@@ -1824,6 +1824,133 @@ describe('register', () => {
     });
   });
 
+  describe('when a date input with valueAsDate mounts again', () => {
+    const DateStep = ({
+      type = 'date',
+      defaultValue,
+      options = { valueAsDate: true },
+      onSubmit = () => {},
+    }: {
+      type?: string;
+      defaultValue?: string;
+      options?: { valueAsDate: true } | { setValueAs: (v: string) => unknown };
+      onSubmit?: (data: unknown) => void;
+    }) => {
+      const [step, setStep] = React.useState(1);
+      const {
+        register,
+        handleSubmit,
+        formState: { errors },
+      } = useForm<{ date: any }>({
+        mode: 'onChange',
+        defaultValues: { date: defaultValue },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          {step === 1 && (
+            <input
+              type={type}
+              aria-label="date"
+              {...register('date', { ...options, required: 'required' })}
+            />
+          )}
+          <p>{errors.date?.message as string}</p>
+          <button type="button" onClick={() => setStep(step === 1 ? 2 : 1)}>
+            switch step
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    const leaveAndComeBack = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'switch step' }));
+      expect(screen.queryByLabelText('date')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'switch step' }));
+    };
+
+    it.each([
+      ['the date the user picked', undefined, '2024-03-05'],
+      ['a string default value', '2024-03-05', undefined],
+    ])('show and submit %s', async (_, defaultValue, picked) => {
+      const onSubmit = jest.fn();
+      render(<DateStep defaultValue={defaultValue} onSubmit={onSubmit} />);
+
+      if (picked) {
+        fireEvent.change(screen.getByLabelText('date'), {
+          target: { value: picked },
+        });
+      }
+
+      leaveAndComeBack();
+
+      expect(screen.getByLabelText('date')).toHaveValue('2024-03-05');
+
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        date: new Date('2024-03-05'),
+      });
+      expect(screen.queryByText('required')).not.toBeInTheDocument();
+    });
+
+    it('stay empty when the user cleared the date', () => {
+      render(<DateStep defaultValue="2024-03-05" />);
+
+      fireEvent.change(screen.getByLabelText('date'), {
+        target: { value: '' },
+      });
+
+      leaveAndComeBack();
+
+      expect(screen.getByLabelText('date')).toHaveValue('');
+    });
+
+    it('notice when the user clears the date after coming back', async () => {
+      render(<DateStep />);
+
+      fireEvent.change(screen.getByLabelText('date'), {
+        target: { value: '2024-03-05' },
+      });
+
+      leaveAndComeBack();
+
+      fireEvent.change(screen.getByLabelText('date'), {
+        target: { value: '' },
+      });
+
+      expect(await screen.findByText('required')).toBeVisible();
+    });
+
+    it('not change what a text input shows', () => {
+      render(<DateStep type="text" defaultValue="2024-03-05" />);
+
+      leaveAndComeBack();
+
+      expect(screen.getByLabelText('date')).toHaveValue(
+        String(new Date('2024-03-05')),
+      );
+    });
+
+    it('not guess the day of a Date made by setValueAs, which can be in local time', () => {
+      render(
+        <DateStep
+          options={{ setValueAs: (value) => new Date(`${value}T00:00`) }}
+        />,
+      );
+
+      fireEvent.change(screen.getByLabelText('date'), {
+        target: { value: '2024-03-05' },
+      });
+
+      leaveAndComeBack();
+
+      expect(screen.getByLabelText('date')).toHaveValue('');
+    });
+  });
+
   it('not throw error when register with non input ref', () => {
     const App = () => {
       const { register } = useForm();

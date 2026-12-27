@@ -1227,7 +1227,12 @@ export function createFormControl<
         } else if (isFileInput(fieldReference.ref)) {
           fieldReference.ref.value = '';
         } else {
-          fieldReference.ref.value = fieldValue;
+          fieldReference.ref.value =
+            fieldReference.valueAsDate &&
+            fieldReference.ref.type === 'date' &&
+            isDateObject(fieldValue)
+              ? (fieldValue.toJSON() || '').slice(0, 10)
+              : fieldValue;
 
           if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
             _subjects.state.next({
