@@ -2898,3 +2898,42 @@ describe('time input with a range that wraps past midnight', () => {
     });
   });
 });
+
+describe('time and week values of a field without an input type', () => {
+  const validateBounds = (value: string, min: string, max: string) =>
+    validateField(
+      {
+        _f: {
+          mount: true,
+          name: 'test',
+          ref: { name: 'test' },
+          _c: true,
+          min: { value: min, message: 'min' },
+          max: { value: max, message: 'max' },
+        },
+      },
+      new Set(),
+      { test: value },
+      false,
+    );
+
+  it.each([
+    ['08:59', '09:00', '17:00', 'min'],
+    ['17:00:01', '09:00', '17:00', 'max'],
+    ['12:00', '22:00', '06:00', 'max'],
+    ['2022-W09', '2022-W10', '2022-W20', 'min'],
+    ['2022-W21', '2022-W10', '2022-W20', 'max'],
+  ])('reject %s outside %s and %s', async (value, min, max, type) => {
+    expect(await validateBounds(value, min, max)).toEqual({
+      test: { type, message: type, ref: { name: 'test' } },
+    });
+  });
+
+  it.each([
+    ['12:00', '09:00', '17:00'],
+    ['05:00', '22:00', '06:00'],
+    ['2022-W15', '2022-W10', '2022-W20'],
+  ])('accept %s between %s and %s', async (value, min, max) => {
+    expect(await validateBounds(value, min, max)).toEqual({});
+  });
+});

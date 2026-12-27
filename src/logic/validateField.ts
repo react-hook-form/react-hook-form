@@ -165,8 +165,13 @@ export default async <T extends FieldValues>(
         new Date(inputValue as string);
       const convertTimeToDate = (time: unknown) =>
         new Date(new Date().toDateString() + ' ' + time);
-      const isTime = ref.type == 'time';
-      const isWeek = ref.type == 'week';
+      const isTime = ref.type
+        ? ref.type == 'time'
+        : isString(inputValue) &&
+          /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(inputValue);
+      const isWeek = ref.type
+        ? ref.type == 'week'
+        : isString(inputValue) && /^\d{4,}-W\d{2}$/.test(inputValue);
 
       if (isString(maxOutput.value) && inputValue) {
         exceedMax = isTime

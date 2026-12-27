@@ -1567,6 +1567,56 @@ describe('useController', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('should validate time bounds of a Controller field', async () => {
+    const onValid = jest.fn();
+
+    function App() {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { start: '10:00' },
+      });
+      const { field, fieldState } = useController({
+        control,
+        name: 'start',
+        rules: { min: '09:00', max: '17:00' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <input aria-label="start" type="time" {...field} />
+          {fieldState.error && <p role="alert">{fieldState.error.type}</p>}
+          <button type="submit">submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('start'), {
+      target: { value: '08:30' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('min')).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('start'), {
+      target: { value: '17:30' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText('max')).toBeVisible();
+    expect(onValid).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('start'), {
+      target: { value: '12:00' },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(onValid).toHaveBeenCalledWith(
+        { start: '12:00' },
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('disable the controller input', async () => {
     function Form() {
       const { field } = useController({
