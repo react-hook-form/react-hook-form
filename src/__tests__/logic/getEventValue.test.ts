@@ -31,3 +31,25 @@ test('getEventValue return files for a file input target', () => {
 
   expect(getEventValue({ target: { type: 'file', files: [] } })).toEqual([]);
 });
+
+test('getEventValue return the enabled selected options of a multiple select', () => {
+  const select = document.createElement('select');
+  select.multiple = true;
+  select.innerHTML = `
+    <option value="a" selected>a</option>
+    <option value="b">b</option>
+    <option value="c" selected disabled>c</option>
+    <optgroup label="group" disabled>
+      <option value="d" selected>d</option>
+    </optgroup>
+    <option value="e" selected>e</option>
+  `;
+
+  expect(getEventValue({ target: select })).toEqual(['a', 'e']);
+});
+
+test('getEventValue return the value of a multiple select target without selectedOptions', () => {
+  expect(
+    getEventValue({ target: { type: 'select-multiple', value: ['a', 'b'] } }),
+  ).toEqual(['a', 'b']);
+});
