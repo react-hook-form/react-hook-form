@@ -200,6 +200,80 @@ describe('handleSubmit', () => {
     },
   );
 
+  it.each([
+    ['resolves', true],
+    ['rejects', false],
+  ])(
+    'should publish the submit result when onValid %s after a values prop update',
+    async (_, isSubmitSuccessful) => {
+      let resolve!: () => void;
+      let reject!: (reason: Error) => void;
+      const { result, rerender } = renderHook(
+        (values: TestFormValues) => useFormWithSubmitState({ values }),
+        { initialProps: { test: 'before' } },
+      );
+      let submission!: Promise<void>;
+
+      await act(async () => {
+        submission = result.current.methods.handleSubmit(
+          () =>
+            new Promise<void>((res, rej) => {
+              resolve = res;
+              reject = rej;
+            }),
+        )();
+      });
+      rerender({ test: 'after' });
+
+      await act(async () => {
+        isSubmitSuccessful ? resolve() : reject(new Error('failed'));
+        await Promise.allSettled([submission]);
+      });
+
+      expect(result.current.state).toEqual({
+        isSubmitting: false,
+        isSubmitted: true,
+        isSubmitSuccessful,
+        submitCount: 1,
+        errors: {},
+      });
+    },
+  );
+
+  it('should not report a successful submit when the values prop updates during onInvalid', async () => {
+    let resolveInvalid!: () => void;
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) => {
+        const form = useFormWithSubmitState({ values });
+        form.methods.register('test', { required: true });
+        return form;
+      },
+      { initialProps: { test: '' } },
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(
+        noop,
+        () => new Promise<void>((resolve) => (resolveInvalid = resolve)),
+      )();
+    });
+    rerender({ test: 'after' });
+
+    await act(async () => {
+      resolveInvalid();
+      await submission;
+    });
+
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
   it('should keep isSubmitting for a newer submission when an older one ends after a values prop update', async () => {
     const resolvers: (() => void)[] = [];
     const onValid = () =>

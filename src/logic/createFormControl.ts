@@ -2483,7 +2483,9 @@ export function createFormControl<
           }
         }
 
-        if (isEmptyObject(_formState.errors)) {
+        const hasNoErrors = isEmptyObject(_formState.errors);
+
+        if (hasNoErrors) {
           _subjects.state.next({
             errors: {},
           });
@@ -2504,13 +2506,17 @@ export function createFormControl<
           }
         }
 
-        if (resetVersion === _versions.reset) {
+        // reset() clears isSubmitting, a values prop update keeps it
+        if (
+          resetVersion === _versions.reset ||
+          (submitVersion === _versions.submit && _formState.isSubmitting)
+        ) {
           _subjects.state.next({
             isSubmitted: true,
             isSubmitting:
               submitVersion !== _versions.submit && _formState.isSubmitting,
             isSubmitSuccessful:
-              isEmptyObject(_formState.errors) && !onValidFailed,
+              hasNoErrors && isEmptyObject(_formState.errors) && !onValidFailed,
             submitCount: _formState.submitCount + 1,
             errors: _formState.errors,
           });
