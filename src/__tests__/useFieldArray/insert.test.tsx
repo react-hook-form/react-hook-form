@@ -125,6 +125,75 @@ describe('insert', () => {
     ]);
   });
 
+  it('keep errors and touched state on their rows when index is negative', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: {
+          test: [{ value: 'a' }, { value: 'b' }, { value: 'c' }],
+        },
+      });
+      const { insert } = useFieldArray({ control: form.control, name: 'test' });
+      return { form, insert };
+    });
+    const { form, insert } = result.current;
+
+    act(() => {
+      form.setValue('test.0.value', 'a', { shouldTouch: true });
+      form.setError('test.0.value', { type: 'required' });
+    });
+    act(() => insert(-1, { value: 'x' }));
+
+    expect(form.getValues('test')).toEqual([
+      { value: 'a' },
+      { value: 'b' },
+      { value: 'x' },
+      { value: 'c' },
+    ]);
+    expect(form.getFieldState('test.0.value')).toMatchObject({
+      error: { type: 'required' },
+      isTouched: true,
+    });
+    expect(form.getFieldState('test.1.value')).toMatchObject({
+      invalid: false,
+      isTouched: false,
+    });
+  });
+
+  it.each([
+    { index: -1, focused: 1 },
+    { index: 10, focused: 2 },
+  ])('focus the inserted row when index is $index', ({ index, focused }) => {
+    const Component = () => {
+      const { register, control } = useForm({
+        defaultValues: {
+          test: [{ value: '1' }, { value: '2' }],
+        },
+      });
+      const { fields, insert } = useFieldArray({ name: 'test', control });
+
+      return (
+        <form>
+          {fields.map((field, i) => (
+            <input key={field.id} {...register(`test.${i}.value` as const)} />
+          ))}
+          <button type="button" onClick={() => insert(index, { value: '' })}>
+            insert
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: /insert/i }));
+
+    const inputs = screen.getAllByRole('textbox');
+
+    expect(inputs).toHaveLength(3);
+    expect(inputs[focused]).toHaveValue('');
+    expect(document.activeElement).toEqual(inputs[focused]);
+  });
+
   it.each(['isDirty', 'dirtyFields'])(
     'should insert data to formState.%s at index with single value',
     () => {
