@@ -1352,14 +1352,14 @@ describe('setValue', () => {
   });
 
   describe('with a Date for a date input with valueAsDate', () => {
-    const App = ({ date }: { date: Date }) => {
+    const App = ({ date, type = 'date' }: { date: Date; type?: string }) => {
       const { register, setValue, watch } = useForm<{ date: Date }>();
       const value = watch('date');
 
       return (
         <>
           <input
-            type="date"
+            type={type}
             aria-label="date"
             {...register('date', { valueAsDate: true })}
           />
@@ -1375,6 +1375,17 @@ describe('setValue', () => {
       fireEvent.click(screen.getByRole('button'));
 
       expect(screen.getByLabelText('date')).toHaveValue('2024-03-05');
+    });
+
+    it.each([
+      ['month', '2024-03'],
+      ['datetime-local', '2024-03-05T10:30'],
+    ])('show the date in a %s input', (type, value) => {
+      render(<App type={type} date={new Date(value)} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(screen.getByLabelText('date')).toHaveValue(value);
     });
 
     it('show nothing for an invalid date', () => {

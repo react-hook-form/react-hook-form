@@ -99,6 +99,7 @@ import unset from '../utils/unset';
 import collectDirtyFieldNames from './collectDirtyFieldNames';
 import createSelect from './createSelect';
 import generateWatchOutput from './generateWatchOutput';
+import getDateInputValue from './getDateInputValue';
 import getDirtyFields from './getDirtyFields';
 import getEventValue from './getEventValue';
 import getFieldArrayItemNames from './getFieldArrayItemNames';
@@ -1228,12 +1229,9 @@ export function createFormControl<
         } else if (isFileInput(fieldReference.ref)) {
           fieldReference.ref.value = '';
         } else {
-          fieldReference.ref.value =
-            fieldReference.valueAsDate &&
-            fieldReference.ref.type === 'date' &&
-            isDateObject(fieldValue)
-              ? (fieldValue.toJSON() || '').slice(0, 10)
-              : fieldValue;
+          fieldReference.ref.value = fieldReference.valueAsDate
+            ? getDateInputValue(fieldValue, fieldReference.ref)
+            : fieldValue;
 
           if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
             _subjects.state.next({

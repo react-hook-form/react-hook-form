@@ -1896,6 +1896,27 @@ describe('register', () => {
       expect(screen.queryByText('required')).not.toBeInTheDocument();
     });
 
+    it.each([
+      ['month', '2024-03'],
+      ['datetime-local', '2024-03-05T10:30'],
+    ])('show and submit the value of a %s input', async (type, value) => {
+      const onSubmit = jest.fn();
+      render(<DateStep type={type} onSubmit={onSubmit} />);
+
+      fireEvent.change(screen.getByLabelText('date'), { target: { value } });
+
+      leaveAndComeBack();
+
+      expect(screen.getByLabelText('date')).toHaveValue(value);
+
+      fireEvent.blur(screen.getByLabelText('date'));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toEqual({ date: new Date(value) });
+      expect(screen.queryByText('required')).not.toBeInTheDocument();
+    });
+
     it('stay empty when the user cleared the date', () => {
       render(<DateStep defaultValue="2024-03-05" />);
 
