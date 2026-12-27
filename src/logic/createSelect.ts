@@ -111,6 +111,12 @@ const move = (
   return result;
 };
 
+export const mapEntries = (scope: Scope, values: unknown[]) =>
+  move(
+    values,
+    scope.entries!.map(([key], index) => [key, String(index)]),
+  );
+
 export const mapItems = (
   scope: Scope | undefined,
   value: any,
