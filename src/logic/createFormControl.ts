@@ -109,6 +109,7 @@ import getRuleValue from './getRuleValue';
 import getValidationModes from './getValidationModes';
 import hasPromiseValidation from './hasPromiseValidation';
 import hasValidation from './hasValidation';
+import isInputShowingValue from './isInputShowingValue';
 import isNameInFieldArray from './isNameInFieldArray';
 import isWatched from './isWatched';
 import iterateFieldsByAction from './iterateFieldsByAction';
@@ -1625,11 +1626,14 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
-      let fieldValue = target.type
-        ? getFieldValue(field._f)
-        : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
+      const currentValue: unknown = get(_formValues, name);
+      let fieldValue = target.type
+        ? isBlurEvent && isInputShowingValue(field._f, currentValue)
+          ? currentValue
+          : getFieldValue(field._f)
+        : getEventValue(event);
       const hasNoValidationEffect =
         !hasValidation(field._f) &&
         !_options.validate &&
