@@ -148,6 +148,32 @@ describe('DevTool', () => {
     );
   });
 
+  it('should show the names of selected files', async () => {
+    const Component = () => {
+      const { register, control } = useForm();
+
+      return (
+        <form>
+          <input type="file" data-testid="file" {...register('file')} />
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    open();
+
+    const files = Object.assign(Object.create(FileList.prototype), {
+      0: new File(['a'], 'a.png'),
+      1: new File(['b'], 'b.png'),
+    });
+    Object.defineProperty(files, 'length', { value: 2 });
+
+    fireEvent.change(screen.getByTestId('file'), { target: { files } });
+
+    expect(await screen.findByText(/"a\.png",\s+"b\.png"/)).toBeVisible();
+  });
+
   it.each(['radio', 'checkbox'])(
     'should scroll a %s group into view',
     async (type) => {

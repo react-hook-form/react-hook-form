@@ -3,6 +3,7 @@ import type { Control, FieldError, FieldErrors } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
 
 import hasOwnError from '../logic/hasOwnError';
+import isFileList from '../utils/isFileList';
 import live from '../utils/live';
 
 import { Logo } from './logo';
@@ -28,10 +29,18 @@ const FORM_STATE = [
   'submitCount',
 ] as const;
 
+// JSON turns a file into `{}`, so files are shown by name
+const showFileNames = (_: string, value: unknown) =>
+  isFileList(value)
+    ? Array.from(value)
+    : typeof File !== 'undefined' && value instanceof File
+      ? value.name
+      : value;
+
 const stringify = (value: unknown) => {
   try {
     return typeof value === 'object' || typeof value === 'string'
-      ? JSON.stringify(value, null, 2)
+      ? JSON.stringify(value, showFileNames, 2)
       : String(value);
   } catch {
     return String(value);
