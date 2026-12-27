@@ -191,6 +191,7 @@ export function Panel({
       <div className="rhf-dt-toolbar">
         <input
           type="search"
+          form=""
           className="rhf-dt-search"
           placeholder="Filter fields…"
           aria-label="Filter fields"

@@ -6,6 +6,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import { Controller } from '../controller';
@@ -16,6 +17,7 @@ import type {
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
+  UseFieldArrayReturn,
   UseFormRegister,
   UseFormReturn,
 } from '../types';
@@ -7925,6 +7927,91 @@ it('propagate disabled to field objects when disabled is set', () => {
   expect(result.current.fieldArray.fields[1].disabled).toBe(true);
   expect(result.current.fieldArray.fields[0].value).toBe('a');
   expect(result.current.fieldArray.fields[1].value).toBe('b');
+});
+
+describe('useFieldArray with radio', () => {
+  type FormValues = {
+    test: { name: string; choice: string }[];
+  };
+
+  let methods: UseFieldArrayReturn<FormValues, 'test'>;
+  let getValues: UseFormReturn<FormValues>['getValues'];
+
+  const App = ({ onSubmit = noop }: { onSubmit?: () => void }) => {
+    const { register, control, handleSubmit, ...form } = useForm<FormValues>({
+      defaultValues: {
+        test: [
+          { name: 'first', choice: 'yes' },
+          { name: 'second', choice: 'no' },
+          { name: 'third', choice: 'yes' },
+        ],
+      },
+    });
+    methods = useFieldArray({ control, name: 'test' });
+    getValues = form.getValues;
+
+    return (
+      <form onSubmit={handleSubmit(onSubmit)}>
+        {methods.fields.map((field, index) => (
+          <fieldset key={field.id} aria-label={field.name}>
+            {['yes', 'no'].map((value) => (
+              <input
+                key={value}
+                type="radio"
+                value={value}
+                {...register(`test.${index}.choice`, { required: true })}
+              />
+            ))}
+          </fieldset>
+        ))}
+        <button>submit</button>
+      </form>
+    );
+  };
+
+  const getCheckedRadios = () =>
+    screen.getAllByRole('group').map((group) => ({
+      name: group.getAttribute('aria-label'),
+      choice: within(group)
+        .getAllByRole<HTMLInputElement>('radio')
+        .find((radio) => radio.checked)?.value,
+    }));
+
+  it.each<[string, () => void]>([
+    ['swap', () => methods.swap(0, 1)],
+    ['move', () => methods.move(0, 2)],
+    ['prepend', () => methods.prepend({ name: 'new', choice: 'no' })],
+    ['insert', () => methods.insert(1, { name: 'new', choice: 'no' })],
+  ])('should keep the radio of every row checked after %s', (_, action) => {
+    render(<App />);
+
+    act(action);
+
+    expect(getCheckedRadios()).toEqual(getValues('test'));
+  });
+
+  it('should submit the radio values of swapped rows', async () => {
+    const onSubmit = jest.fn();
+
+    render(<App onSubmit={onSubmit} />);
+
+    act(() => methods.swap(0, 1));
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        {
+          test: [
+            { name: 'second', choice: 'no' },
+            { name: 'first', choice: 'yes' },
+            { name: 'third', choice: 'yes' },
+          ],
+        },
+        expect.anything(),
+      ),
+    );
+  });
 });
 
 describe('useFieldArray with Activity', () => {
