@@ -1260,7 +1260,7 @@ export function createFormControl<
             field._f.valueAsDate ||
             field._f.setValueAs)
           ? getFieldValueAs(value, field._f)
-          : fieldValue,
+          : value,
         options.shouldTouch,
         options.shouldDirty,
         !skipRender,

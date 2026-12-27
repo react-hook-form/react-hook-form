@@ -1787,6 +1787,36 @@ describe('select', () => {
       expect(result.current.person).toEqual({ name: 'name' });
     });
 
+    it('should keep the useWatch defaultValue of unset fields in a reshaped selection', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<Partial<FormValues>>({
+          defaultValues: { user: { lastName: 'luo' } },
+        });
+        const { control } = form.select({
+          first: 'user.firstName',
+          last: 'user.lastName',
+        });
+
+        return {
+          setValue: form.setValue,
+          person: useWatch({
+            control,
+            defaultValue: { first: 'bill', last: 'bob' },
+          }),
+        };
+      });
+
+      expect(result.current.person).toEqual({ first: 'bill', last: 'luo' });
+
+      act(() => result.current.setValue('user.lastName', 'lee'));
+
+      expect(result.current.person).toEqual({ first: 'bill', last: 'lee' });
+
+      act(() => result.current.setValue('user.firstName', 'jane'));
+
+      expect(result.current.person).toEqual({ first: 'jane', last: 'lee' });
+    });
+
     it('should resolve mapped array item names before and after array operations', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
