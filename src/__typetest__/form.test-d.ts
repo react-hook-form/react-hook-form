@@ -25,6 +25,17 @@ import { _ } from './__fixtures__';
       firstName: { message: 'First name is invalid' },
     });
   }
+
+  /** it should not accept a validator of fewer fields */ {
+    type Values = { email: string; password: string };
+    const emailOnly: ValidateForm<Values, 'email'> = _ as ValidateForm<
+      Values,
+      'email'
+    >;
+
+    // @ts-expect-error the form also validates the password
+    const validate: ValidateForm<Values> = emailOnly;
+  }
 }
 
 /** {@link Control} */ {

@@ -4,6 +4,7 @@ import type { Message } from './errors';
 import type { FieldValues } from './fields';
 import type { FormState } from './form';
 import type { FieldPath, FieldPathValue } from './path';
+import type { IsAny } from './utils';
 
 export type ValidationValue = boolean | number | string | RegExp;
 
@@ -42,17 +43,18 @@ export type ValidateFormEventType = (typeof EVENTS)[keyof typeof EVENTS];
 
 export type ValidateForm<
   TFormValues extends FieldValues,
-  TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>,
-> = {
-  bivarianceHack(props: {
-    formValues: TFormValues;
-    formState: FormState<TFormValues>;
-    eventType?: ValidateFormEventType;
-    name?: TFieldName | TFieldName[];
-  }):
-    | FormValidateResult<TFormValues>
-    | Promise<FormValidateResult<TFormValues>>;
-}['bivarianceHack'];
+  // A form of any type has unknown field names, so `name` must accept all of them.
+  TFieldName extends FieldPath<TFormValues> = IsAny<TFormValues> extends true
+    ? any
+    : FieldPath<TFormValues>,
+> = (props: {
+  formValues: TFormValues;
+  formState: FormState<TFormValues>;
+  eventType?: ValidateFormEventType;
+  name?: TFieldName | TFieldName[];
+}) =>
+  | FormValidateResult<TFormValues>
+  | Promise<FormValidateResult<TFormValues>>;
 
 export type RegisterOptions<
   TFieldValues extends FieldValues = FieldValues,
