@@ -848,6 +848,43 @@ describe('Controller', () => {
     expect(await screen.findByText('Input is invalid.')).toBeVisible();
   });
 
+  it('store every selected option of a native multiple select', () => {
+    let getValuesMethod = noop;
+    const Component = () => {
+      const { control, getValues } = useForm<{ colors: string[] }>({
+        defaultValues: { colors: [] },
+      });
+      getValuesMethod = getValues;
+
+      return (
+        <Controller
+          name="colors"
+          control={control}
+          render={({ field }) => (
+            <select multiple {...field}>
+              <option value="red">Red</option>
+              <option value="green">Green</option>
+              <option value="blue">Blue</option>
+            </select>
+          )}
+        />
+      );
+    };
+
+    render(<Component />);
+
+    const select = screen.getByRole('listbox') as HTMLSelectElement;
+    select.options[0].selected = true;
+    select.options[2].selected = true;
+    fireEvent.change(select);
+
+    expect(getValuesMethod()).toEqual({ colors: ['red', 'blue'] });
+    expect(Array.from(select.selectedOptions, ({ value }) => value)).toEqual([
+      'red',
+      'blue',
+    ]);
+  });
+
   it('show input has been touched.', async () => {
     const Component = () => {
       const { control } = useForm();

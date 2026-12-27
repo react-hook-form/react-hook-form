@@ -84,6 +84,7 @@ import isKey from '../utils/isKey';
 import isMultipleSelect from '../utils/isMultipleSelect';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 import isObject from '../utils/isObject';
+import isRadioInput from '../utils/isRadioInput';
 import isRadioOrCheckbox from '../utils/isRadioOrCheckbox';
 import isString from '../utils/isString';
 import isTraversable from '../utils/isTraversable';
@@ -2349,6 +2350,13 @@ export function createFormControl<
               ? refs.find((option: Ref) => option === fieldRef)
               : fieldRef === field._f.ref
           ) {
+            if (
+              _state.action &&
+              isRadioInput(fieldRef) &&
+              fieldRef.value === get(_formValues, name)
+            ) {
+              fieldRef.checked = true;
+            }
             return;
           }
 
