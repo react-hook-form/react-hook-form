@@ -20,7 +20,7 @@ export type ErrorMessageProps<
   TTransformedValues = TFieldValues,
 > = {
   as?: React.ElementType;
-  control?: Control<TFieldValues, unknown, TTransformedValues>;
+  control?: Control<TFieldValues, any, TTransformedValues>;
   name: FieldPath<TFieldValues> | `root.${string}` | 'root';
   render?: (data: {
     message: Message;
@@ -58,7 +58,7 @@ export const ErrorMessage = <
 
   const formControl = useFormControlContext<
     TFieldValues,
-    unknown,
+    any,
     TTransformedValues
   >();
   const [scopedControl, scopedName] = useScope(control || formControl, name);

@@ -53,6 +53,28 @@ type OutputValues = {
     });
   }
 
+  /** it should accept control with an explicitly typed custom context */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    type CustomContext = { role: 'admin' | 'user' };
+
+    const { control } = useForm<InputValues, CustomContext, OutputValues>();
+
+    void ErrorMessage({
+      control,
+      name: 'quantity',
+      as: 'p',
+    });
+
+    const resolver = {} as Resolver<InputValues, CustomContext, OutputValues>;
+    const formWithResolver = useForm({ resolver });
+
+    void ErrorMessage({
+      control: formWithResolver.control,
+      name: 'nested.amount',
+      render: ({ message }) => message,
+    });
+  }
+
   /** it should keep working without a control prop (FormProvider context) */ {
     void ErrorMessage({
       name: 'quantity',
