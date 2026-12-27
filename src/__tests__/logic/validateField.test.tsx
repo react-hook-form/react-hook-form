@@ -2863,6 +2863,35 @@ describe('validateField', () => {
   });
 });
 
+it('validates time inputs independently of daylight saving transitions', async () => {
+  // In America/New_York, 02:30 on this date is normalized to 03:30.
+  jest.useFakeTimers({ now: new Date(2026, 2, 8, 12) });
+  try {
+    const validateTime = (value: string, min: string, max: string) =>
+      validateField(
+        {
+          _f: {
+            mount: true,
+            name: 'test',
+            ref: { type: 'time', name: 'test' },
+            min,
+            max,
+          },
+        },
+        new Set(),
+        { test: value },
+        false,
+      );
+
+    expect(await validateTime('02:30', '01:00', '03:00')).toEqual({});
+    expect(await validateTime('03:15', '23:00', '02:45')).toMatchObject({
+      test: { type: 'max' },
+    });
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 describe('time input with a range that wraps past midnight', () => {
   const validateTime = (value: string) =>
     validateField(
