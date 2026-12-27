@@ -313,22 +313,23 @@ export function useFieldArray<
     }
     value = mapItems(scope, value, true);
 
+    const values = control._getFieldArray(name);
+    const insertIndex =
+      index < 0
+        ? Math.max(0, values.length + index)
+        : Math.min(index, values.length);
     const insertValue = convertToArrayPayload(cloneObject(value));
-    const updatedFieldArrayValues = insertAt(
-      control._getFieldArray(name),
-      index,
-      insertValue,
-    );
-    control._names.focus = getFocusFieldName(name, index, options);
+    const updatedFieldArrayValues = insertAt(values, insertIndex, insertValue);
+    control._names.focus = getFocusFieldName(name, insertIndex, options);
     ids.current = insertAt(
       ids.current,
-      index,
+      insertIndex,
       insertValue.map(generateAddedId),
     );
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, insertAt, {
-      argA: index,
+      argA: insertIndex,
       argB: fillEmptyArray(value),
     });
   };

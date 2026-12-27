@@ -190,5 +190,11 @@ export const DevTool = <T extends FieldValues>({
     );
   }
 
-  return <DevToolUI control={formControl as unknown as Control} {...props} />;
+  return (
+    <DevToolUI
+      key={props.id}
+      control={formControl as unknown as Control}
+      {...props}
+    />
+  );
 };

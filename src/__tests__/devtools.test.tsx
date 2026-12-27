@@ -62,6 +62,15 @@ describe('DevTool', () => {
     expect(screen.getByText('required')).toBeVisible();
   });
 
+  it('should keep the filter out of the surrounding form', () => {
+    render(<App />);
+    open();
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter fields' }),
+    ).toHaveProperty('form', null);
+  });
+
   it('should filter fields by name', async () => {
     render(<App />);
     open();
@@ -247,15 +256,20 @@ describe('DevTool', () => {
       return <DevTool id={id} control={control} />;
     };
 
-    const { unmount } = render(<Form id="a" />);
+    const { rerender } = render(<Form id="a" />);
     open();
-    unmount();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
 
-    render(<Form id="b" />);
+    rerender(<Form id="b" />);
 
     expect(
       screen.getByRole('button', { name: 'Show dev panel' }),
     ).toBeVisible();
+    open();
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeVisible();
+
+    rerender(<Form id="a" />);
+    expect(screen.getByRole('button', { name: 'Expand all' })).toBeVisible();
   });
 
   it('should reset drag state on pointer cancel', () => {
