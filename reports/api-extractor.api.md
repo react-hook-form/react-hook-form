@@ -173,12 +173,12 @@ export type EmptyObject = {
 };
 
 // @public
-export const ErrorMessage: <TFieldValues extends FieldValues = FieldValues>(input: ErrorMessageProps<TFieldValues>) => React_2.ReactElement<any, string | React_2.JSXElementConstructor<any>> | null;
+export const ErrorMessage: <TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(input: ErrorMessageProps<TFieldValues, TTransformedValues>) => React_2.ReactElement<any, string | React_2.JSXElementConstructor<any>> | null;
 
 // @public (undocumented)
-export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> = {
+export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues> = {
     as?: React_2.ElementType;
-    control?: Control<TFieldValues>;
+    control?: Control<TFieldValues, unknown, TTransformedValues>;
     name: FieldPath<TFieldValues> | `root.${string}` | 'root';
     render?: (data: {
         message: Message;
