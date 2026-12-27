@@ -1808,7 +1808,11 @@ export function createFormControl<
   };
 
   const _focusInput = (ref: Ref, key: string) => {
-    if (get(_formState.errors, key) && isFocusable(ref)) {
+    if (
+      get(_formState.errors, key) &&
+      !_names.disabled.has(key) &&
+      isFocusable(ref)
+    ) {
       ref.focus();
       return 1;
     }
