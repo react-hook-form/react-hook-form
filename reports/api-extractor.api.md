@@ -55,6 +55,7 @@ export type Control<TFieldValues extends FieldValues = FieldValues, TContext = a
     _resetDefaultValues: Noop;
     _formState: FormState_2<TFieldValues>;
     _setValid: (shouldUpdateValid?: boolean) => void;
+    _setValidAfterUnmount: (name: InternalFieldName) => void;
     _fields: FieldRefs;
     _formValues: FieldValues;
     _proxyFormState: ReadFormState;

@@ -367,10 +367,7 @@ export function useController<
         control.unregister(name);
       } else {
         updateMounted(name, false);
-
-        if (!control._formState.isValid && !control._options.resolver) {
-          control._setValid();
-        }
+        control._setValidAfterUnmount(name);
       }
     };
   }, [name, control, isArrayField]);
