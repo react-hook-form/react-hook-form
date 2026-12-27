@@ -9,7 +9,10 @@ import getFieldValueAs from './getFieldValueAs';
 import getMultipleSelectValue from './getMultipleSelectValue';
 import getRadioValue from './getRadioValue';
 
-export default function getFieldValue(_f: Field['_f']) {
+export default function getFieldValue(
+  _f: Field['_f'],
+  isCheckboxGroup?: boolean,
+) {
   const ref = _f.ref;
 
   if (isFileInput(ref)) {
@@ -25,7 +28,7 @@ export default function getFieldValue(_f: Field['_f']) {
   }
 
   if (isCheckBox(ref)) {
-    return getCheckboxValue(_f.refs).value;
+    return getCheckboxValue(_f.refs, isCheckboxGroup).value;
   }
 
   return getFieldValueAs(ref.value, _f);

@@ -6024,4 +6024,43 @@ describe('reset', () => {
 
     expect(result.current.getValues()).toEqual({ items: [{ name: 'b' }] });
   });
+
+  it.each([
+    ['the values prop', undefined],
+    ['the values prop and keepDirtyValues', { keepDirtyValues: true }],
+  ])(
+    'should keep an array for a single checkbox when its values arrive later with %s',
+    async (_, resetOptions) => {
+      type FormValues = { tags: string[] };
+      const onSubmit = jest.fn();
+
+      const App = ({ values }: { values?: FormValues }) => {
+        const { register, handleSubmit } = useForm<FormValues>({
+          values,
+          resetOptions,
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            <input type="checkbox" value="a" {...register('tags')} />
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App />);
+      rerender(<App values={{ tags: ['a'] }} />);
+
+      const checkbox = screen.getByRole('checkbox');
+      expect(checkbox).toBeChecked();
+
+      for (const tags of [[], ['a']]) {
+        fireEvent.click(checkbox);
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button'));
+        });
+        expect(onSubmit).toHaveBeenLastCalledWith({ tags });
+      }
+    },
+  );
 });
