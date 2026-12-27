@@ -113,6 +113,28 @@ describe('blur without editing', () => {
     expect(methods.getValues('field')).toBe('');
   });
 
+  it('should read every selected option of a multiple select', () => {
+    const MultipleSelect = () => {
+      methods = useForm<FormValues>({
+        defaultValues: { field: '1', other: '' },
+      });
+
+      return (
+        <select multiple aria-label="field" {...methods.register('field')}>
+          <option value="1">One</option>
+          <option value="2">Two</option>
+        </select>
+      );
+    };
+    render(<MultipleSelect />);
+
+    screen.getByRole<HTMLOptionElement>('option', { name: 'Two' }).selected =
+      true;
+    focusAndBlur();
+
+    expect(methods.getValues('field')).toEqual(['1', '2']);
+  });
+
   it('should still read text that changed without a change event', () => {
     render(<App defaultValue={30} type="number" />);
 

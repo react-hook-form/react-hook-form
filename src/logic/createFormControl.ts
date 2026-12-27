@@ -1626,14 +1626,20 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
+      let fieldValue = target.type
+        ? getFieldValue(field._f)
+        : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
-      const currentValue: unknown = get(_formValues, name);
-      let fieldValue = target.type
-        ? isBlurEvent && isInputShowingValue(field._f, currentValue)
-          ? currentValue
-          : getFieldValue(field._f)
-        : getEventValue(event);
+
+      if (isBlurEvent && target.type) {
+        const currentValue: unknown = get(_formValues, name);
+
+        if (isInputShowingValue(field._f, currentValue)) {
+          fieldValue = currentValue;
+        }
+      }
+
       const hasNoValidationEffect =
         !hasValidation(field._f) &&
         !_options.validate &&
