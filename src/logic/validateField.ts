@@ -15,6 +15,7 @@ import isBoolean from '../utils/isBoolean';
 import isCheckBoxInput from '../utils/isCheckBoxInput';
 import isDateObject from '../utils/isDateObject';
 import isEmptyObject from '../utils/isEmptyObject';
+import isEnabledRef from '../utils/isEnabledRef';
 import isFileInput from '../utils/isFileInput';
 import isFileList from '../utils/isFileList';
 import isFunction from '../utils/isFunction';
@@ -63,8 +64,9 @@ export default async <T extends FieldValues>(
   const setCustomValidity = (message?: string | boolean) => {
     if (shouldUseNativeValidation && isFunction(inputRef.reportValidity)) {
       const validationRef =
-        refs?.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
-        inputRef;
+        refs?.find(
+          (ref) => isEnabledRef(ref) && isFunction(ref.reportValidity),
+        ) || inputRef;
       const validityMessage = isBoolean(message) ? '' : message || '';
       if (refs) {
         refs.forEach(
