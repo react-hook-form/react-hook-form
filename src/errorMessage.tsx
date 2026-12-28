@@ -7,6 +7,7 @@ import type {
   FieldError,
   FieldPath,
   FieldValues,
+  FormErrorPath,
   Message,
   MultipleFieldErrors,
 } from './types';
@@ -21,7 +22,7 @@ export type ErrorMessageProps<
 > = {
   as?: React.ElementType;
   control?: Control<TFieldValues, any, TTransformedValues>;
-  name: FieldPath<TFieldValues> | `root.${string}` | 'root';
+  name: FormErrorPath<TFieldValues>;
   render?: (data: {
     message: Message;
     messages?: MultipleFieldErrors;
