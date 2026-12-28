@@ -45,6 +45,33 @@ describe('setValues', () => {
     expect(result.current.formState.touchedFields).toEqual({ email: true });
   });
 
+  it.each([false, true])(
+    'touch unregistered values when shouldTouch is set (mounted sibling: %s)',
+    async (mountedSibling) => {
+      const { result } = renderHook(() => {
+        const methods = useForm({
+          defaultValues: { firstStep: 'before', nextStep: 'before' },
+        });
+        if (mountedSibling) methods.register('firstStep');
+        methods.formState.touchedFields;
+        return methods;
+      });
+
+      await act(async () => {
+        result.current.setValues(
+          { firstStep: 'before', nextStep: 'after' },
+          { shouldTouch: true },
+        );
+      });
+
+      expect(result.current.formState.touchedFields).toEqual({
+        firstStep: true,
+        nextStep: true,
+      });
+      expect(result.current.getFieldState('nextStep').isTouched).toBe(true);
+    },
+  );
+
   it('update dirty state for unchanged values when shouldDirty is enabled', async () => {
     const { result } = renderHook(() =>
       useForm({ defaultValues: { email: '' } }),

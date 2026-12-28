@@ -1590,6 +1590,18 @@ export function createFormControl<
         }
       }
 
+      if (options.shouldTouch) {
+        for (const name of Object.keys(updatedFormValues)) {
+          !_names.array.has(name) &&
+            updateTouchAndDirty(
+              name,
+              _formValues[name],
+              true,
+              options.shouldDirty,
+            );
+        }
+      }
+
       _subjects.state.next({
         ..._formState,
         name: undefined,
