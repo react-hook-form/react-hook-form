@@ -192,4 +192,160 @@ describe('blur without editing', () => {
       expect(methods.getValues('field')).toEqual(expected);
     },
   );
+
+  describe('with checkbox and radio options', () => {
+    const OptionsApp = ({
+      defaultValue,
+      type,
+      values,
+      onSubmit = () => {},
+    }: {
+      defaultValue: unknown;
+      type: 'checkbox' | 'radio';
+      values: (string | undefined)[];
+      onSubmit?: (data: FormValues) => void;
+    }) => {
+      methods = useForm<FormValues>({
+        defaultValues: { field: defaultValue, other: '' },
+      });
+      const { register, handleSubmit, formState } = methods;
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          {values.map((value, index) => (
+            <input
+              key={index}
+              type={type}
+              value={value}
+              aria-label={`option ${index}`}
+              {...register('field')}
+            />
+          ))}
+          <input aria-label="other" {...register('other')} />
+          <p>{formState.isDirty ? 'dirty' : 'pristine'}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    const focusAndBlurOption = (index = 0) => {
+      fireEvent.focus(screen.getByLabelText(`option ${index}`));
+      fireEvent.blur(screen.getByLabelText(`option ${index}`));
+    };
+
+    it.each([
+      ['null in a checkbox', null, 'checkbox', [undefined]],
+      ['true in a checkbox with a value', true, 'checkbox', ['yes']],
+      [
+        'a checkbox group in another order',
+        ['sms', 'email'],
+        'checkbox',
+        ['email', 'sms'],
+      ],
+      [
+        'a checkbox group with an option that is not shown',
+        ['email', 'fax'],
+        'checkbox',
+        ['email', 'sms'],
+      ],
+      [
+        'a radio group with an option that is not shown',
+        'fax',
+        'radio',
+        ['email', 'sms'],
+      ],
+    ] as const)(
+      'should submit the same value for %s',
+      async (_, defaultValue, type, values) => {
+        const onSubmit = jest.fn();
+        render(
+          <OptionsApp
+            defaultValue={defaultValue}
+            type={type}
+            values={[...values]}
+            onSubmit={onSubmit}
+          />,
+        );
+
+        focusAndBlurOption();
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+        });
+
+        expect(onSubmit).toHaveBeenCalledWith({
+          field: defaultValue,
+          other: '',
+        });
+      },
+    );
+
+    it('should not make the form dirty', () => {
+      render(
+        <OptionsApp
+          defaultValue={['sms', 'email']}
+          type="checkbox"
+          values={['email', 'sms']}
+        />,
+      );
+
+      focusAndBlurOption();
+      fireEvent.change(screen.getByLabelText('other'), {
+        target: { value: 'a' },
+      });
+      expect(screen.getByText('dirty')).toBeVisible();
+      fireEvent.change(screen.getByLabelText('other'), {
+        target: { value: '' },
+      });
+
+      expect(screen.getByText('pristine')).toBeVisible();
+    });
+
+    it('should keep a checked option that is disabled', () => {
+      render(
+        <OptionsApp
+          defaultValue={['email', 'sms']}
+          type="checkbox"
+          values={['email', 'sms']}
+        />,
+      );
+
+      screen.getByLabelText<HTMLInputElement>('option 1').disabled = true;
+      focusAndBlurOption();
+
+      expect(methods.getValues('field')).toEqual(['email', 'sms']);
+    });
+
+    it('should keep false for a checkbox the user unchecked', () => {
+      render(
+        <OptionsApp defaultValue={null} type="checkbox" values={[undefined]} />,
+      );
+
+      fireEvent.click(screen.getByLabelText('option 0'));
+      fireEvent.click(screen.getByLabelText('option 0'));
+      focusAndBlurOption();
+
+      expect(methods.getValues('field')).toBe(false);
+    });
+
+    it.each([
+      ['checkbox', ['email'], ['email', 'sms']],
+      ['radio', 'email', 'sms'],
+    ] as const)(
+      'should still read a %s checked without a change event',
+      (type, defaultValue, expected) => {
+        render(
+          <OptionsApp
+            defaultValue={defaultValue}
+            type={type}
+            values={['email', 'sms']}
+          />,
+        );
+
+        screen.getByLabelText<HTMLInputElement>('option 1').checked = true;
+        focusAndBlurOption(1);
+
+        expect(methods.getValues('field')).toEqual(expected);
+      },
+    );
+  });
 });

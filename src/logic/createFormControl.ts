@@ -108,6 +108,7 @@ import getResolverOptions from './getResolverOptions';
 import getRuleValue from './getRuleValue';
 import getValidationModes from './getValidationModes';
 import hasPromiseValidation from './hasPromiseValidation';
+import hasSameOptionsChecked from './hasSameOptionsChecked';
 import hasValidation from './hasValidation';
 import isNameInFieldArray from './isNameInFieldArray';
 import isWatched from './isWatched';
@@ -1636,11 +1637,12 @@ export function createFormControl<
         const value = get(_formValues, name);
 
         if (
-          !refs &&
-          !setValueAs &&
-          !isString(value) &&
-          !isMultipleSelect(ref) &&
-          ref.value === String(value ?? '')
+          refs
+            ? hasSameOptionsChecked(refs, value)
+            : !setValueAs &&
+              !isString(value) &&
+              !isMultipleSelect(ref) &&
+              ref.value === String(value ?? '')
         ) {
           fieldValue = value;
         }
