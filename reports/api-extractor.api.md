@@ -1201,7 +1201,7 @@ export type UseWatchProps<TFieldValues extends FieldValues = FieldValues> = {
 export type Validate<TFieldValue, TFormValues> = (value: TFieldValue, formValues: TFormValues) => ValidateResult | Promise<ValidateResult>;
 
 // @public (undocumented)
-export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>> = (props: {
+export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = IsAny<TFormValues> extends true ? any : FieldPath<TFormValues>> = (props: {
     formValues: TFormValues;
     formState: FormState_2<TFormValues>;
     eventType?: ValidateFormEventType;
