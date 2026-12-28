@@ -6028,6 +6028,7 @@ describe('reset', () => {
   it.each([
     ['the values prop', undefined],
     ['the values prop and keepDirtyValues', { keepDirtyValues: true }],
+    ['the values prop and keepDefaultValues', { keepDefaultValues: true }],
   ])(
     'should keep an array for a single checkbox when its values arrive later with %s',
     async (_, resetOptions) => {
