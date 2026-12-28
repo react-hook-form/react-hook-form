@@ -837,19 +837,19 @@ export function createFormControl<
       _options.criteriaMode,
       _options.shouldUseNativeValidation && !onlyCheckValid,
     );
-    // Resolvers recognize a field array from the names of its rows.
-    const rowNames = [..._names.mount].filter((mountedName) =>
-      (name || []).some(
-        (name) => _names.array.has(name) && mountedName.startsWith(`${name}.`),
-      ),
-    );
+    const arrayNames = (name || []).filter((name) => _names.array.has(name));
 
-    return await _options.resolver!(_formValues, _options.context, {
-      ...options,
-      names: [
+    if (arrayNames.length) {
+      // Resolvers recognize a field array from the names of its rows.
+      const rowNames = [..._names.mount].filter((mountedName) =>
+        arrayNames.some((name) => mountedName.startsWith(`${name}.`)),
+      );
+      options.names = [
         ...new Set([...options.names, ...rowNames]),
-      ] as FieldName<TFieldValues>[],
-    });
+      ] as FieldName<TFieldValues>[];
+    }
+
+    return await _options.resolver!(_formValues, _options.context, options);
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
