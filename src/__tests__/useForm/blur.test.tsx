@@ -163,4 +163,33 @@ describe('blur without editing', () => {
 
     expect(methods.getValues('field')).toBe(10000);
   });
+
+  it.each([
+    ['30', 'number', { valueAsNumber: true }, 30],
+    ['2020-01-01', 'date', { valueAsDate: true }, new Date('2020-01-01')],
+  ] as const)(
+    'should still convert the string %s from the values prop',
+    (value, type, options, expected) => {
+      const ValuesApp = ({ values }: { values?: FormValues }) => {
+        methods = useForm<FormValues>({ values });
+
+        return (
+          <input
+            type={type}
+            aria-label="field"
+            {...methods.register(
+              'field',
+              options as RegisterOptions<FormValues, 'field'>,
+            )}
+          />
+        );
+      };
+      const { rerender } = render(<ValuesApp />);
+      rerender(<ValuesApp values={{ field: value, other: '' }} />);
+
+      focusAndBlur();
+
+      expect(methods.getValues('field')).toEqual(expected);
+    },
+  );
 });
