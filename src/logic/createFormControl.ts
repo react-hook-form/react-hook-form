@@ -2272,21 +2272,25 @@ export function createFormControl<
     !options.keepIsValid && _setValid();
   };
 
+  const _updateDisabledField = (name: InternalFieldName, disabled = false) => {
+    if (_names.disabled.has(name) === disabled) {
+      return false;
+    }
+
+    disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
+    return true;
+  };
+
   const _setDisabledField: Control<TFieldValues>['_setDisabledField'] = ({
     disabled,
     name,
   }) => {
     if (
-      (isBoolean(disabled) && _state.mount) ||
-      !!disabled ||
-      _names.disabled.has(name)
+      _updateDisabledField(name, disabled || _options.disabled) &&
+      _state.mount &&
+      !_state.action
     ) {
-      const wasDisabled = _names.disabled.has(name);
-      const isDisabled = !!disabled;
-      const disabledStateChanged = wasDisabled !== isDisabled;
-
-      disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
-      disabledStateChanged && _state.mount && !_state.action && _setValid();
+      _setValid();
     }
   };
 
@@ -2324,9 +2328,7 @@ export function createFormControl<
     }
 
     _setDisabledField({
-      disabled: isBoolean(options.disabled)
-        ? options.disabled
-        : _options.disabled,
+      disabled: options.disabled,
       name,
     });
 
@@ -2425,20 +2427,21 @@ export function createFormControl<
 
   const _disableForm = (disabled?: boolean) => {
     if (isBoolean(disabled)) {
+      let changed = false;
       _subjects.state.next({ disabled });
-      iterateFieldsByAction(
-        _fields,
-        (ref, _, _f) => {
-          ref.disabled = _f.disabled || disabled;
+      iterateFieldsByAction(_fields, (ref, name, _f) => {
+        const isDisabled = _f.disabled || disabled;
+        ref.disabled = isDisabled;
+        _f.refs?.forEach((input) => {
+          input.disabled = isDisabled;
+        });
 
-          if (Array.isArray(_f.refs)) {
-            _f.refs.forEach((inputRef) => {
-              inputRef.disabled = _f.disabled || disabled;
-            });
-          }
-        },
-        0,
-      );
+        if (_updateDisabledField(name, isDisabled)) {
+          changed = true;
+        }
+      });
+
+      changed && _state.mount && !_state.action && _setValid();
     }
   };
 
