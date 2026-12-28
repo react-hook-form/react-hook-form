@@ -1638,9 +1638,12 @@ export function createFormControl<
         if (
           !refs &&
           !setValueAs &&
-          !isString(value) &&
-          !isMultipleSelect(ref) &&
-          ref.value === String(value ?? '')
+          (isString(value)
+            ? // A textarea reports CRLF and CR line breaks as LF
+              ref.type === 'textarea' &&
+              value.includes('\r') &&
+              ref.value === value.replace(/\r\n?/g, '\n')
+            : !isMultipleSelect(ref) && ref.value === String(value ?? ''))
         ) {
           fieldValue = value;
         }

@@ -93,6 +93,59 @@ describe('blur without editing', () => {
     expect(screen.getByText('pristine')).toBeVisible();
   });
 
+  describe('textarea holding Windows line breaks', () => {
+    const TextArea = ({
+      onSubmit = () => {},
+    }: {
+      onSubmit?: (data: FormValues) => void;
+    }) => {
+      methods = useForm<FormValues>({
+        defaultValues: { field: 'one\r\ntwo', other: '' },
+      });
+      const { register, handleSubmit, formState } = methods;
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          <textarea aria-label="field" {...register('field')} />
+          <input aria-label="other" {...register('other')} />
+          <p>{formState.isDirty ? 'dirty' : 'pristine'}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    it('should submit the same value and stay pristine', async () => {
+      const onSubmit = jest.fn();
+      render(<TextArea onSubmit={onSubmit} />);
+
+      focusAndBlur();
+      fireEvent.change(screen.getByLabelText('other'), {
+        target: { value: 'a' },
+      });
+      fireEvent.change(screen.getByLabelText('other'), {
+        target: { value: '' },
+      });
+      expect(screen.getByText('pristine')).toBeVisible();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+      });
+      expect(onSubmit).toHaveBeenCalledWith({
+        field: 'one\r\ntwo',
+        other: '',
+      });
+    });
+
+    it('should still read text that changed without a change event', () => {
+      render(<TextArea />);
+
+      screen.getByLabelText<HTMLTextAreaElement>('field').value = 'one\nthree';
+      focusAndBlur();
+
+      expect(methods.getValues('field')).toBe('one\nthree');
+    });
+  });
+
   it('should still touch the field', () => {
     render(<App defaultValue={null} type="text" />);
 
