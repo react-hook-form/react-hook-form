@@ -1686,6 +1686,16 @@ export function createFormControl<
 
       const shouldRender = !isEmptyObject(fieldState) || watched;
 
+      // `fieldState` may be outdated once validation settles, so send the current state
+      const notifyOutdatedChange = () =>
+        !isEmptyObject(fieldState) &&
+        _subjects.state.next({
+          ...fieldState,
+          isDirty: _formState.isDirty,
+          dirtyFields: _formState.dirtyFields,
+          touchedFields: _formState.touchedFields,
+        });
+
       !isBlurEvent &&
         _subjects.state.next({
           name,
@@ -1740,7 +1750,7 @@ export function createFormControl<
         _updateIsFieldValueUpdated(fieldValue);
 
         if (!isFieldValueUpdated) {
-          !isEmptyObject(fieldState) && _subjects.state.next(fieldState);
+          notifyOutdatedChange();
           return;
         }
 
@@ -1819,6 +1829,8 @@ export function createFormControl<
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
           delayErrorCallbacks[name]!(0);
+      } else {
+        notifyOutdatedChange();
       }
     }
   };
