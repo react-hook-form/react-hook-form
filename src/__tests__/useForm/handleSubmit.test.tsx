@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 
 import { VALIDATION_MODE } from '../../constants';
+import { Controller } from '../../controller';
 import { createFormControl } from '../../logic/createFormControl';
 import type { UseFormProps } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
@@ -543,6 +544,53 @@ describe('handleSubmit', () => {
             })}
           />
           <input aria-label="name" {...register('name', { required: true })} />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+
+    // handleSubmit focuses the error again after a timeout
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+  });
+
+  it('focus the first enabled invalid field when a disabled Controller is also invalid', async () => {
+    const App = () => {
+      const { control, handleSubmit } = useForm<{
+        sku: string;
+        name: string;
+      }>({
+        resolver: async () => ({
+          values: {},
+          errors: {
+            sku: { type: 'required', message: 'sku is required' },
+            name: { type: 'required', message: 'name is required' },
+          },
+        }),
+      });
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <Controller
+            control={control}
+            name="sku"
+            disabled
+            render={({ field }) => <input aria-label="sku" {...field} />}
+          />
+          <Controller
+            control={control}
+            name="name"
+            render={({ field }) => <input aria-label="name" {...field} />}
+          />
           <button>submit</button>
         </form>
       );

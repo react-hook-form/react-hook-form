@@ -1630,6 +1630,22 @@ export function createFormControl<
         : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
+
+      if (isBlurEvent && target.type) {
+        const { ref, refs, setValueAs } = field._f;
+        const value = get(_formValues, name);
+
+        if (
+          !refs &&
+          !setValueAs &&
+          !isString(value) &&
+          !isMultipleSelect(ref) &&
+          ref.value === String(value ?? '')
+        ) {
+          fieldValue = value;
+        }
+      }
+
       const hasNoValidationEffect =
         !hasValidation(field._f) &&
         !_options.validate &&
@@ -1808,7 +1824,11 @@ export function createFormControl<
   };
 
   const _focusInput = (ref: Ref, key: string) => {
-    if (get(_formState.errors, key) && isFocusable(ref)) {
+    if (
+      get(_formState.errors, key) &&
+      !_names.disabled.has(key) &&
+      isFocusable(ref)
+    ) {
       ref.focus();
       return 1;
     }
