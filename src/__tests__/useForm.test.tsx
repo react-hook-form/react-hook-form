@@ -3238,6 +3238,46 @@ describe('useForm', () => {
     expect(onSubmit).toHaveBeenLastCalledWith({ text: 'bill' }, undefined);
   });
 
+  it.each(['register', 'Controller'])(
+    'should not submit a %s field with disabled false while the form is disabled',
+    async (type) => {
+      const onSubmit = jest.fn();
+
+      function App({ show }: { show: boolean }) {
+        const { register, control, handleSubmit } = useForm({
+          disabled: true,
+          defaultValues: { text: 'bill' },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            {show &&
+              (type === 'register' ? (
+                <input {...register('text', { disabled: false })} />
+              ) : (
+                <Controller
+                  control={control}
+                  name="text"
+                  disabled={false}
+                  render={({ field }) => <input {...field} />}
+                />
+              ))}
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App show={false} />);
+      rerender(<App show />);
+
+      expect(screen.getByRole('textbox')).toBeDisabled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+      expect(onSubmit).toHaveBeenCalledWith({});
+    },
+  );
+
   it('allow submitting a form with disabled form fields', async () => {
     function App() {
       const { register, getFieldState, formState, handleSubmit } = useForm();

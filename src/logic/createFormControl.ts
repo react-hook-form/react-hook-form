@@ -2286,7 +2286,7 @@ export function createFormControl<
     name,
   }) => {
     if (
-      _updateDisabledField(name, disabled) &&
+      _updateDisabledField(name, disabled || _options.disabled) &&
       _state.mount &&
       !_state.action
     ) {
@@ -2328,9 +2328,7 @@ export function createFormControl<
     }
 
     _setDisabledField({
-      disabled: isBoolean(options.disabled)
-        ? options.disabled
-        : _options.disabled,
+      disabled: options.disabled,
       name,
     });
 
