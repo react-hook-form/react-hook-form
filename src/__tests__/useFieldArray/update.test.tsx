@@ -338,16 +338,7 @@ describe('update', () => {
       ],
       [
         {
-          id: '0',
-          value: {
-            firstName: 'bill',
-            lastName: 'luo',
-          },
-        },
-      ],
-      [
-        {
-          id: '2',
+          id: '1',
           value: {
             firstName: 'firstName',
             lastName: 'lastName',
@@ -481,12 +472,12 @@ describe('update', () => {
     expect(fieldArrayValues).toEqual([
       {
         firstName: 'test1',
-        id: '4',
+        id: '2',
         lastName: 'test2',
       },
       {
         firstName: 'test3',
-        id: '5',
+        id: '3',
         lastName: 'test4',
       },
     ]);

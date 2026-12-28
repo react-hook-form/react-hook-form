@@ -28,6 +28,6 @@ test.describe('form setValue with trigger', () => {
     await type(page.locator('input[name="lastName"]'), 'bill');
 
     await expect(page.locator('p')).toHaveCount(0);
-    await expect(page.locator('#renderCount')).toContainText('31');
+    await expect(page.locator('#renderCount')).toContainText('30');
   });
 });

@@ -17,6 +17,6 @@ test.describe('form trigger', () => {
     await expect(page.locator('#test2Error')).toContainText('required');
 
     await page.locator('#multiple').click();
-    await expect(page.locator('#renderCount')).toContainText('6');
+    await expect(page.locator('#renderCount')).toContainText('5');
   });
 });

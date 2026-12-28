@@ -15,21 +15,21 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '3' }],
+        data: [{ name: '2' }],
       });
 
     await page.locator('#prepend').click();
     await expect(page.locator('ul > li')).toHaveCount(2);
 
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '7',
+      '6',
     );
 
     await page.locator('#append').click();
     await expect(page.locator('ul > li')).toHaveCount(3);
 
     await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      '9',
+      '8',
     );
 
     await page.locator('#submit').click();
@@ -38,15 +38,15 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '7' }, { name: '3' }, { name: '9' }],
+        data: [{ name: '6' }, { name: '2' }, { name: '8' }],
       });
 
     await page.locator('#swap').click();
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '9',
+      '8',
     );
     await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
 
     await page.locator('#submit').click();
@@ -55,15 +55,15 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '7' }, { name: '9' }, { name: '3' }],
+        data: [{ name: '6' }, { name: '8' }, { name: '2' }],
       });
 
     await page.locator('#move').click();
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '7',
+      '6',
     );
 
     await page.locator('#submit').click();
@@ -72,12 +72,12 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '3' }, { name: '7' }, { name: '9' }],
+        data: [{ name: '2' }, { name: '6' }, { name: '8' }],
       });
 
     await page.locator('#insert').click();
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '19',
+      '18',
     );
 
     await page.locator('#submit').click();
@@ -86,15 +86,15 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '3' }, { name: '19' }, { name: '7' }, { name: '9' }],
+        data: [{ name: '2' }, { name: '18' }, { name: '6' }, { name: '8' }],
       });
 
     await page.locator('#remove').click();
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '7',
+      '6',
     );
 
     await page.locator('#submit').click();
@@ -103,7 +103,7 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '3' }, { name: '7' }, { name: '9' }],
+        data: [{ name: '2' }, { name: '6' }, { name: '8' }],
       });
 
     await page.locator('#delete1').click();
@@ -111,10 +111,10 @@ test.describe('useFieldArray', () => {
     await expect(page.locator('ul > li')).toHaveCount(2);
 
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '9',
+      '8',
     );
 
     await page.locator('#delete1').click();
@@ -122,7 +122,7 @@ test.describe('useFieldArray', () => {
     await expect(page.locator('ul > li')).toHaveCount(1);
 
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
 
     await page.locator('#submit').click();
@@ -131,7 +131,7 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '3' }],
+        data: [{ name: '2' }],
       });
 
     await page.locator('#update').click();
@@ -168,10 +168,10 @@ test.describe('useFieldArray', () => {
         JSON.parse((await page.locator('#result').textContent()) || 'null'),
       )
       .toEqual({
-        data: [{ name: '34' }],
+        data: [{ name: '33' }],
       });
 
-    await expect(page.locator('#renderCount')).toContainText('44');
+    await expect(page.locator('#renderCount')).toContainText('43');
   });
 
   test('should behaviour correctly with defaultValue', async ({ page }) => {
@@ -194,7 +194,7 @@ test.describe('useFieldArray', () => {
     await page.locator('#append').click();
 
     await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
 
     await page.locator('#submit').click();
@@ -207,215 +207,7 @@ test.describe('useFieldArray', () => {
           { name: 'test' },
           { name: 'test1' },
           { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#prepend').click();
-    await expect(page.locator('ul > li')).toHaveCount(5);
-
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '7',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: '7' },
-          { name: 'test' },
-          { name: 'test1' },
-          { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#swap').click();
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      'test1',
-    );
-    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      'test',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: '7' },
-          { name: 'test1' },
-          { name: 'test' },
-          { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#move').click();
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      'test',
-    );
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '7',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: 'test' },
-          { name: '7' },
-          { name: 'test1' },
-          { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#insert').click();
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '17',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: 'test' },
-          { name: '17' },
-          { name: '7' },
-          { name: 'test1' },
-          { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#remove').click();
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      'test',
-    );
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '7',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: 'test' },
-          { name: '7' },
-          { name: 'test1' },
-          { name: 'test2' },
-          { name: '3' },
-        ],
-      });
-
-    await page.locator('#delete2').click();
-
-    await expect(page.locator('ul > li')).toHaveCount(4);
-
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      'test',
-    );
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '7',
-    );
-    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      'test2',
-    );
-    await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
-      '3',
-    );
-
-    await page.locator('#delete3').click();
-
-    await expect(page.locator('ul > li')).toHaveCount(3);
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [{ name: 'test' }, { name: '7' }, { name: 'test2' }],
-      });
-
-    await page.locator('#removeAll').click();
-    await expect(page.locator('ul > li')).toHaveCount(0);
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [],
-      });
-
-    await page.locator('#append').click();
-
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '31',
-    );
-
-    await page.locator('#prepend').click();
-
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '33',
-    );
-
-    await expect(page.locator('#renderCount')).toContainText('34');
-  });
-
-  test('should behaviour correctly with defaultValue and without auto focus', async ({
-    page,
-  }) => {
-    await page.goto('/useFieldArray/defaultAndWithoutFocus');
-
-    await expect(page.locator('ul > li')).toHaveCount(3);
-
-    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      'test',
-    );
-
-    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      'test1',
-    );
-
-    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      'test2',
-    );
-
-    await page.locator('#append').click();
-
-    await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
-      '3',
-    );
-
-    await page.locator('#submit').click();
-    await expect
-      .poll(async () =>
-        JSON.parse((await page.locator('#result').textContent()) || 'null'),
-      )
-      .toEqual({
-        data: [
-          { name: 'test' },
-          { name: 'test1' },
-          { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
@@ -437,7 +229,7 @@ test.describe('useFieldArray', () => {
           { name: 'test' },
           { name: 'test1' },
           { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
@@ -460,7 +252,7 @@ test.describe('useFieldArray', () => {
           { name: 'test1' },
           { name: 'test' },
           { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
@@ -483,13 +275,13 @@ test.describe('useFieldArray', () => {
           { name: '6' },
           { name: 'test1' },
           { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
     await page.locator('#insert').click();
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '15',
+      '16',
     );
 
     await page.locator('#submit').click();
@@ -500,11 +292,11 @@ test.describe('useFieldArray', () => {
       .toEqual({
         data: [
           { name: 'test' },
-          { name: '15' },
+          { name: '16' },
           { name: '6' },
           { name: 'test1' },
           { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
@@ -527,7 +319,7 @@ test.describe('useFieldArray', () => {
           { name: '6' },
           { name: 'test1' },
           { name: 'test2' },
-          { name: '3' },
+          { name: '2' },
         ],
       });
 
@@ -545,7 +337,7 @@ test.describe('useFieldArray', () => {
       'test2',
     );
     await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
-      '3',
+      '2',
     );
 
     await page.locator('#delete3').click();
@@ -576,32 +368,41 @@ test.describe('useFieldArray', () => {
     await page.locator('#append').click();
 
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '28',
+      '30',
     );
 
     await page.locator('#prepend').click();
 
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '29',
+      '32',
     );
 
-    await expect(page.locator('#renderCount')).toContainText('30');
+    await expect(page.locator('#renderCount')).toContainText('33');
   });
 
-  test('should replace fields with new values', async ({ page }) => {
-    await page.goto('/useFieldArray/normal');
-    await page.locator('#replace').click();
+  test('should behaviour correctly with defaultValue and without auto focus', async ({
+    page,
+  }) => {
+    await page.goto('/useFieldArray/defaultAndWithoutFocus');
+
+    await expect(page.locator('ul > li')).toHaveCount(3);
+
     await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
-      '3. lorem',
+      'test',
     );
+
     await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
-      '3. ipsum',
+      'test1',
     );
+
     await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
-      '3. dolor',
+      'test2',
     );
+
+    await page.locator('#append').click();
+
     await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
-      '3. sit amet',
+      '2',
     );
 
     await page.locator('#submit').click();
@@ -611,10 +412,209 @@ test.describe('useFieldArray', () => {
       )
       .toEqual({
         data: [
-          { name: '3. lorem' },
-          { name: '3. ipsum' },
-          { name: '3. dolor' },
-          { name: '3. sit amet' },
+          { name: 'test' },
+          { name: 'test1' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#prepend').click();
+    await expect(page.locator('ul > li')).toHaveCount(5);
+
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      '5',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: '5' },
+          { name: 'test' },
+          { name: 'test1' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#swap').click();
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      'test1',
+    );
+    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
+      'test',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: '5' },
+          { name: 'test1' },
+          { name: 'test' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#move').click();
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      'test',
+    );
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      '5',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: 'test' },
+          { name: '5' },
+          { name: 'test1' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#insert').click();
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      '14',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: 'test' },
+          { name: '14' },
+          { name: '5' },
+          { name: 'test1' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#remove').click();
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      'test',
+    );
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      '5',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: 'test' },
+          { name: '5' },
+          { name: 'test1' },
+          { name: 'test2' },
+          { name: '2' },
+        ],
+      });
+
+    await page.locator('#delete2').click();
+
+    await expect(page.locator('ul > li')).toHaveCount(4);
+
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      'test',
+    );
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      '5',
+    );
+    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
+      'test2',
+    );
+    await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
+      '2',
+    );
+
+    await page.locator('#delete3').click();
+
+    await expect(page.locator('ul > li')).toHaveCount(3);
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [{ name: 'test' }, { name: '5' }, { name: 'test2' }],
+      });
+
+    await page.locator('#removeAll').click();
+    await expect(page.locator('ul > li')).toHaveCount(0);
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [],
+      });
+
+    await page.locator('#append').click();
+
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      '27',
+    );
+
+    await page.locator('#prepend').click();
+
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      '28',
+    );
+
+    await expect(page.locator('#renderCount')).toContainText('29');
+  });
+
+  test('should replace fields with new values', async ({ page }) => {
+    await page.goto('/useFieldArray/normal');
+    await page.locator('#replace').click();
+    await expect(page.locator('ul > li').nth(0).locator('input')).toHaveValue(
+      '2. lorem',
+    );
+    await expect(page.locator('ul > li').nth(1).locator('input')).toHaveValue(
+      '2. ipsum',
+    );
+    await expect(page.locator('ul > li').nth(2).locator('input')).toHaveValue(
+      '2. dolor',
+    );
+    await expect(page.locator('ul > li').nth(3).locator('input')).toHaveValue(
+      '2. sit amet',
+    );
+
+    await page.locator('#submit').click();
+    await expect
+      .poll(async () =>
+        JSON.parse((await page.locator('#result').textContent()) || 'null'),
+      )
+      .toEqual({
+        data: [
+          { name: '2. lorem' },
+          { name: '2. ipsum' },
+          { name: '2. dolor' },
+          { name: '2. sit amet' },
         ],
       });
   });
@@ -691,7 +691,7 @@ test.describe('useFieldArray', () => {
         data: [{ name: true }, { name: true }, { name: true }],
       });
     await expect(page.locator('#dirty')).toContainText('yes');
-    await expect(page.locator('#renderCount')).toContainText('16');
+    await expect(page.locator('#renderCount')).toContainText('15');
   });
 
   test('should display the correct dirty value without default value', async ({

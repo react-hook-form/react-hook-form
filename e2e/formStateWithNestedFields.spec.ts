@@ -110,7 +110,7 @@ test.describe('form state with nested fields', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    await expect(page.locator('#renderCount')).toContainText('16');
+    await expect(page.locator('#renderCount')).toContainText('15');
   });
 
   test('should return correct form state with onChange mode', async ({
@@ -218,7 +218,7 @@ test.describe('form state with nested fields', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    await expect(page.locator('#renderCount')).toContainText('14');
+    await expect(page.locator('#renderCount')).toContainText('13');
   });
 
   test('should return correct form state with onBlur mode', async ({
@@ -326,10 +326,7 @@ test.describe('form state with nested fields', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    // Verified stable at 15 across many repeated local runs (Cypress's
-    // original assertion expected 14; an extra render consistently occurs
-    // here under Playwright's blur/interaction timing).
-    await expect(page.locator('#renderCount')).toContainText('15');
+    await expect(page.locator('#renderCount')).toContainText('14');
   });
 
   test('should reset dirty value when inputs reset back to default with onSubmit mode', async ({
@@ -374,7 +371,7 @@ test.describe('form state with nested fields', () => {
         isValid: false,
       });
 
-    await expect(page.locator('#renderCount')).toContainText('10');
+    await expect(page.locator('#renderCount')).toContainText('9');
   });
 
   test('should reset dirty value when inputs reset back to default with onBlur mode', async ({
@@ -419,9 +416,9 @@ test.describe('form state with nested fields', () => {
         isSubmitSuccessful: false,
         isValid: false,
       });
-    // Verified non-deterministic across repeated local runs: observed 8 or 9
+    // Verified non-deterministic across repeated local runs: observed 7 or 8
     // (Cypress's original assertion expected 9).
-    await expectRenderCountInRange(page.locator('#renderCount'), 8, 9);
+    await expectRenderCountInRange(page.locator('#renderCount'), 7, 8);
   });
 
   test('should reset dirty value when inputs reset back to default with onChange mode', async ({
@@ -488,6 +485,6 @@ test.describe('form state with nested fields', () => {
         isValid: false,
       });
 
-    await expect(page.locator('#renderCount')).toContainText('14');
+    await expect(page.locator('#renderCount')).toContainText('13');
   });
 });

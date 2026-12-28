@@ -200,7 +200,7 @@ test.describe('basic form validation', () => {
     await expect(page.locator('p')).toHaveCount(0);
 
     // Verified stable against the live app (see basic onSubmit test comment).
-    await expect(page.locator('#renderCount')).toContainText('12');
+    await expect(page.locator('#renderCount')).toContainText('11');
   });
 
   test('should validate the form with onBlur mode and reset the form', async ({

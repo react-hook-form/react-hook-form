@@ -1171,7 +1171,7 @@ describe('trigger', () => {
     fireEvent.click(screen.getByRole('button'));
 
     expect(await screen.findByText('2')).toBeVisible();
-    expect(screen.getByText('3')).toBeVisible();
+    expect(screen.getByText('1')).toBeVisible();
   });
 
   it('skip additional validation when input validation already failed', async () => {

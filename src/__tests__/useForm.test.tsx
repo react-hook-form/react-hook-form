@@ -3607,13 +3607,19 @@ describe('useForm', () => {
       it('shares default values and tracks readiness for each hook', () => {
         const defaultValues = { firstName: 'Bill' };
         const { formControl } = createFormControl({ defaultValues });
-        const first = renderForm({ formControl });
-        const second = renderForm({ formControl });
+        const onRenders = [jest.fn(), jest.fn()];
 
-        for (const { initial, result } of [first, second]) {
-          expect(initial.defaultValues).toEqual(defaultValues);
-          expect(initial.isReady).toBe(false);
-          expect(result.current.formState.isReady).toBe(true);
+        for (const onRender of onRenders) {
+          renderHook(() => {
+            const { formState } = useForm({ formControl });
+
+            onRender(formState.defaultValues, formState.isReady);
+          });
+
+          expect(onRender.mock.calls).toEqual([
+            [defaultValues, false],
+            [defaultValues, true],
+          ]);
         }
       });
 

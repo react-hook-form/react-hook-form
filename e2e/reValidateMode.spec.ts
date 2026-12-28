@@ -30,11 +30,7 @@ test.describe('re-validate mode', () => {
     await page.locator('button#submit').click();
 
     await expect(page.locator('p')).toHaveCount(0);
-    // The submit button click blurs the previously-focused input, which
-    // triggers one extra validation render under Playwright versus Cypress's
-    // interaction model; verified stable at 5 across repeated runs (Cypress
-    // expected 4).
-    await expect(page.locator('#renderCount')).toContainText('5');
+    await expect(page.locator('#renderCount')).toContainText('4');
   });
 
   test('should re-validate the form only onBlur with mode onSubmit and reValidateMode onBlur', async ({
@@ -69,7 +65,7 @@ test.describe('re-validate mode', () => {
     await page.locator('input[name="lastName"]').blur();
 
     await expect(page.locator('p')).toHaveCount(0);
-    await expect(page.locator('#renderCount')).toContainText('5');
+    await expect(page.locator('#renderCount')).toContainText('4');
   });
 
   test('should re-validate the form only onSubmit with mode onBlur and reValidateMode onSubmit', async ({
@@ -107,11 +103,7 @@ test.describe('re-validate mode', () => {
     await page.locator('button#submit').click();
 
     await expect(page.locator('p')).toHaveCount(0);
-    // The submit button click blurs the previously-focused input, which
-    // triggers one extra validation render under Playwright versus Cypress's
-    // interaction model; verified stable at 5 across repeated runs (Cypress
-    // expected 4).
-    await expect(page.locator('#renderCount')).toContainText('5');
+    await expect(page.locator('#renderCount')).toContainText('4');
   });
 
   test('should re-validate the form only onSubmit with mode onChange and reValidateMode onSubmit', async ({
@@ -147,11 +139,7 @@ test.describe('re-validate mode', () => {
     await page.locator('button#submit').click();
 
     await expect(page.locator('p')).toHaveCount(0);
-    // The submit button click blurs the previously-focused input, which
-    // triggers one extra validation render under Playwright versus Cypress's
-    // interaction model; verified stable at 5 across repeated runs (Cypress
-    // expected 4).
-    await expect(page.locator('#renderCount')).toContainText('5');
+    await expect(page.locator('#renderCount')).toContainText('4');
   });
 
   test('should re-validate the form onBlur only with mode onBlur and reValidateMode onBlur', async ({
@@ -182,7 +170,7 @@ test.describe('re-validate mode', () => {
     await page.locator('input[name="lastName"]').blur();
 
     await expect(page.locator('p')).toHaveCount(0);
-    await expect(page.locator('#renderCount')).toContainText('6');
+    await expect(page.locator('#renderCount')).toContainText('5');
   });
 
   test('should re-validate the form onChange with mode onBlur and reValidateMode onChange', async ({
@@ -216,6 +204,6 @@ test.describe('re-validate mode', () => {
     await type(page.locator('input[name="lastName"]'), 'luo12');
 
     await expect(page.locator('p')).toHaveCount(0);
-    await expect(page.locator('#renderCount')).toContainText('7');
+    await expect(page.locator('#renderCount')).toContainText('6');
   });
 });

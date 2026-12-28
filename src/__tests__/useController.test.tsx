@@ -197,7 +197,7 @@ describe('useController', () => {
 
     render(<Component />);
 
-    expect(renderCounter).toEqual([2, 2]);
+    expect(renderCounter).toEqual([1, 1]);
 
     fireEvent.change(screen.getAllByRole('textbox')[1], {
       target: {
@@ -211,7 +211,7 @@ describe('useController', () => {
 
     expect(screen.getByText('isTouched')).toBeVisible();
 
-    expect(renderCounter).toEqual([2, 4]);
+    expect(renderCounter).toEqual([1, 3]);
 
     fireEvent.change(screen.getAllByRole('textbox')[0], {
       target: {
@@ -221,7 +221,7 @@ describe('useController', () => {
 
     fireEvent.blur(screen.getAllByRole('textbox')[0]);
 
-    expect(renderCounter).toEqual([3, 4]);
+    expect(renderCounter).toEqual([2, 3]);
   });
 
   describe('checkbox', () => {
@@ -391,7 +391,7 @@ describe('useController', () => {
 
     fireEvent.blur(screen.getByRole('textbox'));
 
-    expect(counter).toEqual(2);
+    expect(counter).toEqual(1);
 
     expect(screen.getByText('dirty')).toBeVisible();
     expect(screen.getByText('touched')).toBeVisible();
@@ -1957,7 +1957,7 @@ describe('useController', () => {
 
     render(<App />);
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 1, test_with_suffix: 1 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -1973,7 +1973,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 3, test_with_suffix: 1 });
 
     await act(async () => {
       fireEvent.change(
@@ -1990,7 +1990,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 3, test_with_suffix: 3 });
   });
 
   it('listen to similar fields with exact - false', async () => {
@@ -2054,7 +2054,7 @@ describe('useController', () => {
 
     render(<App />);
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 1, test_with_suffix: 1 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -2070,7 +2070,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 3, test_with_suffix: 3 });
 
     await act(async () => {
       fireEvent.change(
@@ -2087,7 +2087,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 6, test_with_suffix: 6 });
+    expect(renderCounter).toEqual({ test: 5, test_with_suffix: 5 });
   });
 
   it('prevent value leakage and preserve previous field value when name changes', () => {

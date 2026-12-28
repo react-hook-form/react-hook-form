@@ -280,9 +280,9 @@ describe('Watch', () => {
       target: { value: 'test' },
     });
 
-    expect(parentCount).toBe(2);
-    expect(childCount).toBe(3);
-    expect(childSecondCount).toBe(2);
+    expect(parentCount).toBe(1);
+    expect(childCount).toBe(2);
+    expect(childSecondCount).toBe(1);
 
     parentCount = 0;
     childCount = 0;
@@ -514,7 +514,7 @@ describe('Watch', () => {
 
       screen.getByText('yes');
 
-      expect(renderCount).toEqual(3);
+      expect(renderCount).toEqual(2);
 
       fireEvent.change(screen.getByRole('textbox'), {
         target: { value: '12' },
@@ -522,7 +522,7 @@ describe('Watch', () => {
 
       screen.getByText('no');
 
-      expect(renderCount).toEqual(4);
+      expect(renderCount).toEqual(3);
 
       fireEvent.change(screen.getByRole('textbox'), {
         target: { value: '1' },
@@ -530,7 +530,7 @@ describe('Watch', () => {
 
       screen.getByText('no');
 
-      expect(renderCount).toEqual(4);
+      expect(renderCount).toEqual(3);
     });
   });
 
@@ -633,21 +633,21 @@ describe('Watch', () => {
     const bazQuxInput = screen.getByTestId('baz_qux');
 
     fireEvent.input(fooInput, { target: { value: 'a' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(2);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(2);
+    expect(outerCallback).toHaveBeenCalledTimes(1);
+    expect(fooCallback).toHaveBeenCalledTimes(2);
+    expect(barCallback).toHaveBeenCalledTimes(1);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(1);
 
     fireEvent.input(barInput, { target: { value: 'b' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(3);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(2);
+    expect(outerCallback).toHaveBeenCalledTimes(1);
+    expect(fooCallback).toHaveBeenCalledTimes(2);
+    expect(barCallback).toHaveBeenCalledTimes(2);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(1);
 
     fireEvent.input(bazQuxInput, { target: { value: 'c' } });
-    expect(outerCallback).toHaveBeenCalledTimes(2);
-    expect(fooCallback).toHaveBeenCalledTimes(3);
-    expect(barCallback).toHaveBeenCalledTimes(3);
-    expect(bazQuxCallback).toHaveBeenCalledTimes(3);
+    expect(outerCallback).toHaveBeenCalledTimes(1);
+    expect(fooCallback).toHaveBeenCalledTimes(2);
+    expect(barCallback).toHaveBeenCalledTimes(2);
+    expect(bazQuxCallback).toHaveBeenCalledTimes(2);
   });
 });

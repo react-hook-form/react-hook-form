@@ -42,10 +42,10 @@ test.describe('useFieldArray', () => {
 
     await page.locator('#replaceAsync').click();
 
-    await expect(page.locator('#field0')).toHaveValue('12. lorem');
-    await expect(page.locator('#field1')).toHaveValue('12. ipsum');
-    await expect(page.locator('#field2')).toHaveValue('12. dolor');
-    await expect(page.locator('#field3')).toHaveValue('12. sit amet');
+    await expect(page.locator('#field0')).toHaveValue('11. lorem');
+    await expect(page.locator('#field1')).toHaveValue('11. ipsum');
+    await expect(page.locator('#field2')).toHaveValue('11. dolor');
+    await expect(page.locator('#field3')).toHaveValue('11. sit amet');
 
     await page.locator('#removeAsync').click();
 

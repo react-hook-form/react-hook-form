@@ -1671,7 +1671,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -1682,7 +1682,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -2317,7 +2317,7 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-      expect(fieldsTemp).toEqual([{ id: '5', value: 'default' }]);
+      expect(fieldsTemp).toEqual([{ id: '4', value: 'default' }]);
     });
 
     it('only notify a useWatch subscriber once when reset is called', () => {
@@ -2390,7 +2390,7 @@ describe('useFieldArray', () => {
         result.current.reset();
       });
 
-      expect(result.current.fields).toEqual([{ id: '5', value: 'default' }]);
+      expect(result.current.fields).toEqual([{ id: '4', value: 'default' }]);
 
       act(() => {
         result.current.reset({
@@ -2398,7 +2398,7 @@ describe('useFieldArray', () => {
         });
       });
 
-      expect(result.current.fields).toEqual([{ id: '7', value: 'data' }]);
+      expect(result.current.fields).toEqual([{ id: '6', value: 'data' }]);
     });
 
     it('reset with async', async () => {
@@ -7040,7 +7040,7 @@ describe('useFieldArray', () => {
       render(<Component />);
 
       fireEvent.click(screen.getByRole('button', { name: /append/i }));
-      await waitFor(() => expect(renderCount).toEqual(3));
+      await waitFor(() => expect(renderCount).toEqual(2));
     });
 
     it('trigger reRender on components that subscribe to useFieldArray fieldState', async () => {
@@ -7101,8 +7101,8 @@ describe('useFieldArray', () => {
       fireEvent.click(screen.getByRole('button', { name: /append/i }));
 
       await waitFor(() => {
-        expect(rootRenderCount).toEqual(2);
-        expect(observerRenderCount).toEqual(3);
+        expect(rootRenderCount).toEqual(1);
+        expect(observerRenderCount).toEqual(2);
       });
     });
 
@@ -7214,8 +7214,8 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /append/i }));
 
-      expect(rootRenderCount).toEqual(2);
-      expect(notObserverRenderCount).toEqual(2);
+      expect(rootRenderCount).toEqual(1);
+      expect(notObserverRenderCount).toEqual(1);
     });
   });
 });

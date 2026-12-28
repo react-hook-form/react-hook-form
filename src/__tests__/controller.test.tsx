@@ -1016,7 +1016,7 @@ describe('Controller', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('update Controller value with setValue', () => {

@@ -11,7 +11,7 @@ import { Controller } from '../controller';
 import type { Control } from '../types';
 import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
-import { FormProvider } from '../useFormContext';
+import { FormProvider, useFormContext } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import deepEqual from '../utils/deepEqual';
 import noop from '../utils/noop';
@@ -77,13 +77,13 @@ describe('useFormState', () => {
       expect(screen.getByText('isDirty')).toBeVisible();
       expect(screen.getByText('dirty field')).toBeVisible();
     });
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
 
     await act(async () => {
       fireEvent.blur(screen.getByLabelText('test'));
     });
     await waitFor(() => expect(screen.getByText('isTouched')).toBeVisible());
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('render correct isolated errors message', async () => {
@@ -140,7 +140,7 @@ describe('useFormState', () => {
     expect(await screen.findByText('valid')).toBeVisible();
     expect(screen.getByText('yes')).toBeVisible();
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('update isValidating correctly', async () => {
@@ -257,16 +257,16 @@ describe('useFormState', () => {
     expect(await screen.findByText('hasDirtyField')).toBeVisible();
     expect(screen.getByText('isDirty')).toBeVisible();
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(2);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(1);
 
     fireEvent.blur(screen.getByLabelText('test'));
     expect(screen.getByText('isTouched')).toBeVisible();
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(3);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(2);
 
     fireEvent.input(screen.getByLabelText('test'), {
       target: {
@@ -274,9 +274,9 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(3);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(2);
   });
 
   it('render correct submit state', async () => {
@@ -314,7 +314,7 @@ describe('useFormState', () => {
     expect(await screen.findByText('isSubmitted')).toBeVisible();
     expect(screen.getByText('1')).toBeVisible();
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('only re-render when subscribed field name updated', async () => {
@@ -416,7 +416,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('only re-render when subscribed field names updated', async () => {
@@ -537,7 +537,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('be able to stop the formState subscription', async () => {
@@ -1190,5 +1190,44 @@ describe('useFormState', () => {
     render(<App />);
 
     expect(screen.getByText('ready')).toBeVisible();
+  });
+
+  it('should render the form once on mount and still report isReady to a component that reads it later', () => {
+    const onRender = jest.fn();
+
+    const Status = () => {
+      const { isReady } = useFormContext().formState;
+
+      return <p>{isReady ? 'ready' : 'not ready'}</p>;
+    };
+
+    const Toggle = () => {
+      const [isOpen, setIsOpen] = React.useState(false);
+
+      return isOpen ? (
+        <Status />
+      ) : (
+        <button onClick={() => setIsOpen(true)}>open</button>
+      );
+    };
+
+    const App = () => {
+      const methods = useForm();
+
+      onRender();
+
+      return (
+        <FormProvider {...methods}>
+          <Toggle />
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+
+    expect(screen.getByText('ready')).toBeVisible();
+    expect(onRender).toHaveBeenCalledTimes(1);
   });
 });

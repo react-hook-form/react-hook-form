@@ -9,11 +9,11 @@ test.describe('useWatch', () => {
     await page.goto('/useWatch');
     await type(page.locator('input[name="test"]'), 't');
 
-    await expect(page.locator('#parentCounter')).toContainText('2');
-    await expect(page.locator('#childCounter')).toContainText('2');
-    await expect(page.locator('#grandChildCounter').first()).toContainText('3');
-    await expect(page.locator('#grandChild1Counter')).toContainText('3');
-    await expect(page.locator('#grandChild2Counter')).toContainText('3');
+    await expect(page.locator('#parentCounter')).toContainText('1');
+    await expect(page.locator('#childCounter')).toContainText('1');
+    await expect(page.locator('#grandChildCounter').first()).toContainText('2');
+    await expect(page.locator('#grandChild1Counter')).toContainText('2');
+    await expect(page.locator('#grandChild2Counter')).toContainText('2');
     await expect(page.locator('#grandchild01')).toContainText('t');
     await expect(page.locator('#grandchild00')).toContainText('t');
 
@@ -29,11 +29,11 @@ test.describe('useWatch', () => {
     await page.goto('/useWatch');
     await type(page.locator('input[name="test1"]'), 'h');
 
-    await expect(page.locator('#parentCounter')).toContainText('2');
-    await expect(page.locator('#childCounter')).toContainText('2');
-    await expect(page.locator('#grandChildCounter').first()).toContainText('3');
-    await expect(page.locator('#grandChild1Counter')).toContainText('3');
-    await expect(page.locator('#grandChild2Counter')).toContainText('3');
+    await expect(page.locator('#parentCounter')).toContainText('1');
+    await expect(page.locator('#childCounter')).toContainText('1');
+    await expect(page.locator('#grandChildCounter').first()).toContainText('2');
+    await expect(page.locator('#grandChild1Counter')).toContainText('2');
+    await expect(page.locator('#grandChild2Counter')).toContainText('2');
 
     await type(page.locator('input[name="test1"]'), 'h');
     await type(page.locator('input[name="test"]'), 'h');
@@ -49,11 +49,11 @@ test.describe('useWatch', () => {
     await page.goto('/useWatch');
     await type(page.locator('input[name="test2"]'), 'e');
 
-    await expect(page.locator('#parentCounter')).toContainText('2');
-    await expect(page.locator('#childCounter')).toContainText('2');
-    await expect(page.locator('#grandChildCounter').first()).toContainText('3');
-    await expect(page.locator('#grandChild1Counter')).toContainText('3');
-    await expect(page.locator('#grandChild2Counter')).toContainText('3');
+    await expect(page.locator('#parentCounter')).toContainText('1');
+    await expect(page.locator('#childCounter')).toContainText('1');
+    await expect(page.locator('#grandChildCounter').first()).toContainText('2');
+    await expect(page.locator('#grandChild1Counter')).toContainText('2');
+    await expect(page.locator('#grandChild2Counter')).toContainText('2');
 
     await type(page.locator('input[name="test2"]'), 'eh');
 

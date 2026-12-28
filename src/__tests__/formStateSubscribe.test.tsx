@@ -53,13 +53,13 @@ describe('FormStateSubscribe', () => {
     });
     expect(screen.getByText('isDirty')).toBeVisible();
     expect(screen.getByText('dirty field')).toBeVisible();
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
 
     await act(async () => {
       fireEvent.blur(screen.getByLabelText('test'));
     });
     expect(screen.getByText('isTouched')).toBeVisible();
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('render correct isolated errors message', async () => {
@@ -108,7 +108,7 @@ describe('FormStateSubscribe', () => {
     expect(await screen.findByText('valid')).toBeVisible();
     expect(screen.getByText('yes')).toBeVisible();
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('update isValidating correctly', async () => {
@@ -211,22 +211,22 @@ describe('FormStateSubscribe', () => {
     expect(await screen.findByText('hasDirtyField')).toBeVisible();
     expect(screen.getByText('isDirty')).toBeVisible();
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(2);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(1);
 
     fireEvent.blur(screen.getByLabelText('test'));
     expect(screen.getByText('isTouched')).toBeVisible();
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(3);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(2);
 
     fireEvent.input(screen.getByLabelText('test'), { target: { value: '' } });
 
-    expect(count).toEqual(2);
-    expect(testCount).toEqual(3);
-    expect(test1Count).toEqual(3);
+    expect(count).toEqual(1);
+    expect(testCount).toEqual(2);
+    expect(test1Count).toEqual(2);
   });
 
   it('render correct submit state', async () => {
@@ -260,7 +260,7 @@ describe('FormStateSubscribe', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(await screen.findByText('isSubmitted')).toBeVisible();
     expect(screen.getByText('1')).toBeVisible();
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('only re-render when subscribed field name updated', async () => {
@@ -346,7 +346,7 @@ describe('FormStateSubscribe', () => {
       target: { value: '' },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('only re-render when subscribed field names updated (array)', async () => {
@@ -446,7 +446,7 @@ describe('FormStateSubscribe', () => {
       target: { value: '' },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(1);
   });
 
   it('be able to stop the formState subscription (disabled toggle)', async () => {

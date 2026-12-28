@@ -23,22 +23,6 @@ exports[`useWatch fieldArray with shouldUnregister true watch correct input upda
       "prop": "test",
     },
     {
-      "prop": "test1",
-    },
-  ],
-  [
-    {
-      "prop": "test",
-    },
-    {
-      "prop": "test1",
-    },
-  ],
-  [
-    {
-      "prop": "test",
-    },
-    {
       "prop": "ShouldBeTHere",
     },
     {

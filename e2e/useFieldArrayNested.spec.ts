@@ -358,6 +358,6 @@ test.describe('useFieldArrayNested', () => {
     await page.locator('#submit').click();
     await expect(page.locator('#result')).toContainText('{"test":[]}');
 
-    await expect(page.locator('#count')).toContainText('17');
+    await expect(page.locator('#count')).toContainText('16');
   });
 });

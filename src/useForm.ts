@@ -67,6 +67,7 @@ export function useForm<
   const _hadValidate = React.useRef(!!props.validate);
   const _hadErrors = React.useRef(!!props.errors);
   const _isMounted = React.useRef(false);
+  const _isReady = React.useRef(false);
 
   if (
     !_formControl.current ||
@@ -100,7 +101,6 @@ export function useForm<
       if (props.formControl) {
         return {
           ...control._formState,
-          isReady: false,
           errors: props.errors || control._formState.errors,
           disabled: isBoolean(props.disabled)
             ? props.disabled
@@ -157,13 +157,13 @@ export function useForm<
         updateFormState(getCurrentFormState()),
     });
 
-    updateFormState((data) => ({
-      ...data,
-      isReady: true,
-    }));
-
+    _isReady.current = true;
     control._formState.isReady = true;
     control._subjects.state.next({ isReady: true });
+
+    if (control._names.watchAll || control._names.watch.size) {
+      updateFormState((state) => ({ ...state }));
+    }
 
     return () => {
       unsubscribe();
@@ -265,7 +265,16 @@ export function useForm<
   });
 
   _formControl.current.formState = React.useMemo(
-    () => getProxyFormState(formState, control),
+    () =>
+      getProxyFormState(
+        {
+          ...formState,
+          get isReady() {
+            return _isReady.current;
+          },
+        },
+        control,
+      ),
     [control, formState],
   );
 

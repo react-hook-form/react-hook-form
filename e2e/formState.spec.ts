@@ -108,7 +108,7 @@ test.describe('form state', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    await expect(page.locator('#renderCount')).toContainText('16');
+    await expect(page.locator('#renderCount')).toContainText('15');
   });
 
   test('should return correct form state with onChange mode', async ({
@@ -216,7 +216,7 @@ test.describe('form state', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    await expect(page.locator('#renderCount')).toContainText('14');
+    await expect(page.locator('#renderCount')).toContainText('13');
   });
 
   test('should return correct form state with onBlur mode', async ({
@@ -324,8 +324,8 @@ test.describe('form state', () => {
         isSubmitSuccessful: true,
         isValid: true,
       });
-    // Verified non-deterministic across repeated runs (observed 13-15); see e2e/utils.ts
-    await expectRenderCountInRange(page.locator('#renderCount'), 13, 15);
+    // Verified non-deterministic across repeated runs (observed 12-14); see e2e/utils.ts
+    await expectRenderCountInRange(page.locator('#renderCount'), 12, 14);
   });
 
   test('should reset dirty value when inputs reset back to default with onSubmit mode', async ({
@@ -527,7 +527,7 @@ test.describe('form state', () => {
         isSubmitSuccessful: false,
         isValid: false,
       });
-    await expect(page.locator('#renderCount')).toContainText('21');
+    await expect(page.locator('#renderCount')).toContainText('20');
   });
 
   test('should reset dirty value when inputs reset back to default with onBlur mode', async ({
@@ -572,8 +572,8 @@ test.describe('form state', () => {
         isSubmitSuccessful: false,
         isValid: false,
       });
-    // Verified non-deterministic across repeated runs (observed 8-9); see e2e/utils.ts
-    await expectRenderCountInRange(page.locator('#renderCount'), 8, 9);
+    // Verified non-deterministic across repeated runs (observed 7-8); see e2e/utils.ts
+    await expectRenderCountInRange(page.locator('#renderCount'), 7, 8);
   });
 
   test('should reset dirty value when inputs reset back to default with onChange mode', async ({
@@ -640,6 +640,6 @@ test.describe('form state', () => {
         isValid: false,
       });
 
-    await expect(page.locator('#renderCount')).toContainText('14');
+    await expect(page.locator('#renderCount')).toContainText('13');
   });
 });

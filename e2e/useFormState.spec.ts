@@ -174,6 +174,6 @@ test.describe('useFormState', () => {
         isValid: true,
       });
 
-    await expect(page.locator('#renderCount')).toContainText('2');
+    await expect(page.locator('#renderCount')).toContainText('1');
   });
 });

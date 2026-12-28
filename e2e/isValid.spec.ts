@@ -28,7 +28,7 @@ test.describe('isValid', () => {
 
     await page.locator('input[name="firstName"]').clear();
     await expect(page.locator('#isValid')).toContainText('false');
-    await expect(page.locator('#renderCount')).toContainText('4');
+    await expect(page.locator('#renderCount')).toContainText('3');
     await page.locator('#toggle').click();
     await expect(page.locator('#isValid')).toContainText('false');
   });
@@ -48,7 +48,7 @@ test.describe('isValid', () => {
     await page.locator('#toggle').click();
     await type(page.locator('input[name="firstName"]'), 'test');
     await expect(page.locator('#isValid')).toContainText('true');
-    await expect(page.locator('#renderCount')).toContainText('7');
+    await expect(page.locator('#renderCount')).toContainText('6');
   });
 
   test('should showing valid correctly with schema validation and default value supplied', async ({
@@ -59,7 +59,7 @@ test.describe('isValid', () => {
 
     await page.locator('input[name="firstName"]').clear();
     await expect(page.locator('#isValid')).toContainText('false');
-    await expect(page.locator('#renderCount')).toContainText('4');
+    await expect(page.locator('#renderCount')).toContainText('3');
     await type(page.locator('input[name="firstName"]'), 'test');
     await expect(page.locator('#isValid')).toContainText('true');
     await page.locator('#toggle').click();

@@ -36,6 +36,6 @@ test.describe('form setValue with schema', () => {
     );
     await expect(page.locator('p')).toHaveCount(0);
 
-    await expect(page.locator('#renderCount')).toContainText('35');
+    await expect(page.locator('#renderCount')).toContainText('34');
   });
 });

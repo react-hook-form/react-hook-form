@@ -48,9 +48,7 @@ test.describe('form setValue', () => {
 
     await page.locator('#submit').click();
     await expect(page.locator('p')).toHaveCount(0);
-    // Verified stable at 8 across repeated runs under Playwright (Cypress
-    // observed 7; the extra render is a genuine timing difference, not flake).
-    await expect(page.locator('#renderCount')).toContainText('8');
+    await expect(page.locator('#renderCount')).toContainText('7');
 
     await page.locator('#setMultipleValues').click();
     await expect(page.locator('input[name="array.0"]')).toHaveValue(
@@ -72,8 +70,6 @@ test.describe('form setValue', () => {
       'middleName1',
     );
     await expect(page.locator('input[name="nestedValue"]')).toHaveValue('a,b');
-    // Verified stable at 8 across repeated runs under Playwright (Cypress
-    // observed 7; the extra render is a genuine timing difference, not flake).
-    await expect(page.locator('#renderCount')).toContainText('8');
+    await expect(page.locator('#renderCount')).toContainText('7');
   });
 });

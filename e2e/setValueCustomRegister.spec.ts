@@ -22,6 +22,6 @@ test.describe('setValue with react native or web', () => {
     await page.locator('#WithError').click();
 
     await page.locator('#TriggerNothing').click();
-    await expect(page.locator('#renderCount')).toContainText('8');
+    await expect(page.locator('#renderCount')).toContainText('7');
   });
 });

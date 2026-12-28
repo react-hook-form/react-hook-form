@@ -178,9 +178,9 @@ test.describe('useFieldArrayUnregister', () => {
       )
       .toEqual({
         data: [
-          { name: '6' },
+          { name: '5' },
           { name: 'bill', conditional: '' },
-          { name: '11' },
+          { name: '10' },
           { name: 'test1' },
           { name: 'test2' },
         ],
@@ -196,9 +196,9 @@ test.describe('useFieldArrayUnregister', () => {
       )
       .toEqual({
         data: [
-          { name: '6' },
+          { name: '5' },
           { name: 'bill', conditional: '' },
-          { name: '11' },
+          { name: '10' },
           { name: 'test1test' },
           { name: 'test2' },
         ],
@@ -214,9 +214,9 @@ test.describe('useFieldArrayUnregister', () => {
       )
       .toEqual({
         data: [
-          { name: '6' },
+          { name: '5' },
           { name: 'bill', conditional: '' },
-          { name: '11' },
+          { name: '10' },
           { name: 'test2' },
         ],
       });
@@ -225,6 +225,6 @@ test.describe('useFieldArrayUnregister', () => {
     // non-deterministic under Playwright (observed 31 across 15 local runs
     // after dirtyFields resyncs started re-rendering). Use a bounded range
     // instead of an exact match.
-    await expectRenderCountInRange(page.locator('#renderCount'), 29, 33);
+    await expectRenderCountInRange(page.locator('#renderCount'), 28, 32);
   });
 });

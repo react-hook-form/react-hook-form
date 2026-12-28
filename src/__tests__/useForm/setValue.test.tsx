@@ -1753,7 +1753,7 @@ describe('setValue', () => {
 
     fireEvent.click(screen.getByRole('button'));
 
-    expect(fieldsValue.length).toEqual(2);
+    expect(fieldsValue.length).toEqual(1);
   });
 
   it('not register deeply nested inputs', () => {

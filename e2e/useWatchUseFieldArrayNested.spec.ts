@@ -179,6 +179,6 @@ test.describe('useWatchUseFieldArrayNested', () => {
 
     await expect.poll(result).toEqual([{ firstName: 'prepend', keyValue: [] }]);
 
-    await expect(page.locator('#count')).toContainText('9');
+    await expect(page.locator('#count')).toContainText('8');
   });
 });
