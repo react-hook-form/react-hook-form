@@ -1053,6 +1053,69 @@ describe('useFieldArray', () => {
       );
     });
 
+    it.each(['append', 'remove'] as const)(
+      'keep the root error under root after %s when a row also has an error',
+      async (action) => {
+        type FormValues = {
+          test: { value: string }[];
+        };
+
+        const { result } = renderHook(() => {
+          const { control, register, handleSubmit, formState } =
+            useForm<FormValues>({
+              defaultValues: { test: [{ value: '' }, { value: '' }] },
+              resolver: async (data, _context, { names = [] }) => {
+                const rowErrors = Object.fromEntries(
+                  data.test.map((_, index) => [
+                    index,
+                    { value: { type: 'min', message: 'Too short' } },
+                  ]),
+                );
+                const rootError = { type: 'min', message: 'Not enough items' };
+
+                // @hookform/resolvers detects a field array from the names of
+                // its rows
+                return {
+                  values: {},
+                  errors: {
+                    test: names.some((name) => name.startsWith('test.'))
+                      ? { ...rowErrors, root: rootError }
+                      : { ...rowErrors, ...rootError },
+                  } as ResolverResult<FormValues>['errors'],
+                };
+              },
+            });
+          const { fields, append, remove } = useFieldArray({
+            control,
+            name: 'test',
+          });
+          fields.forEach((_, index) => register(`test.${index}.value`));
+
+          return { append, remove, handleSubmit, errors: formState.errors };
+        });
+
+        await act(async () => {
+          await result.current.handleSubmit(noop)();
+        });
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+
+        await act(async () => {
+          action === 'append'
+            ? result.current.append({ value: '' })
+            : result.current.remove(0);
+        });
+
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+        expect(result.current.errors.test?.[0]?.value?.message).toBe(
+          'Too short',
+        );
+      },
+    );
+
     describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];

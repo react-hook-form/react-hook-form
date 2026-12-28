@@ -18,6 +18,7 @@ import type {
   Field,
   FieldError,
   FieldErrors,
+  FieldName,
   FieldNamesMarkedBoolean,
   FieldPath,
   FieldPathError,
@@ -830,16 +831,25 @@ export function createFormControl<
     onlyCheckValid?: boolean,
   ) => {
     _updateIsValidating(name, true);
-    return await _options.resolver!(
-      _formValues,
-      _options.context,
-      getResolverOptions(
-        name || _names.mount,
-        _fields,
-        _options.criteriaMode,
-        _options.shouldUseNativeValidation && !onlyCheckValid,
+    const options = getResolverOptions<TFieldValues>(
+      name || _names.mount,
+      _fields,
+      _options.criteriaMode,
+      _options.shouldUseNativeValidation && !onlyCheckValid,
+    );
+    // Resolvers recognize a field array from the names of its rows.
+    const rowNames = [..._names.mount].filter((mountedName) =>
+      (name || []).some(
+        (name) => _names.array.has(name) && mountedName.startsWith(`${name}.`),
       ),
     );
+
+    return await _options.resolver!(_formValues, _options.context, {
+      ...options,
+      names: [
+        ...new Set([...options.names, ...rowNames]),
+      ] as FieldName<TFieldValues>[],
+    });
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
@@ -887,7 +897,9 @@ export function createFormControl<
           : (error && (error.type || error.message)) ||
               Array.isArray(error) ||
               (isObject(error) &&
-                (hasNestedFields || isObject(get(_formValues, name))))
+                (hasNestedFields ||
+                  _names.array.has(name) ||
+                  isObject(get(_formValues, name))))
             ? set(_formState.errors, name, error)
             : unset(_formState.errors, name);
       }

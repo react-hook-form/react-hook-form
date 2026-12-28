@@ -1385,6 +1385,63 @@ describe('trigger', () => {
     expect(result.current.errors.items?.root?.message).toBe('at_least_2_items');
   });
 
+  it('put resolver field-array root errors under root next to item errors', async () => {
+    type FormValues = {
+      title: string;
+      items: { name: string }[];
+      itemsNote: string;
+    };
+    const resolver = jest.fn<
+      ReturnType<Resolver<FormValues>>,
+      Parameters<Resolver<FormValues>>
+    >(async (_values, _context, { names = [] }) => {
+      const itemErrors = { 0: { name: { type: 'min', message: 'name' } } };
+      const rootError = { type: 'min', message: 'at_least_2_items' };
+
+      // @hookform/resolvers detects a field array from the names of its rows
+      return {
+        values: {},
+        errors: {
+          items: names.some((name) => name.startsWith('items.'))
+            ? { ...itemErrors, root: rootError }
+            : { ...itemErrors, ...rootError },
+        } as FieldErrors<FormValues>,
+      };
+    });
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { title: '', items: [{ name: '' }], itemsNote: '' },
+        resolver,
+      });
+      useFieldArray({ control: form.control, name: 'items' });
+      form.register('title');
+      form.register('items.0.name');
+      form.register('itemsNote');
+      return { ...form, errors: form.formState.errors };
+    });
+
+    const expectBothErrors = () => {
+      expect(resolver.mock.lastCall?.[2].names).toEqual([
+        'items',
+        'items.0.name',
+      ]);
+      expect(result.current.errors.items?.root?.message).toBe(
+        'at_least_2_items',
+      );
+      expect(result.current.errors.items?.[0]?.name?.message).toBe('name');
+    };
+
+    await act(async () => {
+      await result.current.trigger('items');
+    });
+    expectBothErrors();
+
+    await act(async () => {
+      await result.current.trigger(['items', 'items.0.name']);
+    });
+    expectBothErrors();
+  });
+
   it('preserve resolver nested field-array item errors on trigger', async () => {
     type FormValues = { items: { name: string }[] };
 
