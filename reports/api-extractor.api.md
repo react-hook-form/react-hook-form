@@ -218,7 +218,7 @@ export type Field = {
 export function FieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayRenderProps<T, TKeyName>): React_2.ReactElement;
 
 // @public
-export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'>(props: FieldArrayProps<TFieldValues, TName, TKeyName>): React_2.ReactElement;
+export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues>): React_2.ReactElement;
 
 // @public (undocumented)
 export type FieldArray<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>> = FieldArray_2<TFieldValues, TFieldArrayName>;
@@ -242,9 +242,9 @@ export type FieldArrayPathByValue<TFieldValues extends FieldValues, TValue> = {
 export type FieldArrayPathValue<TFieldValues extends FieldValues, TFieldArrayPath extends FieldArrayPath<TFieldValues>> = PathValue<TFieldValues, TFieldArrayPath>;
 
 // @public (undocumented)
-export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id'> = {
+export type FieldArrayProps<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues> = {
     render: (fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>) => React.ReactElement;
-} & UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName>;
+} & UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName, TTransformedValues>;
 
 // @public
 export type FieldArrayRootErrorPath<TFieldValues extends FieldValues> = `${FieldArrayPath<TFieldValues>}.root`;

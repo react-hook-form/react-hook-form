@@ -55,19 +55,28 @@ function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
   TKeyName extends string = 'id',
->(props: FieldArrayProps<TFieldValues, TName, TKeyName>): React.ReactElement;
+  TTransformedValues = TFieldValues,
+>(
+  props: FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues>,
+): React.ReactElement;
 function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
   TKeyName extends string = 'id',
+  TTransformedValues = TFieldValues,
 >(
   props:
-    | FieldArrayProps<TFieldValues, TName, TKeyName>
+    | FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues>
     | SelectionLeafFieldArrayRenderProps<any, TKeyName>,
 ) {
   return props.render(
-    useFieldArray<TFieldValues, TName, TKeyName>(
-      props as FieldArrayProps<TFieldValues, TName, TKeyName>,
+    useFieldArray<TFieldValues, TName, TKeyName, TTransformedValues>(
+      props as FieldArrayProps<
+        TFieldValues,
+        TName,
+        TKeyName,
+        TTransformedValues
+      >,
     ) as never,
   );
 }
