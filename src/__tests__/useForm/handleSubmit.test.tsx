@@ -240,6 +240,36 @@ describe('handleSubmit', () => {
     },
   );
 
+  it('should not report a successful submit when onValid sets an error before a values prop update', async () => {
+    let resolve!: () => void;
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) => useFormWithSubmitState({ values }),
+      { initialProps: { test: 'before' } },
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(() => {
+        result.current.methods.setError('test', { type: 'server' });
+        return new Promise<void>((res) => (resolve = res));
+      })();
+    });
+    rerender({ test: 'after' });
+
+    await act(async () => {
+      resolve();
+      await submission;
+    });
+
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
   it('should not report a successful submit when the values prop updates during onInvalid', async () => {
     let resolveInvalid!: () => void;
     const { result, rerender } = renderHook(

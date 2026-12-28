@@ -256,6 +256,7 @@ export function createFormControl<
   };
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
+  let _submitErrorsReset = false;
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -2447,6 +2448,7 @@ export function createFormControl<
 
       const resetVersion = _versions.reset;
       const submitVersion = ++_versions.submit;
+      _submitErrorsReset = false;
 
       try {
         if (_options.resolver) {
@@ -2483,9 +2485,7 @@ export function createFormControl<
           }
         }
 
-        const hasNoErrors = isEmptyObject(_formState.errors);
-
-        if (hasNoErrors) {
+        if (isEmptyObject(_formState.errors)) {
           _subjects.state.next({
             errors: {},
           });
@@ -2516,7 +2516,9 @@ export function createFormControl<
             isSubmitting:
               submitVersion !== _versions.submit && _formState.isSubmitting,
             isSubmitSuccessful:
-              hasNoErrors && isEmptyObject(_formState.errors) && !onValidFailed,
+              isEmptyObject(_formState.errors) &&
+              !_submitErrorsReset &&
+              !onValidFailed,
             submitCount: _formState.submitCount + 1,
             errors: _formState.errors,
           });
@@ -2593,6 +2595,9 @@ export function createFormControl<
     }
 
     _versions.reset++;
+    if (_formState.isSubmitting && !isEmptyObject(_formState.errors)) {
+      _submitErrorsReset = true;
+    }
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
