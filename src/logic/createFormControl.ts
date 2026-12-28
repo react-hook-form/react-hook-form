@@ -182,9 +182,7 @@ export function createFormControl<
   };
   let _fields: FieldRefs = {};
   let _defaultValues =
-    isObject(_options.defaultValues) || isObject(_options.values)
-      ? cloneObject(_options.defaultValues || _options.values) || {}
-      : {};
+    cloneObject([_options.defaultValues, _options.values].find(isObject)) || {};
   let _formValues = _options.shouldUnregister
     ? ({} as TFieldValues)
     : (cloneObject(_defaultValues) as TFieldValues);
