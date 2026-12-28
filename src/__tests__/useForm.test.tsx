@@ -242,6 +242,56 @@ describe('useForm', () => {
     });
   });
 
+  describe('when the form mounts', () => {
+    type FormValues = { name: string };
+
+    const cases: [
+      string,
+      (form: UseFormReturn<FormValues>) => unknown,
+      unknown[],
+    ][] = [
+      ['getValues()', ({ getValues }) => getValues('name'), [undefined]],
+      ['watch(name)', ({ watch }) => watch('name'), [undefined, 'foo']],
+      ['watch()', ({ watch }) => watch(), [{}, { name: 'foo' }]],
+      ['isReady', ({ formState }) => formState.isReady, [false, true]],
+    ];
+
+    const renderForm = (
+      read: (form: UseFormReturn<FormValues>) => unknown,
+      reactStrictMode: boolean,
+    ) => {
+      const onRender = jest.fn();
+
+      const App = () => {
+        const form = useForm<FormValues>();
+
+        onRender(read(form));
+
+        return <input {...form.register('name')} defaultValue="foo" />;
+      };
+
+      render(<App />, { reactStrictMode });
+
+      return onRender.mock.calls.map(([value]) => value);
+    };
+
+    it.each(cases)(
+      'should render only as often as %s needs',
+      (_, read, expected) => {
+        expect(renderForm(read, false)).toEqual(expected);
+      },
+    );
+
+    it.each(cases)(
+      'should render only as often as %s needs in StrictMode',
+      (_, read, expected) => {
+        expect(renderForm(read, true)).toEqual(
+          expected.flatMap((value) => [value, value]),
+        );
+      },
+    );
+  });
+
   describe('when shouldUnregister set to true', () => {
     describe('with useFieldArray', () => {
       type FormValues = {

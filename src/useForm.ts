@@ -161,6 +161,8 @@ export function useForm<
     control._formState.isReady = true;
     control._subjects.state.next({ isReady: true });
 
+    // `watch()` returned default values on the first render, before the fields
+    // were registered: render again to pick up the registered values.
     if (control._names.watchAll || control._names.watch.size) {
       updateFormState((state) => ({ ...state }));
     }
