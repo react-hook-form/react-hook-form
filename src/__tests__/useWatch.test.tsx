@@ -2657,6 +2657,71 @@ describe('useWatch', () => {
       },
     );
 
+    it('recompute immediately when the compute callback changes', () => {
+      const toUpper = (value: string) => value.toUpperCase();
+      const withSuffix = (value: string) => `${value}!`;
+      let watched: unknown;
+
+      const Component = ({
+        compute,
+      }: {
+        compute: (value: string) => string;
+      }) => {
+        const form = useForm({ defaultValues: { test: 'a' } });
+
+        return (
+          <Watch
+            control={form.control}
+            names="test"
+            compute={compute}
+            render={(value) => {
+              watched = value;
+              return null;
+            }}
+          />
+        );
+      };
+
+      const { rerender } = render(<Component compute={toUpper} />);
+      expect(watched).toBe('A');
+
+      rerender(<Component compute={withSuffix} />);
+      expect(watched).toBe('a!');
+
+      rerender(<Component compute={(value) => value} />);
+      expect(watched).toBe('a');
+    });
+
+    it('recompute immediately when compute is toggled without a value change', () => {
+      const toUpper = (value: string) => value.toUpperCase();
+      let watched: unknown;
+
+      const Component = ({ computed }: { computed: boolean }) => {
+        const form = useForm({ defaultValues: { test: 'a' } });
+
+        return (
+          <Watch
+            control={form.control}
+            names="test"
+            compute={computed ? toUpper : undefined}
+            render={(value) => {
+              watched = value;
+              return null;
+            }}
+          />
+        );
+      };
+
+      const { rerender } = render(<Component computed />);
+      expect(watched).toBe('A');
+
+      rerender(<Component computed={false} />);
+      expect(watched).toBe('a');
+
+      rerender(<Component computed />);
+      expect(watched).toBe('A');
+    });
+
     it('update to undefined on the first computed value change', () => {
       const Form = () => {
         const { control, register } = useForm({

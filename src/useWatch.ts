@@ -165,6 +165,7 @@ export function useWatch<TFieldValues extends FieldValues>(
   );
   const _defaultValue = React.useRef(defaultValue);
   const _compute = React.useRef<((value: any) => unknown) | undefined>(compute);
+  const _prevCompute = React.useRef(compute);
 
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
@@ -290,6 +291,13 @@ export function useWatch<TFieldValues extends FieldValues>(
       );
     };
   }, [control, exact, name, disabled, resyncIfNeeded, snapshot]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (_prevCompute.current !== compute) {
+      _prevCompute.current = compute;
+      _refreshValue.current();
+    }
+  }, [compute]);
 
   React.useEffect(() => control._removeUnmounted());
 
