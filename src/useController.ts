@@ -140,7 +140,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = { ...props, rules, defaultValue };
+  _props.current = { ...props, control, rules, defaultValue };
 
   const fieldState = React.useMemo(
     () =>
@@ -361,7 +361,11 @@ export function useController<
 
       const shouldUnregisterField =
         (control._options.shouldUnregister || _shouldUnregister.current) &&
-        !(_registeredName.current === name && live(_elementRef.current as Ref));
+        !(
+          _props.current.control === control &&
+          _registeredName.current === name &&
+          live(_elementRef.current as Ref)
+        );
 
       (
         isArrayField
