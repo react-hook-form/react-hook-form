@@ -1314,6 +1314,93 @@ describe('useController', () => {
     expect(screen.getByText('pristine')).toBeVisible();
   });
 
+  it.each(['append', 'replace', 'setValue'] as const)(
+    'keep the values of rows added by %s with shouldUnregister in StrictMode',
+    async (action) => {
+      type FormValues = { items: { name: string }[] };
+      let watched: unknown;
+
+      function App() {
+        const { control, setValue } = useForm<FormValues>({
+          shouldUnregister: true,
+          defaultValues: { items: [{ name: 'a' }] },
+        });
+        const { fields, append, replace } = useFieldArray({
+          control,
+          name: 'items',
+        });
+        watched = useWatch({ control, name: 'items' });
+
+        return (
+          <>
+            {fields.map((field, index) => (
+              <Controller
+                key={field.id}
+                control={control}
+                name={`items.${index}.name`}
+                render={({ field }) => <input {...field} />}
+              />
+            ))}
+            <button
+              onClick={() =>
+                action === 'append'
+                  ? append({ name: 'b' })
+                  : action === 'replace'
+                    ? replace([{ name: 'b' }])
+                    : setValue('items', [{ name: 'b' }])
+              }
+            >
+              update
+            </button>
+          </>
+        );
+      }
+
+      render(<App />, { reactStrictMode: true });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+
+      const names = action === 'append' ? ['a', 'b'] : ['b'];
+
+      expect(
+        screen
+          .getAllByRole<HTMLInputElement>('textbox')
+          .map(({ value }) => value),
+      ).toEqual(names);
+      expect(watched).toEqual(names.map((name) => ({ name })));
+    },
+  );
+
+  it.each([false, true])(
+    'unregister from the previous control when the control changes with reactStrictMode: %s',
+    (reactStrictMode) => {
+      let methods: UseFormReturn<{ name: string }>[] = [];
+
+      function App({ index }: { index: number }) {
+        methods = [
+          useForm({ shouldUnregister: true, defaultValues: { name: 'a' } }),
+          useForm({ shouldUnregister: true, defaultValues: { name: 'b' } }),
+        ];
+
+        return (
+          <Controller
+            control={methods[index].control}
+            name="name"
+            render={({ field }) => <input {...field} />}
+          />
+        );
+      }
+
+      const { rerender } = render(<App index={0} />, { reactStrictMode });
+      rerender(<App index={1} />);
+
+      expect(methods[0].getValues()).toEqual({});
+      expect(methods[1].getValues()).toEqual({ name: 'b' });
+      expect(screen.getByRole('textbox')).toHaveValue('b');
+    },
+  );
+
   it('reset isDirty when a shouldUnregister field remounts with a new key', async () => {
     function App() {
       const [key, setKey] = useState(0);

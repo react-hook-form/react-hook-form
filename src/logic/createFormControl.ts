@@ -2263,7 +2263,8 @@ export function createFormControl<
       ...(options.keepIsValidating
         ? {}
         : { isValidating: !isEmptyObject(_formState.validatingFields) }),
-      ...(!options.keepValue && _valuesSubscribers.size
+      ...(!(options.keepValue && options.keepDefaultValue) &&
+      _valuesSubscribers.size
         ? { values: cloneObject(_formValues) }
         : {}),
     });

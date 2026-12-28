@@ -10,6 +10,7 @@ import get from './utils/get';
 import isBoolean from './utils/isBoolean';
 import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
+import live from './utils/live';
 import set from './utils/set';
 import { EVENTS } from './constants';
 import type {
@@ -124,6 +125,7 @@ export function useController<
   const _props = React.useRef(props);
   const _shouldUnregister = React.useRef(shouldUnregister);
   const _proxyRef = React.useRef<Ref | null>(null);
+  const _elementRef = React.useRef<unknown>(null);
 
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
@@ -138,7 +140,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = { ...props, rules, defaultValue };
+  _props.current = { ...props, control, rules, defaultValue };
 
   const fieldState = React.useMemo(
     () =>
@@ -226,6 +228,7 @@ export function useController<
   const ref = React.useCallback(
     (elm: Partial<HTMLInputElement> | null) => {
       if (elm) {
+        _elementRef.current = elm;
         _proxyRef.current = {
           focus: () => isFunction(elm.focus) && elm.focus(),
           select: () => isFunction(elm.select) && elm.select(),
@@ -357,7 +360,12 @@ export function useController<
       }
 
       const shouldUnregisterField =
-        control._options.shouldUnregister || _shouldUnregister.current;
+        (control._options.shouldUnregister || _shouldUnregister.current) &&
+        !(
+          _props.current.control === control &&
+          _registeredName.current === name &&
+          live(_elementRef.current as Ref)
+        );
 
       (
         isArrayField

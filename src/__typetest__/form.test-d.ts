@@ -53,6 +53,15 @@ import { _ } from './__fixtures__';
     const controls: Control<any>[] = [control, transformedControl];
   }
 
+  /** it should be assignable to a control of any form in a generic component */ {
+    const toAnyControl = <T extends FieldValues>(
+      control: Control<T>,
+    ): Control<any> => control;
+    const toAnyProps = <T extends FieldValues>(
+      props: UseFormProps<T>,
+    ): UseFormProps<any> => props;
+  }
+
   /** it should not be assignable to a control of another form */ {
     /* eslint-disable react-hooks/rules-of-hooks */
     const { control } = useForm<FormValues>();
