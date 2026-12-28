@@ -109,7 +109,6 @@ import getRuleValue from './getRuleValue';
 import getValidationModes from './getValidationModes';
 import hasPromiseValidation from './hasPromiseValidation';
 import hasValidation from './hasValidation';
-import isInputShowingValue from './isInputShowingValue';
 import isNameInFieldArray from './isNameInFieldArray';
 import isWatched from './isWatched';
 import iterateFieldsByAction from './iterateFieldsByAction';
@@ -1633,10 +1632,16 @@ export function createFormControl<
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
 
       if (isBlurEvent && target.type) {
-        const currentValue: unknown = get(_formValues, name);
+        const { ref, refs, setValueAs } = field._f;
+        const value = get(_formValues, name);
 
-        if (isInputShowingValue(field._f, currentValue)) {
-          fieldValue = currentValue;
+        if (
+          !refs &&
+          !setValueAs &&
+          !isMultipleSelect(ref) &&
+          ref.value === String(value ?? '')
+        ) {
+          fieldValue = value;
         }
       }
 
