@@ -1638,6 +1638,7 @@ export function createFormControl<
         if (
           !refs &&
           !setValueAs &&
+          !isString(value) &&
           !isMultipleSelect(ref) &&
           ref.value === String(value ?? '')
         ) {
