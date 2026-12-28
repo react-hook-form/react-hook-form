@@ -1630,6 +1630,21 @@ export function createFormControl<
         : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
+
+      if (isBlurEvent && target.type) {
+        const { ref, refs, setValueAs } = field._f;
+        const value = get(_formValues, name);
+
+        if (
+          !refs &&
+          !setValueAs &&
+          !isMultipleSelect(ref) &&
+          ref.value === String(value ?? '')
+        ) {
+          fieldValue = value;
+        }
+      }
+
       const hasNoValidationEffect =
         !hasValidation(field._f) &&
         !_options.validate &&
