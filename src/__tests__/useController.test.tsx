@@ -2626,4 +2626,84 @@ describe('useController', () => {
       ),
     );
   });
+
+  it('not write the stored value into a controlled input that displays a different value', async () => {
+    const onSubmit = jest.fn();
+
+    function App() {
+      const { control, handleSubmit, setValue } = useForm({
+        defaultValues: { cents: 1200 },
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          <Controller
+            name="cents"
+            control={control}
+            render={({ field }) => (
+              <input
+                {...field}
+                type="number"
+                value={field.value / 100}
+                onChange={(e) => field.onChange(e.target.valueAsNumber * 100)}
+              />
+            )}
+          />
+          <button type="button" onClick={() => setValue('cents', 1200)}>
+            set
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    const input = screen.getByRole('spinbutton') as HTMLInputElement;
+
+    fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    expect(input).toHaveValue(12);
+
+    fireEvent.change(input, { target: { value: input.valueAsNumber + 1 } });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ cents: 1300 }));
+  });
+
+  it('not notify subscribers when a controlled value is set to the same value', () => {
+    const callback = jest.fn();
+
+    function App() {
+      const { control, setValue, subscribe } = useForm({
+        defaultValues: { test: 'a' },
+      });
+
+      React.useEffect(
+        () => subscribe({ formState: { values: true }, callback }),
+        [subscribe],
+      );
+
+      return (
+        <>
+          <Controller
+            name="test"
+            control={control}
+            render={({ field }) => <input {...field} />}
+          />
+          <button onClick={() => setValue('test', 'a')}>same</button>
+          <button onClick={() => setValue('test', 'b')}>different</button>
+        </>
+      );
+    }
+
+    render(<App />);
+    callback.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'same' }));
+    expect(callback).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'different' }));
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox')).toHaveValue('b');
+  });
 });

@@ -1185,7 +1185,9 @@ export function createFormControl<
       if (fieldReference) {
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
+      }
 
+      if (fieldReference && !fieldReference._c) {
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
             ? ''
