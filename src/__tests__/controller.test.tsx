@@ -1992,4 +1992,58 @@ describe('Controller', () => {
 
     expect(await screen.findByText('valid')).toBeVisible();
   });
+
+  it('should keep an object value that has a non-object target property', async () => {
+    type FormValues = {
+      link: { href: string; target: string };
+    };
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const { control, handleSubmit } = useForm<FormValues>({
+        defaultValues: { link: { href: 'https://a.com', target: '_self' } },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <Controller
+            control={control}
+            name="link"
+            render={({ field }) => (
+              <>
+                <input
+                  type="checkbox"
+                  checked={field.value?.target === '_blank'}
+                  onChange={(e) =>
+                    field.onChange({
+                      ...field.value,
+                      target: e.target.checked ? '_blank' : '_self',
+                    })
+                  }
+                />
+                <p>{field.value?.href}</p>
+              </>
+            )}
+          />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.getByText('https://a.com')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        { link: { href: 'https://a.com', target: '_blank' } },
+        expect.anything(),
+      ),
+    );
+  });
 });
