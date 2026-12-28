@@ -1,5 +1,4 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
 import { useForm } from 'react-hook-form';
 
 export default function App() {
@@ -8,25 +7,26 @@ export default function App() {
     formState: { errors },
     getValues,
     handleSubmit,
-  } = useForm();
+  } = useForm<{
+    password: string;
+    passwordConfirmation: string;
+  }>();
 
   return (
     <div className="App">
-      <h1>getValue - Compare Field Values</h1>
-      <form onSubmit={handleSubmit((data) => console.log(data))}>
+      <h1>getValues - Compare Field Values</h1>
+      <form onSubmit={handleSubmit(() => console.log('Passwords match!'))}>
         <label>New Password: </label>
         <input
-          name="password"
-          ref={register({ required: 'Password is required!' })}
+          type="password"
+          {...register('password', { required: 'Password is required!' })}
         />
-        {errors.password && (
-          <p style={{ color: 'white' }}>{errors.password.message}</p>
-        )}
+        {errors.password && <p>{errors.password.message}</p>}
 
         <label>Confirm Password: </label>
         <input
-          name="passwordConfirmation"
-          ref={register({
+          type="password"
+          {...register('passwordConfirmation', {
             required: 'Please confirm password!',
             validate: {
               matchesPreviousPassword: (value) => {
@@ -37,9 +37,7 @@ export default function App() {
           })}
         />
         {errors.passwordConfirmation && (
-          <p style={{ color: 'white' }}>
-            {errors.passwordConfirmation.message}
-          </p>
+          <p>{errors.passwordConfirmation.message}</p>
         )}
 
         <button type="submit">Trigger</button>
