@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
 import type {
+  Control,
   FieldError,
   FieldErrors,
   FieldPath,
   FieldValues,
   Resolver,
   UseFormGetFieldState,
+  UseFormProps,
   ValidateForm,
 } from '../types';
 import { useForm } from '../useForm';
@@ -22,6 +24,54 @@ import { _ } from './__fixtures__';
     const validateAsync: ValidateForm<{ firstName: string }> = async () => ({
       firstName: { message: 'First name is invalid' },
     });
+  }
+
+  /** it should not accept a validator of fewer fields */ {
+    type Values = { email: string; password: string };
+    const emailOnly: ValidateForm<Values, 'email'> = _ as ValidateForm<
+      Values,
+      'email'
+    >;
+
+    // @ts-expect-error the form also validates the password
+    const validate: ValidateForm<Values> = emailOnly;
+  }
+}
+
+/** {@link Control} */ {
+  type FormValues = { test: string; items: { value: number }[] };
+
+  /** it should be assignable to a control of any form */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<FormValues>();
+    const { control: transformedControl } = useForm<
+      FormValues,
+      unknown,
+      { test: number }
+    >();
+
+    const controls: Control<any>[] = [control, transformedControl];
+  }
+
+  /** it should be assignable to a control of any form in a generic component */ {
+    const toAnyControl = <T extends FieldValues>(
+      control: Control<T>,
+    ): Control<any> => control;
+    const toAnyProps = <T extends FieldValues>(
+      props: UseFormProps<T>,
+    ): UseFormProps<any> => props;
+  }
+
+  /** it should not be assignable to a control of another form */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<FormValues>();
+
+    // @ts-expect-error the form values are different
+    const otherControl: Control<{ other: string }> = control;
+  }
+
+  /** it should accept the props of a form as props of any form */ {
+    const props: UseFormProps<any> = _ as UseFormProps<FormValues>;
   }
 }
 

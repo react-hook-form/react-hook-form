@@ -3202,6 +3202,82 @@ describe('useForm', () => {
     });
   });
 
+  it('should sync validation and submission when inputs do not re-render', async () => {
+    const { result, rerender } = renderHook(
+      (disabled) =>
+        useForm({ disabled, defaultValues: { text: '', locked: 'locked' } }),
+      { initialProps: false },
+    );
+    const { register, handleSubmit, getFieldState } = result.current;
+    const onSubmit = jest.fn();
+    const submit = handleSubmit(onSubmit);
+
+    render(
+      <>
+        <input {...register('text', { required: true })} />
+        <input {...register('locked', { disabled: true })} />
+      </>,
+    );
+    const [text, locked] = screen.getAllByRole('textbox');
+
+    rerender(true);
+    expect(text).toBeDisabled();
+    expect(locked).toBeDisabled();
+    await act(() => submit());
+    expect(onSubmit).toHaveBeenCalledWith({}, undefined);
+
+    rerender(false);
+    expect(text).toBeEnabled();
+    expect(locked).toBeDisabled();
+    await act(() => submit());
+    expect(getFieldState('text').error?.type).toBe('required');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(text, { target: { value: 'bill' } });
+    await act(() => submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ text: 'bill' }, undefined);
+  });
+
+  it.each(['register', 'Controller'])(
+    'should not submit a %s field with disabled false while the form is disabled',
+    async (type) => {
+      const onSubmit = jest.fn();
+
+      function App({ show }: { show: boolean }) {
+        const { register, control, handleSubmit } = useForm({
+          disabled: true,
+          defaultValues: { text: 'bill' },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            {show &&
+              (type === 'register' ? (
+                <input {...register('text', { disabled: false })} />
+              ) : (
+                <Controller
+                  control={control}
+                  name="text"
+                  disabled={false}
+                  render={({ field }) => <input {...field} />}
+                />
+              ))}
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App show={false} />);
+      rerender(<App show />);
+
+      expect(screen.getByRole('textbox')).toBeDisabled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+      expect(onSubmit).toHaveBeenCalledWith({});
+    },
+  );
+
   it('allow submitting a form with disabled form fields', async () => {
     function App() {
       const { register, getFieldState, formState, handleSubmit } = useForm();

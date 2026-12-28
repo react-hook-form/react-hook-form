@@ -3439,4 +3439,107 @@ describe('formState', () => {
 
     expect(screen.getByTestId('validating')).toHaveTextContent('false {}');
   });
+
+  describe.each(['validate', 'resolver'] as const)(
+    'when a field changes while its async %s is pending',
+    (type) => {
+      const setup = () => {
+        const settle: Record<string, () => void> = {};
+        const wait = (value: string) =>
+          new Promise<void>((resolve) => {
+            settle[value] = resolve;
+          });
+        let form!: UseFormReturn<{ name: string }>;
+
+        const DirtyState = ({
+          control,
+        }: {
+          control: Control<{ name: string }>;
+        }) => {
+          const { isDirty, dirtyFields } = useFormState({ control });
+
+          return (
+            <p>
+              {String(isDirty)} {JSON.stringify(dirtyFields)}
+            </p>
+          );
+        };
+
+        const App = () => {
+          form = useForm<{ name: string }>({
+            mode: 'onChange',
+            defaultValues: { name: 'bill' },
+            ...(type === 'resolver' && {
+              resolver: async (values) => {
+                await wait(values.name);
+                return { values, errors: {} };
+              },
+            }),
+          });
+
+          return (
+            <>
+              <input
+                {...form.register('name', {
+                  ...(type === 'validate' && {
+                    validate: async (value) => {
+                      await wait(value);
+                      return true;
+                    },
+                  }),
+                })}
+              />
+              <DirtyState control={form.control} />
+            </>
+          );
+        };
+
+        render(<App />);
+
+        return {
+          form: () => form,
+          change: (value: string) =>
+            fireEvent.change(screen.getByRole('textbox'), {
+              target: { value },
+            }),
+          settle: (value: string) => act(async () => settle[value]()),
+          expectState: (text: string) =>
+            expect(screen.getByRole('paragraph')).toHaveTextContent(text),
+        };
+      };
+
+      it('should update isDirty and dirtyFields', async () => {
+        const { change, settle, expectState } = setup();
+
+        change('billy');
+        change('billy1');
+        await settle('billy');
+        await settle('billy1');
+
+        expectState('true {"name":true}');
+      });
+
+      it('should stay clean when the value is back to the default before the first check ends', async () => {
+        const { change, settle, expectState } = setup();
+
+        change('billy');
+        change('bill');
+        await settle('bill');
+        await settle('billy');
+
+        expectState('false {}');
+      });
+
+      it('should stay clean when the field is reset before the check ends', async () => {
+        const { form, change, settle, expectState } = setup();
+
+        change('billy');
+        act(() => form().resetField('name'));
+        await settle('billy');
+
+        expectState('false {}');
+        expect(form().control._formState.isDirty).toBe(false);
+      });
+    },
+  );
 });

@@ -173,13 +173,13 @@ export type EmptyObject = {
 };
 
 // @public
-export const ErrorMessage: <TFieldValues extends FieldValues = FieldValues>(input: ErrorMessageProps<TFieldValues>) => React_2.ReactElement<any, string | React_2.JSXElementConstructor<any>> | null;
+export const ErrorMessage: <TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(input: ErrorMessageProps<TFieldValues, TTransformedValues>) => React_2.ReactElement<any, string | React_2.JSXElementConstructor<any>> | null;
 
 // @public (undocumented)
-export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> = {
+export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues> = {
     as?: React_2.ElementType;
-    control?: Control<TFieldValues>;
-    name: FieldPath<TFieldValues> | `root.${string}` | 'root';
+    control?: Control<TFieldValues, any, TTransformedValues>;
+    name: FormErrorPath<TFieldValues>;
     render?: (data: {
         message: Message;
         messages?: MultipleFieldErrors;
@@ -267,7 +267,7 @@ export type FieldError = {
 // @public (undocumented)
 export type FieldErrors<T extends FieldValues = FieldValues> = Partial<FieldErrorsImpl<DeepRequired<T>>> & {
     root?: Record<string, GlobalError> & GlobalError;
-    form?: GlobalError & (string extends keyof T ? unknown : {
+    form?: IsAny<T> extends true ? any : GlobalError & (string extends keyof T ? unknown : {
         [K in keyof T]?: GlobalError;
     });
 };
@@ -1201,7 +1201,7 @@ export type UseWatchProps<TFieldValues extends FieldValues = FieldValues> = {
 export type Validate<TFieldValue, TFormValues> = (value: TFieldValue, formValues: TFormValues) => ValidateResult | Promise<ValidateResult>;
 
 // @public (undocumented)
-export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = FieldPath<TFormValues>> = (props: {
+export type ValidateForm<TFormValues extends FieldValues, TFieldName extends FieldPath<TFormValues> = IsAny<TFormValues> extends true ? any : FieldPath<TFormValues>> = (props: {
     formValues: TFormValues;
     formState: FormState_2<TFormValues>;
     eventType?: ValidateFormEventType;

@@ -21,6 +21,7 @@ import type {
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import isEmptyObject from '../../utils/isEmptyObject';
 import noop from '../../utils/noop';
@@ -1327,6 +1328,123 @@ describe('reset', () => {
           user: { name: 'edited-name', email: 'bill@new.com' },
         }),
       );
+    });
+
+    function DirtyState({ control }: { control: Control<any> }) {
+      const { isDirty } = useFormState({ control });
+
+      return <p>{isDirty ? 'dirty' : 'pristine'}</p>;
+    }
+
+    function ServerForm({
+      next,
+      useValuesProp,
+    }: {
+      next: { first: string; last: string };
+      useValuesProp?: boolean;
+    }) {
+      const [values, setValues] = React.useState({ first: 'a', last: 'b' });
+      const { control, register, reset } = useForm({
+        defaultValues: { first: 'a', last: 'b' },
+        ...(useValuesProp
+          ? { values, resetOptions: { keepDirtyValues: true } }
+          : {}),
+      });
+
+      return (
+        <form>
+          <input {...register('first')} aria-label="first" />
+          <input {...register('last')} aria-label="last" />
+          <DirtyState control={control} />
+          <button
+            type="button"
+            onClick={() =>
+              useValuesProp
+                ? setValues(next)
+                : reset(next, { keepDirtyValues: true })
+            }
+          >
+            update
+          </button>
+        </form>
+      );
+    }
+
+    const editAndUpdate = () => {
+      fireEvent.change(screen.getByLabelText('first'), {
+        target: { value: 'edited' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+    };
+
+    it.each([false, true])(
+      'keep isDirty for a child subscriber (values prop: %s)',
+      (useValuesProp) => {
+        render(
+          <ServerForm
+            next={{ first: 'a', last: 'new' }}
+            useValuesProp={useValuesProp}
+          />,
+        );
+
+        editAndUpdate();
+
+        expect(screen.getByLabelText('first')).toHaveValue('edited');
+        expect(screen.getByLabelText('last')).toHaveValue('new');
+        expect(screen.getByText('dirty')).toBeInTheDocument();
+      },
+    );
+
+    it('report dirty again when a later reset differs from the kept value', () => {
+      const { rerender } = render(
+        <ServerForm next={{ first: 'edited', last: 'b' }} />,
+      );
+
+      editAndUpdate();
+      expect(screen.getByText('pristine')).toBeInTheDocument();
+
+      rerender(<ServerForm next={{ first: 'server', last: 'b' }} />);
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByLabelText('first')).toHaveValue('edited');
+      expect(screen.getByText('dirty')).toBeInTheDocument();
+    });
+
+    it('report pristine when the new value matches the edit', () => {
+      render(<ServerForm next={{ first: 'edited', last: 'b' }} />);
+
+      editAndUpdate();
+
+      expect(screen.getByText('pristine')).toBeInTheDocument();
+    });
+
+    it('keep a pristine form with shouldUnregister pristine', () => {
+      const defaultValues = { first: 'a', hidden: 'h' };
+
+      function App() {
+        const { control, register, reset } = useForm({
+          defaultValues,
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input {...register('first')} />
+            <DirtyState control={control} />
+            <button
+              type="button"
+              onClick={() => reset(defaultValues, { keepDirtyValues: true })}
+            >
+              update
+            </button>
+          </form>
+        );
+      }
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByText('pristine')).toBeInTheDocument();
     });
   });
 
