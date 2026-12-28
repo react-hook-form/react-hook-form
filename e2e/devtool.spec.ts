@@ -47,6 +47,26 @@ test.describe('DevTool', () => {
     ).toBeVisible();
   });
 
+  test('should keep the dragged toggle in view when the viewport shrinks', async ({
+    page,
+  }) => {
+    await page.goto('/devtool');
+    const toggle = page.getByRole('button', { name: 'Show dev panel' });
+
+    await toggle.hover();
+    await page.mouse.down();
+    await page.mouse.move(900, 600, { steps: 5 });
+    await page.mouse.up();
+    await expect(toggle).toHaveCSS('left', '880px');
+
+    await page.setViewportSize({ width: 640, height: 480 });
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await toggle.click();
+    await expect(
+      page.getByRole('button', { name: 'Close dev panel' }),
+    ).toBeVisible();
+  });
+
   test('should drag the toggle button and remember its position', async ({
     page,
   }) => {
