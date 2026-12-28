@@ -2560,6 +2560,150 @@ describe('useForm', () => {
     },
   );
 
+  describe('when values is provided with async default values', () => {
+    type FormValues = { name: string };
+
+    it('does not load the default values when values is an equal new object', async () => {
+      const defaultValues = jest.fn(
+        () => new Promise<FormValues>(() => undefined),
+      );
+      const { result, rerender } = renderHook(() =>
+        useForm<FormValues>({ defaultValues, values: { name: 'Jane' } }),
+      );
+
+      act(() => result.current.setValue('name', 'Janet'));
+      rerender();
+      await act(async () => undefined);
+
+      expect(defaultValues).not.toHaveBeenCalled();
+      expect(result.current.getValues()).toEqual({ name: 'Janet' });
+      expect(result.current.formState.defaultValues).toEqual({ name: 'Jane' });
+    });
+
+    it('keeps the edits when values arrives after the default values', async () => {
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const App = ({ name }: { name?: string }) => {
+        const { register } = useForm<FormValues>({
+          defaultValues,
+          values: name ? { name } : undefined,
+        });
+
+        return <input {...register('name')} />;
+      };
+      const { rerender } = render(<App />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      await waitFor(() => expect(input.value).toBe('Bill'));
+      // Later calls stay pending so that a regression fails instead of looping
+      defaultValues.mockImplementation(() => new Promise(() => undefined));
+
+      rerender(<App name="Jane" />);
+      expect(input.value).toBe('Jane');
+
+      fireEvent.change(input, { target: { value: 'Janet' } });
+      rerender(<App name="Jane" />);
+      await act(async () => undefined);
+
+      expect(input.value).toBe('Janet');
+      expect(defaultValues).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps values in StrictMode', async () => {
+      const values = { name: 'Jane' };
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const { result } = renderHook(
+        () => useForm<FormValues>({ defaultValues, values }),
+        { wrapper: React.StrictMode },
+      );
+
+      await act(async () => undefined);
+
+      expect(defaultValues).not.toHaveBeenCalled();
+      expect(result.current.getValues()).toEqual(values);
+    });
+
+    it('renders a Controller with values from the first render', () => {
+      const rendered: unknown[] = [];
+      const App = () => {
+        const { control } = useForm<{ tags: string[] }>({
+          defaultValues: () => new Promise(() => undefined),
+          values: { tags: ['a'] },
+        });
+
+        return (
+          <Controller
+            control={control}
+            name="tags"
+            render={({ field }) => {
+              rendered.push(field.value);
+              return <p>{field.value.join()}</p>;
+            }}
+          />
+        );
+      };
+
+      render(<App />);
+
+      expect(rendered[0]).toEqual(['a']);
+      screen.getByText('a');
+    });
+
+    it.each([false, true])(
+      'stops loading once values is applied with an external formControl=%s',
+      (isExternal) => {
+        const defaultValues = () => new Promise<FormValues>(() => undefined);
+        const formControl = isExternal
+          ? createFormControl<FormValues>({ defaultValues }).formControl
+          : undefined;
+        const { result } = renderHook(() => {
+          const { control, formState } = useForm<FormValues>({
+            ...(formControl ? { formControl } : { defaultValues }),
+            values: { name: 'Jane' },
+          });
+
+          return [formState.isLoading, useFormState({ control }).isLoading];
+        });
+
+        expect(result.current).toEqual([false, false]);
+      },
+    );
+
+    it('applies the same values to a new formControl', async () => {
+      const values = { name: 'Jane' };
+      const createControl = (name: string) =>
+        createFormControl<FormValues>({ defaultValues: async () => ({ name }) })
+          .formControl;
+      const { result, rerender } = renderHook(
+        ({ formControl }) => useForm<FormValues>({ formControl, values }),
+        { initialProps: { formControl: createControl('Bill') } },
+      );
+
+      rerender({ formControl: createControl('Bob') });
+      await act(async () => undefined);
+
+      expect(result.current.getValues()).toEqual(values);
+    });
+
+    it('loads the default values once values is removed', async () => {
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const { result, rerender } = renderHook(
+        ({ values }: { values?: FormValues }) =>
+          useForm<FormValues>({ defaultValues, values }),
+        {
+          initialProps: { values: { name: 'Jane' } } as { values?: FormValues },
+        },
+      );
+
+      expect(result.current.getValues()).toEqual({ name: 'Jane' });
+
+      rerender({ values: undefined });
+      await act(async () => undefined);
+
+      expect(defaultValues).toHaveBeenCalledTimes(1);
+      expect(result.current.getValues()).toEqual({ name: 'Bill' });
+    });
+  });
+
   it('update async default values for controlled components', async () => {
     const App = () => {
       const { control } = useForm<{
