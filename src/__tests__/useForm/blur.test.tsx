@@ -143,4 +143,24 @@ describe('blur without editing', () => {
 
     expect(methods.getValues('field')).toBe('31');
   });
+
+  it('should run setValueAs on text that matches the stored value', () => {
+    render(
+      <App
+        defaultValue={null}
+        type="text"
+        options={{ setValueAs: (value) => Number(value) * 100 }}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('field'), {
+      target: { value: '1' },
+    });
+    expect(methods.getValues('field')).toBe(100);
+
+    screen.getByLabelText<HTMLInputElement>('field').value = '100';
+    focusAndBlur();
+
+    expect(methods.getValues('field')).toBe(10000);
+  });
 });
