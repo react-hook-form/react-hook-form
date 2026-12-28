@@ -18,7 +18,6 @@ import type {
   Field,
   FieldError,
   FieldErrors,
-  FieldName,
   FieldNamesMarkedBoolean,
   FieldPath,
   FieldPathError,
@@ -831,25 +830,24 @@ export function createFormControl<
     onlyCheckValid?: boolean,
   ) => {
     _updateIsValidating(name, true);
-    const options = getResolverOptions<TFieldValues>(
-      name || _names.mount,
-      _fields,
-      _options.criteriaMode,
-      _options.shouldUseNativeValidation && !onlyCheckValid,
-    );
     const arrayNames = (name || []).filter((name) => _names.array.has(name));
+    // Resolvers recognize a field array from the names of its rows.
+    const rowNames = arrayNames.length
+      ? [..._names.mount].filter((mountedName) =>
+          arrayNames.some((name) => mountedName.startsWith(`${name}.`)),
+        )
+      : [];
 
-    if (arrayNames.length) {
-      // Resolvers recognize a field array from the names of its rows.
-      const rowNames = [..._names.mount].filter((mountedName) =>
-        arrayNames.some((name) => mountedName.startsWith(`${name}.`)),
-      );
-      options.names = [
-        ...new Set([...options.names, ...rowNames]),
-      ] as FieldName<TFieldValues>[];
-    }
-
-    return await _options.resolver!(_formValues, _options.context, options);
+    return await _options.resolver!(
+      _formValues,
+      _options.context,
+      getResolverOptions(
+        name ? new Set([...name, ...rowNames]) : _names.mount,
+        _fields,
+        _options.criteriaMode,
+        _options.shouldUseNativeValidation && !onlyCheckValid,
+      ),
+    );
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {

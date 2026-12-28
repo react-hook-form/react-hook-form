@@ -14,6 +14,7 @@ import type {
   Control,
   FieldValues,
   KeepStateOptions,
+  ResolverOptions,
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
@@ -27,6 +28,7 @@ import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+import get from '../utils/get';
 import noop from '../utils/noop';
 
 let i = 0;
@@ -1060,11 +1062,14 @@ describe('useFieldArray', () => {
           test: { value: string }[];
         };
 
+        let resolverFields: ResolverOptions<FormValues>['fields'] = {};
+
         const { result } = renderHook(() => {
           const { control, register, handleSubmit, formState } =
             useForm<FormValues>({
               defaultValues: { test: [{ value: '' }, { value: '' }] },
-              resolver: async (data, _context, { names = [] }) => {
+              resolver: async (data, _context, { names = [], fields }) => {
+                resolverFields = fields;
                 const rowErrors = Object.fromEntries(
                   data.test.map((_, index) => [
                     index,
@@ -1113,6 +1118,7 @@ describe('useFieldArray', () => {
         expect(result.current.errors.test?.[0]?.value?.message).toBe(
           'Too short',
         );
+        expect(get(resolverFields, 'test.0.value')?.name).toBe('test.0.value');
       },
     );
 
