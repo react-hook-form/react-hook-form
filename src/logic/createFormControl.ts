@@ -209,7 +209,7 @@ export function createFormControl<
   const delayErrorCallbacks: Partial<Record<InternalFieldName, DelayCallback>> =
     {};
   const timers: Partial<Record<InternalFieldName, number>> = {};
-  const _detachedNames = new Set<InternalFieldName>();
+  const _detachedNames: InternalFieldName[] = [];
   const _valuesSubscribers = new Set<{
     name?: InternalFieldName | readonly InternalFieldName[];
     exact?: boolean;
@@ -316,22 +316,23 @@ export function createFormControl<
   };
 
   const _setValidAfterUnmount = (name: InternalFieldName) => {
-    if (_formState.isValid || _options.resolver || !_isTracked('isValid')) {
+    if (_options.resolver || !_isTracked('isValid')) {
+      return;
+    }
+
+    if (_detachedNames.push(name) > 1) {
       return;
     }
 
     // An inline ref detaches and attaches again on every render, so wait to
     // see which fields are really gone, then validate once for all of them.
-    if (!_detachedNames.size) {
-      Promise.resolve().then(() => {
-        const names = [..._detachedNames];
-        _detachedNames.clear();
-        names.some((name) => !get(_fields, `${name}._f.mount`, true)) &&
-          _setValid();
-      });
-    }
+    Promise.resolve().then(() => {
+      const names = _detachedNames.splice(0);
 
-    _detachedNames.add(name);
+      if (names.some((name) => !get(_fields, `${name}._f.mount`, true))) {
+        _setValid();
+      }
+    });
   };
 
   const _updateValidatingFields = (

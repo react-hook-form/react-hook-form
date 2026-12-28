@@ -138,6 +138,45 @@ describe('formState', () => {
       expect(validate).toHaveBeenCalledTimes(1);
     });
 
+    it('ignore a pending validation of a field that has unmounted', async () => {
+      let resolveValidate!: (result: boolean) => void;
+
+      const App = ({ showName }: { showName: boolean }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm({ defaultValues: { name: 'free' } });
+
+        return (
+          <form>
+            {showName && (
+              <input
+                {...register('name', {
+                  validate: (value) =>
+                    value === 'free' ||
+                    new Promise<boolean>((resolve) => {
+                      resolveValidate = resolve;
+                    }),
+                })}
+              />
+            )}
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App showName />);
+      await screen.findByText('valid');
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'taken' },
+      });
+      await act(async () => rerender(<App showName={false} />));
+      await act(async () => resolveValidate(false));
+
+      screen.getByText('valid');
+    });
+
     it('not validate when a field unmounts and isValid is not subscribed', async () => {
       const validate = jest.fn(() => true);
 
