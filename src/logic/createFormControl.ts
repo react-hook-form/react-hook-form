@@ -1686,7 +1686,6 @@ export function createFormControl<
 
       const shouldRender = !isEmptyObject(fieldState) || watched;
 
-      // `fieldState` may be outdated once validation settles, so send the current state
       const notifyOutdatedChange = () =>
         !isEmptyObject(fieldState) &&
         _subjects.state.next({
