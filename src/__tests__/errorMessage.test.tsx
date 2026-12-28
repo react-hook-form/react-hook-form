@@ -242,6 +242,34 @@ describe('ErrorMessage', () => {
     });
   });
 
+  describe('form-level validation errors', () => {
+    it.each(['form', 'form.name'] as const)(
+      'renders the error at %s',
+      async (name) => {
+        const App = () => {
+          const { control, register, handleSubmit } = useForm<SimpleForm>({
+            validate: () =>
+              name === 'form'
+                ? 'Invalid form'
+                : { name: { message: 'Invalid form' } },
+          });
+          return (
+            <form onSubmit={handleSubmit(() => {})}>
+              <input {...register('name')} />
+              <ErrorMessage control={control} name={name} />
+              <button type="submit">Submit</button>
+            </form>
+          );
+        };
+
+        render(<App />);
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+        expect(await screen.findByText('Invalid form')).toBeInTheDocument();
+      },
+    );
+  });
+
   describe('field array errors', () => {
     type ArrayForm = { items: { value: string }[] };
 
@@ -258,6 +286,31 @@ describe('ErrorMessage', () => {
         return (
           <form onSubmit={handleSubmit(() => {})}>
             <ErrorMessage control={control} name="items" as="p" />
+            <button type="submit">Submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(
+        await screen.findByText('Add at least one item'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders the field array rules error at its explicit root path', async () => {
+      const App = () => {
+        const { control, handleSubmit } = useForm<ArrayForm>({
+          defaultValues: { items: [] },
+        });
+        useFieldArray({
+          control,
+          name: 'items',
+          rules: { required: 'Add at least one item' },
+        });
+        return (
+          <form onSubmit={handleSubmit(() => {})}>
+            <ErrorMessage control={control} name="items.root" />
             <button type="submit">Submit</button>
           </form>
         );
