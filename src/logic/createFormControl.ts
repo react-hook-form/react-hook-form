@@ -2272,21 +2272,33 @@ export function createFormControl<
     !options.keepIsValid && _setValid();
   };
 
+  const _updateDisabledField = (
+    name: InternalFieldName,
+    disabled?: boolean,
+  ): boolean => {
+    if (!isBoolean(disabled) && !_names.disabled.has(name)) {
+      return false;
+    }
+
+    const wasDisabled = _names.disabled.has(name);
+    const isDisabled = !!disabled;
+    const disabledStateChanged = wasDisabled !== isDisabled;
+
+    disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
+
+    return disabledStateChanged;
+  };
+
   const _setDisabledField: Control<TFieldValues>['_setDisabledField'] = ({
     disabled,
     name,
   }) => {
     if (
-      (isBoolean(disabled) && _state.mount) ||
-      !!disabled ||
-      _names.disabled.has(name)
+      _updateDisabledField(name, disabled) &&
+      _state.mount &&
+      !_state.action
     ) {
-      const wasDisabled = _names.disabled.has(name);
-      const isDisabled = !!disabled;
-      const disabledStateChanged = wasDisabled !== isDisabled;
-
-      disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
-      disabledStateChanged && _state.mount && !_state.action && _setValid();
+      _setValid();
     }
   };
 
@@ -2425,20 +2437,29 @@ export function createFormControl<
 
   const _disableForm = (disabled?: boolean) => {
     if (isBoolean(disabled)) {
+      let disabledStateChanged = false;
       _subjects.state.next({ disabled });
       iterateFieldsByAction(
         _fields,
-        (ref, _, _f) => {
-          ref.disabled = _f.disabled || disabled;
+        (ref, name, _f) => {
+          const isDisabled = _f.disabled || disabled;
+
+          ref.disabled = isDisabled;
 
           if (Array.isArray(_f.refs)) {
             _f.refs.forEach((inputRef) => {
-              inputRef.disabled = _f.disabled || disabled;
+              inputRef.disabled = isDisabled;
             });
+          }
+
+          if (_updateDisabledField(name, isDisabled)) {
+            disabledStateChanged = true;
           }
         },
         0,
       );
+
+      disabledStateChanged && _state.mount && !_state.action && _setValid();
     }
   };
 

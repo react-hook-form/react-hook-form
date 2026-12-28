@@ -3202,6 +3202,77 @@ describe('useForm', () => {
     });
   });
 
+  it('sync validation and submit state for inputs that do not re-render when the form is disabled', async () => {
+    type FormValues = { text: string; locked: string };
+    const onSubmit = jest.fn();
+
+    const Inputs = React.memo(function Inputs({
+      register,
+    }: {
+      register: UseFormRegister<FormValues>;
+    }) {
+      return (
+        <>
+          <input
+            {...register('text', { required: 'required' })}
+            placeholder="text"
+          />
+          <input
+            {...register('locked', { disabled: true })}
+            placeholder="locked"
+          />
+        </>
+      );
+    });
+
+    const App = () => {
+      const [disabled, setDisabled] = useState(false);
+      const {
+        register,
+        handleSubmit,
+        formState: { errors },
+      } = useForm<FormValues>({
+        disabled,
+        defaultValues: { text: '', locked: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <Inputs register={register} />
+          {errors.text && <p role="alert">{errors.text.message}</p>}
+          <button type="button" onClick={() => setDisabled(!disabled)}>
+            toggle
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    expect(screen.getByPlaceholderText('text')).toBeDisabled();
+    expect(screen.getByPlaceholderText('locked')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({});
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    onSubmit.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    expect(screen.getByPlaceholderText('text')).toBeEnabled();
+    expect(screen.getByPlaceholderText('locked')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('required'),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('allow submitting a form with disabled form fields', async () => {
     function App() {
       const { register, getFieldState, formState, handleSubmit } = useForm();
