@@ -2838,7 +2838,9 @@ export function createFormControl<
         ? false
         : keepStateOptions.keepDirty
           ? _formState.isDirty
-          : keepStateOptions.keepValues
+          : keepStateOptions.keepValues ||
+              (keepStateOptions.keepDirtyValues &&
+                !isEmptyObject(_formState.dirtyFields))
             ? _getDirty()
             : !!(
                 keepStateOptions.keepDefaultValues &&

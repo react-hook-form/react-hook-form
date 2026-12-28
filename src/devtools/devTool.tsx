@@ -106,8 +106,8 @@ function DevToolUI({
           title="Show dev panel"
           style={{
             ...(position && {
-              top: clamp(position.y, window.innerHeight - 40),
-              left: clamp(position.x, window.innerWidth - 40),
+              top: `clamp(0px, ${position.y}px, 100% - 40px)`,
+              left: `clamp(0px, ${position.x}px, 100% - 40px)`,
               right: 'auto',
               bottom: 'auto',
             }),
