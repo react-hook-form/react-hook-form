@@ -942,6 +942,45 @@ describe('useFieldArray dirtyFields isolation', () => {
     });
   });
 
+  it('mark a row appended without values dirty after the next change', async () => {
+    let dirtyResult = {};
+    const Component = () => {
+      const {
+        register,
+        control,
+        formState: { dirtyFields },
+      } = useForm<{ name: string; items: { value?: string }[] }>({
+        defaultValues: { name: 'John', items: [] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      dirtyResult = dirtyFields;
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name')} />
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.value`)} />
+          ))}
+          <button type="button" onClick={() => append({})}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    fireEvent.change(screen.getByLabelText('name'), {
+      target: { value: 'Jane' },
+    });
+
+    await waitFor(() =>
+      expect(dirtyResult).toEqual({ name: true, items: [{ value: true }] }),
+    );
+  });
+
   describe('when values are set from above a field array that has rules', () => {
     it('keep dirtyFields per row after setValues with shouldDirty', () => {
       const { result } = renderHook(() => {

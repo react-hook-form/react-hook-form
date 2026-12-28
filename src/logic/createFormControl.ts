@@ -623,8 +623,11 @@ export function createFormControl<
           : getFieldValue(field._f);
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
+          // registering an input without a default value is not a user edit
           if (
             _isTracked('dirtyFields') &&
+            (!isUndefined(get(_defaultValues, name)) ||
+              isNameInFieldArray(_names.array, name)) &&
             !deepEqual(get(_formValues, name), fieldValue)
           ) {
             _dirtyFieldsStale = true;
