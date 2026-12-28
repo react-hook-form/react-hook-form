@@ -81,3 +81,29 @@ type OutputValues = {
     });
   }
 }
+
+/** {@link ErrorMessage} */ {
+  /** it should accept built-in form-level and field-array error paths */ {
+    type Values = {
+      email: string;
+      items: { value: string }[];
+    };
+
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<Values>();
+
+    void ErrorMessage({ control, name: 'form' });
+    void ErrorMessage({ control, name: 'form.email' });
+    void ErrorMessage({ control, name: 'items.root' });
+    void ErrorMessage({
+      control,
+      // @ts-expect-error scalar fields do not have array root errors
+      name: 'email.root',
+    });
+    void ErrorMessage({
+      control,
+      // @ts-expect-error non-existent field paths should remain invalid
+      name: 'items.invalid',
+    });
+  }
+}

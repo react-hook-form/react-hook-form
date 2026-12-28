@@ -179,7 +179,7 @@ export const ErrorMessage: <TFieldValues extends FieldValues = FieldValues, TTra
 export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues> = {
     as?: React_2.ElementType;
     control?: Control<TFieldValues, any, TTransformedValues>;
-    name: FieldPath<TFieldValues> | `root.${string}` | 'root';
+    name: FormErrorPath<TFieldValues>;
     render?: (data: {
         message: Message;
         messages?: MultipleFieldErrors;
