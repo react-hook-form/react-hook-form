@@ -1144,9 +1144,9 @@ export function createFormControl<
     return context.valid;
   };
 
-  const _removeUnmounted = () => {
+  const _removeUnmounted = (shouldUpdateValid?: boolean) => {
     const names: FieldPath<TFieldValues>[] = [];
-    let shouldUpdateValid = false;
+    let hasUnmounted = false;
 
     for (const name of _names.unMount) {
       const field: Field = get(_fields, name);
@@ -1160,19 +1160,21 @@ export function createFormControl<
       ) {
         if (_options.shouldUnregister || field._f.shouldUnregister) {
           names.push(name as FieldPath<TFieldValues>);
+        } else if (!shouldUpdateValid) {
+          continue;
         } else if (!field._f.mount) {
-          shouldUpdateValid = true;
+          hasUnmounted = true;
         }
       }
+
+      _names.unMount.delete(name);
     }
 
     if (names.length) {
       unregister(names);
-    } else if (shouldUpdateValid && !_options.resolver) {
+    } else if (hasUnmounted && !_options.resolver) {
       _setValid();
     }
-
-    _names.unMount = new Set();
   };
 
   const _getDirty: GetIsDirty = (name, data) => (

@@ -175,6 +175,88 @@ describe('formState', () => {
       expect(validate).toHaveBeenCalledTimes(1);
     });
 
+    it('validate once when a Controller is mounted again with a new key', async () => {
+      const validate = jest.fn(() => true);
+
+      const App = ({ id }: { id: string }) => {
+        const {
+          register,
+          control,
+          formState: { isValid },
+        } = useForm({ defaultValues: { email: '', name: '' } });
+
+        return (
+          <form>
+            <input {...register('email', { validate })} />
+            <Controller
+              key={id}
+              control={control}
+              name="name"
+              render={({ field }) => <input {...field} />}
+            />
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App id="a" />);
+      await act(async () => {});
+      validate.mockClear();
+
+      await act(async () => rerender(<App id="b" />));
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([false, true])(
+      'not validate again for a moved Controller row in StrictMode with shouldUnregister %s',
+      async (shouldUnregister) => {
+        const validate = jest.fn(() => true);
+
+        const App = () => {
+          const {
+            register,
+            control,
+            formState: { isValid },
+          } = useForm({
+            defaultValues: { email: '', items: [{ name: 'a' }, { name: 'b' }] },
+          });
+          const { fields, move } = useFieldArray({ control, name: 'items' });
+
+          return (
+            <form>
+              <input {...register('email', { validate })} />
+              {fields.map((field, index) => (
+                <Controller
+                  key={field.id}
+                  control={control}
+                  name={`items.${index}.name`}
+                  shouldUnregister={shouldUnregister}
+                  render={({ field }) => <input {...field} />}
+                />
+              ))}
+              <button type="button" onClick={() => move(0, 1)}>
+                move
+              </button>
+              <p>{isValid ? 'valid' : 'invalid'}</p>
+            </form>
+          );
+        };
+
+        render(
+          <React.StrictMode>
+            <App />
+          </React.StrictMode>,
+        );
+        await act(async () => {});
+        validate.mockClear();
+
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button'));
+        });
+        expect(validate).toHaveBeenCalledTimes(2);
+      },
+    );
+
     it('ignore a pending validation of a field that has unmounted', async () => {
       let resolveValidate!: (result: boolean) => void;
 

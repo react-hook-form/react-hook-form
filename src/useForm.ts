@@ -267,7 +267,7 @@ export function useForm<
       });
     }
 
-    control._removeUnmounted();
+    control._removeUnmounted(true);
   });
 
   _formControl.current.formState = React.useMemo(
