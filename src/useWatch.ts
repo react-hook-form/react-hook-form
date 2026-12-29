@@ -248,7 +248,7 @@ export function useWatch<TFieldValues extends FieldValues>(
   const _refreshValue = React.useRef(refreshValue);
   _refreshValue.current = refreshValue;
   const _getCurrentOutput = React.useRef(getCurrentOutput);
-  _getCurrentOutput.current = getCurrentOutput;
+  _getCurrentOutput.current = disabled ? () => value : getCurrentOutput;
 
   useIsomorphicLayoutEffect(() => {
     if (
