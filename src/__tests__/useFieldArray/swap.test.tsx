@@ -76,6 +76,25 @@ describe('swap', () => {
     ]);
   });
 
+  it('keeps the edited row when the swap target index is negative', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+      });
+      return {
+        form,
+        ...useFieldArray({ control: form.control, name: 'test' }),
+      };
+    });
+    const { form, fields, swap } = result.current;
+
+    act(() => form.setValue('test.0.value', 'edited'));
+    act(() => swap(0, -1));
+
+    expect(form.getValues('test.0.value')).toBe('edited');
+    expect(result.current.fields[0].id).toBe(fields[0].id);
+  });
+
   it.each(['isDirty', 'dirtyFields'])(
     'should swap dirtyFields order when formState.%s is defined',
     () => {
