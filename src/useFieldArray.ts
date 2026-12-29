@@ -362,6 +362,12 @@ export function useFieldArray<
     }
 
     const updatedFieldArrayValues = control._getFieldArray(name);
+    // Resolve relative indexes once, since errors and touched fields can be
+    // shorter than the rows. The destination splice runs after removal.
+    const length = updatedFieldArrayValues.length;
+    from = from < 0 ? Math.max(0, length + from) : from;
+    to = to < 0 ? Math.max(0, length - 1 + to) : to;
+
     moveArrayAt(updatedFieldArrayValues, from, to);
     moveArrayAt(ids.current, from, to);
     updateValues(updatedFieldArrayValues);
