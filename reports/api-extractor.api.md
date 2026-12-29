@@ -38,7 +38,7 @@ export type ChangeHandler = (event: {
 // @public (undocumented)
 export type Control<TFieldValues extends FieldValues = FieldValues, TContext = any, TTransformedValues = TFieldValues> = {
     _subjects: Subjects<TFieldValues>;
-    _removeUnmounted: (shouldUpdateValid?: boolean) => void;
+    _removeUnmounted: Noop;
     _names: Names;
     _state: {
         mount: boolean;

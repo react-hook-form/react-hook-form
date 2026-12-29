@@ -958,7 +958,7 @@ export type Control<
   TTransformedValues = TFieldValues,
 > = {
   _subjects: Subjects<TFieldValues>;
-  _removeUnmounted: (shouldUpdateValid?: boolean) => void;
+  _removeUnmounted: Noop;
   _names: Names;
   _state: {
     mount: boolean;
