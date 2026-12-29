@@ -2690,7 +2690,6 @@ export function createFormControl<
     if (!keepStateOptions.keepValues) {
       if (keepStateOptions.keepDirtyValues) {
         const fieldsToCheck = new Set([
-          // An array without rules has no registered root once its rows are gone.
           ...fieldArrayNames,
           ..._names.mount,
           ...collectDirtyFieldNames(
