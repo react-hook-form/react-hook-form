@@ -253,6 +253,7 @@ export function createFormControl<
     submit: 0,
   };
   const _fieldVersions: Record<InternalFieldName, number> = {};
+  const _validatingCounts = new Map<InternalFieldName, number>();
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -290,8 +291,13 @@ export function createFormControl<
       const resetVersion = _versions.reset;
       let isValid: boolean;
       if (_options.resolver) {
-        isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
-        callId === _versions.isValid && _updateIsValidating();
+        const names = [..._names.mount];
+        const fieldVersion = _versions.fields;
+        const tracked = _canTrackValidating();
+        isValid = isEmptyObject((await _runSchema(names, true)).errors);
+        tracked &&
+          resetVersion === _versions.reset &&
+          _updateIsValidating(_namesNotStale(names, fieldVersion));
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -352,18 +358,58 @@ export function createFormControl<
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
 
+  const _clearValidatingCounts = (names: Iterable<string>) => {
+    if (_validatingCounts.size) {
+      for (const name of names) {
+        for (const key of _validatingCounts.keys()) {
+          if (name && (key === name || key.startsWith(`${name}.`))) {
+            _validatingCounts.delete(key);
+          }
+        }
+      }
+    }
+  };
+
+  const _canTrackValidating = () =>
+    !_options.disabled && _isTracked('isValidating', 'validatingFields');
+
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (
-      (!_options.disabled || !isValidating) &&
-      _isTracked('isValidating', 'validatingFields')
+      isValidating
+        ? _canTrackValidating()
+        : _isTracked('isValidating', 'validatingFields')
     ) {
-      _updateValidatingFields(names || _names.mount, isValidating);
+      const targetNames: string[] = [];
 
-      _subjects.state.next({
-        validatingFields: _formState.validatingFields,
-        isValidating: !isEmptyObject(_formState.validatingFields),
-      });
+      for (const name of new Set(names || _names.mount)) {
+        if (!name) {
+          continue;
+        }
+        const count = _validatingCounts.get(name) || 0;
+        if (isValidating) {
+          _validatingCounts.set(name, count + 1);
+          !count && targetNames.push(name);
+        } else if (count > 1) {
+          _validatingCounts.set(name, count - 1);
+        } else if (count) {
+          _validatingCounts.delete(name);
+          targetNames.push(name);
+        }
+      }
+
+      if (targetNames.length) {
+        _updateValidatingFields(targetNames, isValidating);
+
+        _subjects.state.next({
+          validatingFields: _formState.validatingFields,
+          isValidating: !isEmptyObject(_formState.validatingFields),
+        });
+      }
+
+      return true;
     }
+
+    return false;
   };
 
   const _updateDirtyFields = () => {
@@ -827,17 +873,27 @@ export function createFormControl<
     name?: InternalFieldName[],
     onlyCheckValid?: boolean,
   ) => {
-    _updateIsValidating(name, true);
-    return await _options.resolver!(
-      _formValues,
-      _options.context,
-      getResolverOptions(
-        name || _names.mount,
-        _fields,
-        _options.criteriaMode,
-        _options.shouldUseNativeValidation && !onlyCheckValid,
-      ),
-    );
+    const resetVersion = _versions.reset;
+    const fieldVersion = _versions.fields;
+    const names = name || [..._names.mount];
+    const tracked = _updateIsValidating(names, true);
+    try {
+      return await _options.resolver!(
+        _formValues,
+        _options.context,
+        getResolverOptions(
+          name || _names.mount,
+          _fields,
+          _options.criteriaMode,
+          _options.shouldUseNativeValidation && !onlyCheckValid,
+        ),
+      );
+    } catch (error) {
+      tracked &&
+        resetVersion === _versions.reset &&
+        _updateIsValidating(_namesNotStale(names, fieldVersion));
+      throw error;
+    }
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
@@ -846,15 +902,15 @@ export function createFormControl<
     const registeredNames = new Set(
       (names || []).filter((name) => get(_fields, name)),
     );
-    const { errors } = await _runSchema(names);
+    const targetNames = names || [..._names.mount];
+    const tracked = _canTrackValidating();
+    const { errors } = await _runSchema(targetNames);
 
     if (resetVersion !== _versions.reset) {
       return errors;
     }
 
-    _updateIsValidating(
-      _namesNotStale(names || [..._names.mount], fieldVersion),
-    );
+    tracked && _updateIsValidating(_namesNotStale(targetNames, fieldVersion));
 
     if (names) {
       for (const name of names) {
@@ -1042,9 +1098,10 @@ export function createFormControl<
             'validatingFields',
           );
 
-          if (isPromiseFunction && shouldTrackIsValidatingState) {
+          const tracked =
+            isPromiseFunction &&
+            shouldTrackIsValidatingState &&
             _updateIsValidating([_f.name], true);
-          }
 
           const fieldError = await validateField(
             _isPendingRow(_f.name)
@@ -1061,7 +1118,7 @@ export function createFormControl<
             return context.valid;
           }
 
-          if (isPromiseFunction && shouldTrackIsValidatingState) {
+          if (tracked) {
             _updateIsValidating(_namesNotStale([_f.name], fieldVersion));
           }
 
@@ -1731,13 +1788,16 @@ export function createFormControl<
 
       if (_options.resolver) {
         const resetVersion = _versions.reset;
+        const validatingFieldVersion = _versions.fields;
+        const tracked = _canTrackValidating();
         const { errors } = await _runSchema([name]);
 
         if (resetVersion !== _versions.reset) {
           return;
         }
 
-        _updateIsValidating(_namesNotStale([name], fieldVersion));
+        tracked &&
+          _updateIsValidating(_namesNotStale([name], validatingFieldVersion));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -1765,8 +1825,9 @@ export function createFormControl<
         isValid = isEmptyObject(errors);
       } else {
         const resetVersion = _versions.reset;
+        const validatingFieldVersion = _versions.fields;
         const validVersion = ++_versions.isValid;
-        _updateIsValidating([name], true);
+        const tracked = _updateIsValidating([name], true);
         error = (
           await validateField(
             field,
@@ -1781,7 +1842,8 @@ export function createFormControl<
           return;
         }
 
-        _updateIsValidating(_namesNotStale([name], fieldVersion));
+        tracked &&
+          _updateIsValidating(_namesNotStale([name], validatingFieldVersion));
 
         _updateIsFieldValueUpdated(fieldValue);
 
@@ -2227,6 +2289,7 @@ export function createFormControl<
     }
 
     if (!options.keepIsValidating) {
+      _clearValidatingCounts(fieldNames);
       _updateValidatingFields(fieldNames);
     }
 
@@ -2478,13 +2541,16 @@ export function createFormControl<
 
       try {
         if (_options.resolver) {
-          const { errors, values } = await _runSchema();
+          const names = [..._names.mount];
+          const fieldVersion = _versions.fields;
+          const tracked = _canTrackValidating();
+          const { errors, values } = await _runSchema(names);
 
           if (resetVersion !== _versions.reset) {
             return;
           }
 
-          _updateIsValidating();
+          tracked && _updateIsValidating(_namesNotStale(names, fieldVersion));
           Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
           _formState.errors = errors;
           fieldValues = cloneObject(values);
@@ -2565,6 +2631,7 @@ export function createFormControl<
         }
       }
 
+      _clearValidatingCounts([name]);
       _updateValidatingFields([name]);
 
       if (isUndefined(options.defaultValue)) {
@@ -2615,6 +2682,10 @@ export function createFormControl<
     }
 
     _versions.reset++;
+    _validatingCounts.clear();
+    if (keepStateOptions.keepIsValid) {
+      _versions.isValid++;
+    }
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);

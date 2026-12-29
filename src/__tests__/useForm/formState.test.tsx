@@ -3542,4 +3542,192 @@ describe('formState', () => {
       });
     },
   );
+
+  describe('validatingFields with overlapping async validations', () => {
+    type FormValues = { a: string };
+    type Deferred = {
+      names?: string[];
+      resolve: () => void;
+      reject: (e: Error) => void;
+    };
+    type Opts = { mode?: 'onChange'; disabled?: boolean; validate?: boolean };
+
+    const setup = ({ mode, disabled, validate }: Opts = {}) => {
+      const deferreds: Deferred[] = [];
+      const resolver: Resolver<FormValues> = (values, _ctx, { names }) =>
+        new Promise((resolve, reject) => {
+          deferreds.push({
+            names,
+            resolve: () => resolve({ values, errors: {} }),
+            reject,
+          });
+        });
+      const opts = validate
+        ? {
+            validate: async () =>
+              new Promise<true>((resolve) => {
+                deferreds.push({ resolve: () => resolve(true), reject: noop });
+              }),
+          }
+        : undefined;
+      let api!: UseFormReturn<FormValues>;
+      let isValid = false;
+      let state!: { isValidating: boolean; validatingFields: object };
+      const App = ({ off = disabled }: { off?: boolean }) => {
+        api = useForm<FormValues>({
+          mode,
+          disabled: off,
+          resolver: validate ? undefined : resolver,
+          defaultValues: { a: '' },
+        });
+        const { isValidating, validatingFields } = api.formState;
+        isValid = mode ? api.formState.isValid : false;
+        state = { isValidating, validatingFields: { ...validatingFields } };
+        return <input {...api.register('a', opts)} />;
+      };
+      const { rerender } = render(<App />);
+      return {
+        api: () => api,
+        isValid: () => isValid,
+        deferreds,
+        input: (value: string) =>
+          fireEvent.input(screen.getByRole('textbox'), { target: { value } }),
+        toggle: (off: boolean) => rerender(<App off={off} />),
+        expectValidating: (isValidating: boolean, validatingFields: object) =>
+          expect(state).toEqual({ isValidating, validatingFields }),
+      };
+    };
+
+    it('should keep validatingFields set when mount isValid check settles before onChange schema validation', async () => {
+      const { deferreds, input, expectValidating } = setup({
+        mode: 'onChange',
+      });
+      expect(deferreds).toHaveLength(1);
+      expectValidating(true, { a: true });
+      input('hello');
+      expect(deferreds).toHaveLength(2);
+      await act(async () => deferreds[0].resolve());
+      expectValidating(true, { a: true });
+      await act(async () => deferreds[1].resolve());
+      expectValidating(false, {});
+    });
+
+    it.each([
+      { label: 'without keepValues', options: undefined, count: 4 },
+      { label: 'with keepValues', options: { keepValues: true }, count: 2 },
+    ])(
+      'should keep validatingFields set across reset $label',
+      async ({ options, count }) => {
+        const { api, isValid, deferreds, input, expectValidating } = setup({
+          mode: 'onChange',
+        });
+        let cleared = false;
+        const unsubscribe = api().subscribe({
+          formState: { isValidating: true, validatingFields: true },
+          callback: ({ isValidating, validatingFields }) => {
+            if (!isValidating && !Object.keys(validatingFields || {}).length) {
+              cleared = true;
+            }
+          },
+        });
+        act(() => api().reset({ a: '' }, options));
+        input('hello');
+        if (options) {
+          expect(deferreds).toHaveLength(count);
+        }
+        cleared = false;
+        await act(async () => deferreds[0].resolve());
+        if (!options) {
+          expect([deferreds.length, isValid()]).toEqual([count, false]);
+        }
+        expect(deferreds.every((d) => d.names?.join(',') === 'a')).toBe(true);
+        expectValidating(true, { a: true });
+        expect(cleared).toBe(false);
+        unsubscribe();
+        await act(async () => deferreds.slice(1).forEach((d) => d.resolve()));
+        expectValidating(false, {});
+      },
+    );
+
+    it('should keep validatingFields set when stale pre-reset isValid check settles while post-reset submit resolver is pending', async () => {
+      const { api, deferreds, expectValidating } = setup({ mode: 'onChange' });
+      expect(deferreds).toHaveLength(1);
+      act(() => {
+        api().reset({ a: '' }, { keepValues: true, keepIsValid: true });
+        void api().handleSubmit(noop)();
+      });
+      expect(deferreds).toHaveLength(2);
+      expectValidating(true, { a: true });
+      await act(async () => deferreds[0].resolve());
+      expectValidating(true, { a: true });
+      await act(async () => deferreds[1].resolve());
+      expectValidating(false, {});
+    });
+
+    it('should clear validatingFields and isValidating when overlapping resolvers reject', async () => {
+      const { api, deferreds, expectValidating } = setup();
+      expect(deferreds).toHaveLength(0);
+      let triggerPromise!: Promise<boolean>;
+      let submitPromise!: Promise<void>;
+      act(() => {
+        triggerPromise = api().trigger('a');
+        submitPromise = api().handleSubmit(noop)();
+      });
+      expect(deferreds).toHaveLength(2);
+      expectValidating(true, { a: true });
+      await act(async () => {
+        deferreds[0].reject(new Error('first failed'));
+        await expect(triggerPromise).rejects.toThrow('first failed');
+      });
+      expectValidating(true, { a: true });
+      await act(async () => {
+        deferreds[1].reject(new Error('second failed'));
+        await expect(submitPromise).rejects.toThrow('second failed');
+      });
+      expectValidating(false, {});
+    });
+
+    it('should handle mid-flight disabled toggling with overlapping validations without count drift', async () => {
+      const { api, deferreds, toggle, expectValidating } = setup({
+        disabled: false,
+        validate: true,
+      });
+      const trigger = () => {
+        let p!: Promise<boolean>;
+        act(() => {
+          p = api().trigger('a');
+        });
+        return p;
+      };
+      const settle = (i: number, p: Promise<boolean>) =>
+        act(async () => {
+          deferreds[i].resolve();
+          await p;
+        });
+      const first = trigger();
+      const second = trigger();
+      expect(deferreds).toHaveLength(2);
+      expectValidating(true, { a: true });
+
+      toggle(true);
+      await settle(0, first);
+      expectValidating(true, { a: true });
+
+      const duringDisabled = trigger();
+      await act(async () => void (await duringDisabled));
+      expect(deferreds).toHaveLength(2);
+      expectValidating(true, { a: true });
+
+      await settle(1, second);
+      expectValidating(false, {});
+
+      toggle(false);
+      expectValidating(false, {});
+      const afterReenable = trigger();
+      expect(deferreds).toHaveLength(3);
+      expectValidating(true, { a: true });
+      await settle(2, afterReenable);
+      expectValidating(false, {});
+    });
+  });
 });

@@ -1577,6 +1577,33 @@ describe('useFieldArray', () => {
           expect(screen.getByText('idle')).toBeVisible();
         },
       );
+
+      it('keep validatingFields set when overlapping field array and field validations settle', async () => {
+        const { result } = renderHook(() => {
+          const { control, trigger, formState } = useForm<FormValues>({
+            mode: 'onChange',
+            resolver,
+            defaultValues: { test: [{ value: '1' }] },
+          });
+          const { append } = useFieldArray({ control, name: 'test' });
+          const { isValidating, validatingFields } = formState;
+          return { append, trigger, state: { isValidating, validatingFields } };
+        });
+        act(() => {
+          result.current.append({ value: '2' });
+          void result.current.trigger('test');
+        });
+        expect(pending).toHaveLength(2);
+        const active = { isValidating: true, validatingFields: { test: true } };
+        expect(result.current.state).toEqual(active);
+        await act(async () => pending[0]());
+        expect(result.current.state).toEqual(active);
+        await act(async () => pending[1]());
+        expect(result.current.state).toEqual({
+          isValidating: false,
+          validatingFields: {},
+        });
+      });
     });
   });
 
@@ -8187,6 +8214,7 @@ it('should not add an array row when a frozen controlled row re-renders after re
     ),
     (_, next) => !next.open,
   );
+  Frozen.displayName = 'Frozen';
 
   const Input = ({ name }: { name: `cart.${number}.name` }) => {
     const {
