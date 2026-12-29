@@ -67,19 +67,16 @@ export default async <T extends FieldValues>(
         : shouldUseNativeValidation) &&
       isFunction(inputRef.reportValidity)
     ) {
+      const inputs = refs || [inputRef];
       const validationRef =
-        refs?.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
+        inputs.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
         inputRef;
       const validityMessage = isBoolean(message) ? '' : message || '';
-      if (refs) {
-        refs.forEach(
-          (ref) =>
-            isFunction(ref.setCustomValidity) &&
-            ref.setCustomValidity(validityMessage),
-        );
-      } else {
-        inputRef.setCustomValidity(validityMessage);
-      }
+      inputs.forEach(
+        (ref) =>
+          isFunction(ref.setCustomValidity) &&
+          ref.setCustomValidity(validityMessage),
+      );
       validationRef.reportValidity();
     }
   };

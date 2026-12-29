@@ -232,6 +232,9 @@ export function useController<
         _proxyRef.current = {
           focus: () => isFunction(elm.focus) && elm.focus(),
           select: () => isFunction(elm.select) && elm.select(),
+          get validationMessage() {
+            return elm.validationMessage;
+          },
           setCustomValidity: (message: string) =>
             isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
           reportValidity: () =>

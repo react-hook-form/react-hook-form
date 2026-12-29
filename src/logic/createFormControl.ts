@@ -256,7 +256,12 @@ export function createFormControl<
   let _submitEpoch = 0;
   let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
-  const _nativeValidations = new Map<InternalFieldName, number>();
+  type NativeValidation = {
+    version: number;
+    stale?: boolean;
+    previousMessage?: () => string | undefined;
+  };
+  const _nativeValidations = new Map<InternalFieldName, NativeValidation>();
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -352,6 +357,69 @@ export function createFormControl<
 
   const _isStale = (name: string, callId: number) =>
     _fieldVersions[name] > callId;
+
+  const startNativeValidation = (
+    names: InternalFieldName[],
+  ): NativeValidation | undefined => {
+    if (!_options.shouldUseNativeValidation || _options.resolver) {
+      return;
+    }
+
+    const request = { version: ++_versions.native };
+    for (const name of names) {
+      if (_names.mount.has(name)) {
+        _nativeValidations.set(name, request);
+      }
+    }
+    return request;
+  };
+
+  const replacedMessage = (name: string) => {
+    const active = _nativeValidations.get(name);
+    return active && active.previousMessage && active.previousMessage();
+  };
+
+  const guardNativeValidation = (
+    request: NativeValidation | undefined,
+    name: InternalFieldName,
+    fieldVersion: number,
+  ) => {
+    if (!request) {
+      return;
+    }
+
+    // Read the value after any form-level validation has run.
+    const value = get(_formValues, name);
+    const sameValue = () => {
+      const next = get(_formValues, name);
+      return (
+        Array.isArray(value) === Array.isArray(next) && deepEqual(value, next)
+      );
+    };
+    const message: string = get(_formState.errors, `${name}.message`, '');
+    const entry: NativeValidation = {
+      version: request.version,
+      // A changed value invalidates the check even without an error.
+      // Return undefined only while the value still matches.
+      previousMessage: () => (sameValue() ? undefined : message),
+    };
+
+    // A trigger may reach this field after a newer change has finished.
+    const last = _nativeValidations.get(name);
+    if (!last || last.version <= request.version) {
+      _nativeValidations.set(name, entry);
+    }
+    return () => {
+      entry.previousMessage = undefined;
+      const current: Field | undefined = get(_fields, name);
+      return (
+        _nativeValidations.get(name) === entry &&
+        !_isStale(name, fieldVersion) &&
+        !!(current && current._f && current._f.mount) &&
+        sameValue()
+      );
+    };
+  };
 
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
@@ -1011,6 +1079,14 @@ export function createFormControl<
     return true;
   };
 
+  type ValidationContext = {
+    valid: boolean;
+    runRootValidation?: boolean;
+    fieldVersion: number;
+    hasNativeError?: boolean;
+    native?: NativeValidation;
+  };
+
   const executeBuiltInValidation = async ({
     fields,
     onlyCheckValid,
@@ -1026,12 +1102,7 @@ export function createFormControl<
     onlyCheckValid?: boolean;
     name?: FieldPath<TFieldValues> | FieldPath<TFieldValues>[];
     eventType: ValidateFormEventType;
-    context?: {
-      valid: boolean;
-      runRootValidation?: boolean;
-      fieldVersion: number;
-      hasNativeError?: boolean;
-    };
+    context?: ValidationContext;
   }) => {
     const resetVersion = _versions.reset;
     if (_options.validate && !context.runRootValidation) {
@@ -1078,8 +1149,14 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          if (_options.shouldUseNativeValidation && !onlyCheckValid) {
-            _nativeValidations.delete(_f.name);
+          const { native } = context;
+          const isCurrentValidation = guardNativeValidation(
+            native,
+            _f.name,
+            fieldVersion,
+          );
+          if (eventType === EVENTS.SUBMIT) {
+            startNativeValidation([_f.name]);
           }
 
           const fieldError = await validateField(
@@ -1089,7 +1166,8 @@ export function createFormControl<
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
-            _options.shouldUseNativeValidation && !onlyCheckValid,
+            isCurrentValidation ||
+              (_options.shouldUseNativeValidation && !onlyCheckValid),
             isFieldArrayRoot,
           );
 
@@ -1113,7 +1191,10 @@ export function createFormControl<
             }
           }
 
-          if (!onlyCheckValid) {
+          // Keep the return value of this trigger, but never publish stale errors.
+          if (native && isCurrentValidation && !isCurrentValidation()) {
+            native.stale = true;
+          } else if (!onlyCheckValid) {
             cancelDelayedError(_f.name);
             get(fieldError, _f.name)
               ? isFieldArrayRoot
@@ -1124,11 +1205,11 @@ export function createFormControl<
                   )
                 : set(_formState.errors, _f.name, fieldError[_f.name])
               : unset(_formState.errors, _f.name);
-          }
 
-          if (_options.shouldUseNativeValidation && fieldError[_f.name]) {
-            context.hasNativeError = true;
-            break;
+            if (_options.shouldUseNativeValidation && fieldError[_f.name]) {
+              context.hasNativeError = true;
+              break;
+            }
           }
         }
 
@@ -1226,6 +1307,18 @@ export function createFormControl<
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
             ? ''
             : value;
+
+        if (_options.shouldUseNativeValidation) {
+          const previous = replacedMessage(name);
+          if (!isUndefined(previous)) {
+            // A cancelled validation can no longer clear the previous error.
+            if (!options.shouldValidate && previous) {
+              clearCustomValidity(_fields, [name]);
+            }
+            // Invalidate the old check even if a second setValue restores the value.
+            startNativeValidation([name]);
+          }
+        }
 
         if (isMultipleSelect(fieldReference.ref)) {
           const selectedValues = new Set<unknown>(
@@ -1642,20 +1735,12 @@ export function createFormControl<
     const field: Field = get(_fields, name);
     const fieldVersion = _versions.fields;
     const changeResetVersion = _versions.reset;
-    let nativeVersion = 0;
-    const isCurrentField = () => {
-      const current: Field | undefined = get(_fields, name);
-      return (
-        !!current &&
-        !_isStale(name, fieldVersion) &&
-        (!nativeVersion ||
-          (!!current._f?.mount &&
-            _nativeValidations.get(name) === nativeVersion))
-      );
-    };
+    let isCurrentValidation: (() => boolean) | undefined;
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
-        isCurrentField() &&
+        (isCurrentValidation
+          ? isCurrentValidation()
+          : !!get(_fields, name) && !_isStale(name, fieldVersion)) &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
 
@@ -1763,11 +1848,7 @@ export function createFormControl<
         );
       }
 
-      // A value can change back while its first validation is still pending.
-      if (_options.shouldUseNativeValidation && !_options.resolver) {
-        nativeVersion = ++_versions.native;
-        _nativeValidations.set(name, nativeVersion);
-      }
+      const native = startNativeValidation([name]);
 
       if (!_options.resolver && _options.validate) {
         await validateForm({
@@ -1819,14 +1900,14 @@ export function createFormControl<
         const resetVersion = _versions.reset;
         const validVersion = ++_versions.isValid;
         _updateIsValidating([name], true);
+        isCurrentValidation = guardNativeValidation(native, name, fieldVersion);
         error = (
           await validateField(
             field,
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
-            _options.shouldUseNativeValidation &&
-              (() => resetVersion === _versions.reset && isCurrentField()),
+            isCurrentValidation,
           )
         )[name];
 
@@ -1901,6 +1982,12 @@ export function createFormControl<
     let validationResult;
     const fieldNames = convertToArrayPayload(name) as InternalFieldName[];
     const resetVersion = _versions.reset;
+    const native = startNativeValidation(fieldNames);
+    const context: ValidationContext = {
+      valid: true,
+      fieldVersion: _versions.fields,
+      native,
+    };
 
     if (_options.resolver) {
       const errors = await executeSchemaAndUpdateState(
@@ -1911,7 +1998,6 @@ export function createFormControl<
         ? !fieldNames.some((name) => get(errors, name))
         : isValid;
     } else if (name) {
-      const fieldVersion = _versions.fields;
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);
         return field && field._f ? { [fieldName]: field } : field;
@@ -1933,7 +2019,7 @@ export function createFormControl<
             fields.map((field) =>
               executeBuiltInValidation({
                 fields: field,
-                context: { valid: true, runRootValidation: true, fieldVersion },
+                context: { ...context, runRootValidation: true },
                 eventType: EVENTS.TRIGGER,
               }),
             ),
@@ -1944,6 +2030,7 @@ export function createFormControl<
       validationResult = isValid = await executeBuiltInValidation({
         fields: _fields,
         name,
+        context,
         eventType: EVENTS.TRIGGER,
       });
     }
@@ -1952,7 +2039,12 @@ export function createFormControl<
       return validationResult;
     }
 
-    if (options.delayError && _options.delayError && isString(name)) {
+    if (
+      !(native && native.stale) &&
+      options.delayError &&
+      _options.delayError &&
+      isString(name)
+    ) {
       const error: FieldError | undefined = get(_formState.errors, name);
       if (error) {
         unset(_formState.errors, name);
@@ -1982,6 +2074,14 @@ export function createFormControl<
       }
     }
 
+    // A newer change may have finished while trigger() was checking a sibling.
+    const publishValidity =
+      _options.resolver ||
+      (!name &&
+        (!native ||
+          context.hasNativeError ||
+          (!native.stale && native.version === _versions.native)));
+
     _formState.errors = { ..._formState.errors };
 
     _subjects.state.next({
@@ -1989,7 +2089,7 @@ export function createFormControl<
       (_isTracked('isValid') && isValid !== _formState.isValid)
         ? {}
         : { name }),
-      ...(_options.resolver || !name ? { isValid } : {}),
+      ...(publishValidity ? { isValid } : {}),
       ...(options.shouldTouch && _isTracked('touchedFields')
         ? { touchedFields: _formState.touchedFields }
         : {}),
@@ -2073,11 +2173,16 @@ export function createFormControl<
     _options.shouldUseNativeValidation &&
     iterateFieldsByAction(
       fields,
-      (ref, _, _f) =>
+      (ref, name, _f) => {
+        // A newer message may have been set while the field was validating.
+        const previous = replacedMessage(name);
         (_f.refs || [ref as HTMLInputElement]).forEach(
-          (ref) =>
-            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
-        ),
+          (input) =>
+            (!previous || input.validationMessage === previous) &&
+            isFunction(input.setCustomValidity) &&
+            input.setCustomValidity(''),
+        );
+      },
       names,
     );
 
