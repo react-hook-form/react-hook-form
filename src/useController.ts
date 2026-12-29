@@ -359,10 +359,8 @@ export function useController<
         return;
       }
 
-      const canUnregister =
-        control._options.shouldUnregister || _shouldUnregister.current;
       const shouldUnregisterField =
-        canUnregister &&
+        (control._options.shouldUnregister || _shouldUnregister.current) &&
         !(
           _props.current.control === control &&
           _registeredName.current === name &&
@@ -377,7 +375,7 @@ export function useController<
         control.unregister(name);
       } else {
         updateMounted(name, false);
-        !canUnregister && control._names.unMount.add(name);
+        !control._options.shouldUnregister && control._names.unMount.add(name);
       }
     };
   }, [name, control, isArrayField]);
