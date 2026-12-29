@@ -3034,6 +3034,9 @@ export function createFormControl<
     values,
     options = {},
   ) => {
+    if (_pendingDefaultValues) {
+      _pendingDefaultValues.cancelled = true;
+    }
     _defaultValues = cloneObject(values);
 
     if (!options.keepDirty) {
