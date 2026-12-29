@@ -126,6 +126,15 @@ export const defaultOptions = {
   shouldFocusError: true,
 } as const;
 
+const withDefaultOptions = <T extends UseFormProps<any, any, any>>(
+  options: T,
+) => ({
+  ...options,
+  mode: options.mode ?? defaultOptions.mode,
+  reValidateMode: options.reValidateMode ?? defaultOptions.reValidateMode,
+  shouldFocusError: options.shouldFocusError ?? defaultOptions.shouldFocusError,
+});
+
 const replaceDirtyFieldsInPlace = (
   dirtyFields: Record<string, unknown>,
   nextDirtyFields: Record<string, unknown>,
@@ -166,10 +175,7 @@ export function createFormControl<
     'formState'
   >;
 } {
-  let _options = {
-    ...defaultOptions,
-    ...props,
-  };
+  let _options = withDefaultOptions(props);
   let _formState: FormState<TFieldValues> & {
     values?: TFieldValues;
     name?: string;
@@ -1847,6 +1853,14 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
+
+        if (!isUndefined(fieldState.isDirty)) {
+          fieldState.isDirty = _formState.isDirty;
+        }
+        if (!isUndefined(fieldState.dirtyFields)) {
+          fieldState.dirtyFields = _formState.dirtyFields;
+        }
+
         shouldRenderByError(name, isValid, error, fieldState);
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
@@ -2542,7 +2556,9 @@ export function createFormControl<
           }
         }
 
-        if (isEmptyObject(_formState.errors)) {
+        const isValidSubmission = isEmptyObject(_formState.errors);
+
+        if (isValidSubmission) {
           _subjects.state.next({
             errors: {},
           });
@@ -2568,6 +2584,7 @@ export function createFormControl<
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
+              isValidSubmission &&
               isEmptyObject(_formState.errors) &&
               resetVersion >= _errorsClearedVersion &&
               !onValidFailed,
@@ -3110,10 +3127,10 @@ export function createFormControl<
         return _options;
       },
       set _options(value) {
-        _options = {
+        _options = withDefaultOptions({
           ..._options,
           ...value,
-        };
+        });
         _validationModeBeforeSubmit = getValidationModes(_options.mode);
         _validationModeAfterSubmit = getValidationModes(
           _options.reValidateMode,

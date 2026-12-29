@@ -3440,6 +3440,30 @@ describe('formState', () => {
     expect(screen.getByTestId('validating')).toHaveTextContent('false {}');
   });
 
+  it('should not notify isDirty when subscribing during async validation', async () => {
+    const form = createFormControl({
+      mode: 'onChange',
+      defaultValues: { name: 'bill' },
+    });
+    const { onChange } = form.register('name', { validate: async () => true });
+    const callback = jest.fn();
+    const unsubscribeFields = form.subscribe({
+      formState: { dirtyFields: true },
+      callback: noop,
+    });
+
+    const pending = onChange({ target: { name: 'name', value: 'billy' } });
+    const unsubscribe = form.subscribe({
+      formState: { isDirty: true },
+      callback,
+    });
+    await pending;
+
+    expect(callback).not.toHaveBeenCalled();
+    unsubscribe();
+    unsubscribeFields();
+  });
+
   describe.each(['validate', 'resolver'] as const)(
     'when a field changes while its async %s is pending',
     (type) => {
@@ -3539,6 +3563,16 @@ describe('formState', () => {
 
         expectState('false {}');
         expect(form().control._formState.isDirty).toBe(false);
+      });
+
+      it('should stay clean when the value becomes the default before the check ends', async () => {
+        const { form, change, settle, expectState } = setup();
+
+        change('billy');
+        act(() => form().resetDefaultValues({ name: 'billy' }));
+        await settle('billy');
+
+        expectState('false {}');
       });
     },
   );
