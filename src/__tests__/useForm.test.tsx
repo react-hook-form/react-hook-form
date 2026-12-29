@@ -18,6 +18,7 @@ import type {
   FormState,
   Mode,
   RegisterOptions,
+  Resolver,
   ResolverResult,
   SubmitHandler,
   UseFormGetFieldState,
@@ -728,7 +729,431 @@ describe('useForm', () => {
 
       render(<Form errors={{ test1: { type: 'server', message: 'taken' } }} />);
 
-      await waitFor(() => expect(screen.getByText('invalid')).toBeVisible());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByText('invalid')).toBeVisible();
+    });
+
+    it('keep isValid false on initial mount with default mode and errors prop', async () => {
+      const serverErrors = {
+        email: { type: 'server', message: 'Email already taken' },
+      };
+      let captured!: {
+        isValid: boolean;
+        errors: FieldErrors<{ email: string }>;
+      };
+
+      function App() {
+        const { register, formState } = useForm<{ email: string }>({
+          defaultValues: { email: 'ada@example.com' },
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+        captured = { isValid: formState.isValid, errors: formState.errors };
+        return <input {...register('email')} />;
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(captured.errors.email?.message).toBe('Email already taken');
+      expect(captured.isValid).toBe(false);
+    });
+
+    it('keep isValid false on initial mount with values, errors, and keepErrors', async () => {
+      const serverErrors = {
+        email: { type: 'server', message: 'Email already taken' },
+      };
+      const values = { email: 'ada@example.com' };
+      let captured!: {
+        isValid: boolean;
+        errors: FieldErrors<{ email: string }>;
+      };
+
+      function App() {
+        const { register, formState } = useForm<{ email: string }>({
+          values,
+          errors: serverErrors,
+          resetOptions: { keepErrors: true },
+          shouldFocusError: false,
+        });
+        captured = { isValid: formState.isValid, errors: formState.errors };
+        return <input {...register('email')} />;
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(captured.errors.email?.message).toBe('Email already taken');
+      expect(captured.isValid).toBe(false);
+    });
+
+    it('clear errors on mount when values and errors are passed without keepErrors', async () => {
+      const serverErrors = {
+        email: { type: 'server', message: 'Email already taken' },
+      };
+      const values = { email: 'ada@example.com' };
+      let captured!: {
+        isValid: boolean;
+        errors: FieldErrors<{ email: string }>;
+      };
+
+      function App() {
+        const { register, formState } = useForm<{ email: string }>({
+          values,
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+        captured = { isValid: formState.isValid, errors: formState.errors };
+        return <input {...register('email')} />;
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(captured.errors.email?.message).toBeUndefined();
+      expect(captured.isValid).toBe(true);
+    });
+
+    it('keep isValid false when an in-flight resolver _setValid settles after new errors prop arrives', async () => {
+      type FormValues = { email: string };
+      const deferreds: Array<() => void> = [];
+      const resolver: Resolver<FormValues> = jest.fn(
+        (values) =>
+          new Promise<{ values: FormValues; errors: FieldErrors<FormValues> }>(
+            (resolve) => {
+              deferreds.push(() => resolve({ values, errors: {} }));
+            },
+          ),
+      );
+
+      let api!: ReturnType<typeof useForm<FormValues>>;
+      function App({ errors }: { errors?: FieldErrors<FormValues> }) {
+        api = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com' },
+          resolver,
+          errors,
+          shouldFocusError: false,
+        });
+        return (
+          <div>
+            <input {...api.register('email')} />
+            <span data-testid="valid">
+              {api.formState.isValid ? 'valid' : 'invalid'}
+            </span>
+            <span data-testid="err">
+              {api.formState.errors.email?.message ?? ''}
+            </span>
+          </div>
+        );
+      }
+
+      const { rerender } = render(<App errors={{}} />);
+
+      expect(deferreds).toHaveLength(1);
+      await act(async () => {
+        deferreds[0]();
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId('valid').textContent).toBe('valid'),
+      );
+
+      act(() => {
+        api.resetField('email');
+      });
+      expect(deferreds).toHaveLength(2);
+
+      rerender(
+        <App
+          errors={{ email: { type: 'server', message: 'Email already taken' } }}
+        />,
+      );
+      expect(screen.getByTestId('err').textContent).toBe('Email already taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      await act(async () => {
+        deferreds[1]();
+      });
+
+      expect(screen.getByTestId('err').textContent).toBe('Email already taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+    });
+
+    it('clear isValidating when an in-flight resolver _setValid settles after new errors prop arrives', async () => {
+      type FormValues = { email: string };
+      const deferreds: Array<() => void> = [];
+      const resolver: Resolver<FormValues> = jest.fn(
+        (values) =>
+          new Promise<{ values: FormValues; errors: FieldErrors<FormValues> }>(
+            (resolve) => {
+              deferreds.push(() => resolve({ values, errors: {} }));
+            },
+          ),
+      );
+
+      let api!: ReturnType<typeof useForm<FormValues>>;
+      function App({ errors }: { errors?: FieldErrors<FormValues> }) {
+        api = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com' },
+          resolver,
+          errors,
+          shouldFocusError: false,
+        });
+        return (
+          <div>
+            <input {...api.register('email')} />
+            <span data-testid="valid">
+              {api.formState.isValid ? 'valid' : 'invalid'}
+            </span>
+            <span data-testid="validating">
+              {api.formState.isValidating ? 'validating' : 'idle'}
+            </span>
+            <span data-testid="err">
+              {api.formState.errors.email?.message ?? ''}
+            </span>
+          </div>
+        );
+      }
+
+      const { rerender } = render(<App errors={{}} />);
+
+      expect(deferreds).toHaveLength(1);
+      await act(async () => {
+        deferreds[0]();
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('valid').textContent).toBe('valid');
+        expect(screen.getByTestId('validating').textContent).toBe('idle');
+      });
+
+      act(() => {
+        api.resetField('email');
+      });
+      expect(deferreds).toHaveLength(2);
+      await waitFor(() =>
+        expect(screen.getByTestId('validating').textContent).toBe('validating'),
+      );
+
+      rerender(
+        <App
+          errors={{ email: { type: 'server', message: 'Email already taken' } }}
+        />,
+      );
+      expect(screen.getByTestId('err').textContent).toBe('Email already taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      await act(async () => {
+        deferreds[1]();
+      });
+
+      expect(screen.getByTestId('err').textContent).toBe('Email already taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+      expect(screen.getByTestId('validating').textContent).toBe('idle');
+    });
+
+    it('keep isValid false when editing a valid field while errors prop holds an error on another field', async () => {
+      type FormValues = { email: string; name: string };
+      const serverErrors: FieldErrors<FormValues> = {
+        email: { type: 'server', message: 'taken' },
+      };
+      function App() {
+        const {
+          register,
+          formState: { isValid, errors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com', name: 'Ada' },
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input
+              aria-label="email"
+              {...register('email', { required: true })}
+            />
+            <input
+              aria-label="name"
+              {...register('name', { required: true })}
+            />
+            <span data-testid="err">{errors.email?.message ?? ''}</span>
+            <span data-testid="valid">{isValid ? 'valid' : 'invalid'}</span>
+          </div>
+        );
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('err').textContent).toBe('taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      fireEvent.change(screen.getByLabelText('name'), {
+        target: { value: 'Grace' },
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('err').textContent).toBe('taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      fireEvent.change(screen.getByLabelText('email'), {
+        target: { value: 'grace@example.com' },
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('err').textContent).toBe('');
+        expect(screen.getByTestId('valid').textContent).toBe('valid');
+      });
+    });
+
+    it('keep isValid false when trigger() runs while errors prop holds an unregistered or root error', async () => {
+      type FormValues = { email: string; name: string };
+      const serverErrors: FieldErrors<FormValues> = {
+        root: { type: 'server', message: 'server rejected' },
+      };
+      let triggerFn!: UseFormTrigger<FormValues>;
+      function App() {
+        const {
+          register,
+          trigger,
+          formState: { isValid, errors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com', name: 'Ada' },
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+        triggerFn = trigger;
+
+        return (
+          <div>
+            <input aria-label="email" {...register('email')} />
+            <input aria-label="name" {...register('name')} />
+            <span data-testid="err">{errors.root?.message ?? ''}</span>
+            <span data-testid="valid">{isValid ? 'valid' : 'invalid'}</span>
+          </div>
+        );
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('err').textContent).toBe('server rejected');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      await act(async () => {
+        await triggerFn();
+      });
+
+      expect(screen.getByTestId('err').textContent).toBe('server rejected');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+    });
+
+    it('keep isValid false when trigger(otherField) runs while errors prop holds an error on another field', async () => {
+      type FormValues = { email: string; name: string };
+      const serverErrors: FieldErrors<FormValues> = {
+        email: { type: 'server', message: 'taken' },
+      };
+      let triggerFn!: UseFormTrigger<FormValues>;
+      function App() {
+        const {
+          register,
+          trigger,
+          formState: { isValid, errors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com', name: 'Ada' },
+          errors: serverErrors,
+          shouldFocusError: false,
+        });
+        triggerFn = trigger;
+
+        return (
+          <div>
+            <input aria-label="email" {...register('email')} />
+            <input aria-label="name" {...register('name')} />
+            <span data-testid="err">{errors.email?.message ?? ''}</span>
+            <span data-testid="valid">{isValid ? 'valid' : 'invalid'}</span>
+          </div>
+        );
+      }
+
+      render(<App />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('err').textContent).toBe('taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+
+      await act(async () => {
+        await triggerFn('name');
+      });
+
+      expect(screen.getByTestId('err').textContent).toBe('taken');
+      expect(screen.getByTestId('valid').textContent).toBe('invalid');
+    });
+
+    it('recompute isValid when the errors prop is removed', async () => {
+      type FormValues = { email: string };
+      function App({ errors }: { errors?: FieldErrors<FormValues> }) {
+        const {
+          register,
+          formState: { isValid, errors: formErrors },
+        } = useForm<FormValues>({
+          mode: 'onChange',
+          defaultValues: { email: 'ada@example.com' },
+          ...(errors ? { errors } : {}),
+          shouldFocusError: false,
+        });
+
+        return (
+          <div>
+            <input {...register('email', { required: true })} />
+            <span data-testid="err">{formErrors.email?.message ?? ''}</span>
+            <span data-testid="valid">{isValid ? 'valid' : 'invalid'}</span>
+          </div>
+        );
+      }
+
+      const { rerender } = render(<App />);
+      await waitFor(() =>
+        expect(screen.getByTestId('valid').textContent).toBe('valid'),
+      );
+
+      rerender(
+        <App errors={{ email: { type: 'server', message: 'taken' } }} />,
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('valid').textContent).toBe('invalid'),
+      );
+
+      rerender(<App />);
+      await waitFor(() => {
+        expect(screen.getByTestId('err').textContent).toBe('');
+        expect(screen.getByTestId('valid').textContent).toBe('valid');
+      });
     });
 
     it('keep isValid false when the errors prop is emptied but the rules still fail', async () => {

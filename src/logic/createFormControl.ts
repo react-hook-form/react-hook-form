@@ -246,6 +246,7 @@ export function createFormControl<
 
   const _versions = {
     isValid: 0,
+    isValidating: 0,
     form: 0,
     fullForm: 0,
     reset: 0,
@@ -281,6 +282,13 @@ export function createFormControl<
     }
   };
 
+  const _hasExternalErrors = () =>
+    !!(
+      _options.errors &&
+      !isEmptyObject(_options.errors) &&
+      !isEmptyObject(_formState.errors)
+    );
+
   const _setValid = async (shouldUpdateValid?: boolean) => {
     if (_state.keepIsValid) {
       return;
@@ -290,8 +298,9 @@ export function createFormControl<
       const resetVersion = _versions.reset;
       let isValid: boolean;
       if (_options.resolver) {
+        const validatingCallId = ++_versions.isValidating;
         isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
-        callId === _versions.isValid && _updateIsValidating();
+        validatingCallId === _versions.isValidating && _updateIsValidating();
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -304,6 +313,9 @@ export function createFormControl<
       }
       if (resetVersion !== _versions.reset) {
         return _setValid(shouldUpdateValid);
+      }
+      if (_hasExternalErrors()) {
+        isValid = false;
       }
       if (isValid !== _formState.isValid) {
         _subjects.state.next({
@@ -493,6 +505,9 @@ export function createFormControl<
   const _setErrors = (errors: FieldErrors<TFieldValues>) => {
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
     const hasErrors = !isEmptyObject(errors);
+    if (hasErrors) {
+      _versions.isValid++;
+    }
     _formState.errors = cloneObject(errors);
     _subjects.state.next({
       errors: _formState.errors,
@@ -787,10 +802,6 @@ export function createFormControl<
     },
   ) => {
     const previousFieldError = get(_formState.errors, name);
-    const shouldUpdateValid =
-      _isTracked('isValid') &&
-      isBoolean(isValid) &&
-      _formState.isValid !== isValid;
 
     if (_options.delayError && error) {
       delayErrorCallbacks[name] = debounce(name, () =>
@@ -804,6 +815,14 @@ export function createFormControl<
         : unset(_formState.errors, name);
       _formState.errors = { ..._formState.errors };
     }
+
+    if (isBoolean(isValid) && _hasExternalErrors()) {
+      isValid = false;
+    }
+    const shouldUpdateValid =
+      _isTracked('isValid') &&
+      isBoolean(isValid) &&
+      _formState.isValid !== isValid;
 
     if (
       (error
@@ -1930,6 +1949,10 @@ export function createFormControl<
     }
 
     _formState.errors = { ..._formState.errors };
+
+    if (_hasExternalErrors()) {
+      isValid = false;
+    }
 
     _subjects.state.next({
       ...(!isString(name) ||
