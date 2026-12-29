@@ -250,8 +250,9 @@ export function createFormControl<
     fullForm: 0,
     reset: 0,
     fields: 0,
-    submit: 0,
   };
+  let _activeSubmitCount = 0;
+  let _submitEpoch = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
@@ -2469,14 +2470,15 @@ export function createFormControl<
         | TTransformedValues
         | Record<string, never> = cloneObject(_formValues);
 
-      _subjects.state.next({
-        isSubmitting: true,
-      });
-
       const resetVersion = _versions.reset;
-      const submitVersion = ++_versions.submit;
+      const submitEpoch = _submitEpoch;
+      _activeSubmitCount++;
 
       try {
+        _subjects.state.next({
+          isSubmitting: true,
+        });
+
         if (_options.resolver) {
           const { errors, values } = await _runSchema();
 
@@ -2535,8 +2537,7 @@ export function createFormControl<
         if (resetVersion === _versions.reset) {
           _subjects.state.next({
             isSubmitted: true,
-            isSubmitting:
-              submitVersion !== _versions.submit && _formState.isSubmitting,
+            isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
               isEmptyObject(_formState.errors) && !onValidFailed,
             submitCount: _formState.submitCount + 1,
@@ -2548,8 +2549,11 @@ export function createFormControl<
         }
         return result;
       } finally {
-        if (submitVersion === _versions.submit && _formState.isSubmitting) {
-          _subjects.state.next({ isSubmitting: false });
+        if (submitEpoch === _submitEpoch) {
+          _activeSubmitCount = Math.max(0, _activeSubmitCount - 1);
+          if (!_activeSubmitCount && _formState.isSubmitting) {
+            _subjects.state.next({ isSubmitting: false });
+          }
         }
       }
     };
@@ -2900,6 +2904,8 @@ export function createFormControl<
       ..._options.resetOptions,
       ...keepStateOptions,
     };
+    _activeSubmitCount = 0;
+    _submitEpoch++;
     _formState.isSubmitting = false;
     _reset(values, resetOptions);
 
