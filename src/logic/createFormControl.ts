@@ -1206,7 +1206,6 @@ export function createFormControl<
       ),
     );
 
-  // A stale native message makes the browser block the next submit.
   const clearStaleValidity = (name: InternalFieldName) =>
     _options.shouldUseNativeValidation &&
     (get(_formState.errors, name) ||
