@@ -253,6 +253,7 @@ export function createFormControl<
   };
   let _activeSubmitCount = 0;
   let _submitEpoch = 0;
+  let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
@@ -367,14 +368,28 @@ export function createFormControl<
     }
   };
 
-  const _updateDirtyFields = () => {
-    _formState.dirtyFields = getDirtyFields(
+  const _getNextDirtyFields = () => {
+    const nextDirtyFields = getDirtyFields(
       _defaultValues,
       _formValues,
       undefined,
       _fields,
       _names.array,
-    ) as typeof _formState.dirtyFields;
+    );
+
+    for (const name of _names.mount) {
+      isUndefined(get(_defaultValues, name)) &&
+        !_names.array.has(name) &&
+        !isNameInFieldArray(_names.array, name) &&
+        !get(_formState.dirtyFields, name) &&
+        unset(nextDirtyFields, name);
+    }
+
+    return nextDirtyFields as typeof _formState.dirtyFields;
+  };
+
+  const _updateDirtyFields = () => {
+    _formState.dirtyFields = _getNextDirtyFields();
   };
 
   const _bumpFieldArrayVersion = (name: InternalFieldName) => {
@@ -735,13 +750,7 @@ export function createFormControl<
         ) {
           _dirtyFieldsStale = false;
 
-          const nextDirtyFields = getDirtyFields(
-            _defaultValues,
-            _formValues,
-            undefined,
-            _fields,
-            _names.array,
-          );
+          const nextDirtyFields = _getNextDirtyFields();
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;
@@ -829,11 +838,29 @@ export function createFormControl<
     onlyCheckValid?: boolean,
   ) => {
     _updateIsValidating(name, true);
+    const names =
+      name && name.some((fieldName) => _names.array.has(fieldName))
+        ? new Set(
+            [
+              ...name,
+              ...[..._names.mount].filter(
+                (fieldName) =>
+                  get(_fields, fieldName) &&
+                  name.some(
+                    (arrayName) =>
+                      _names.array.has(arrayName) &&
+                      fieldName.startsWith(`${arrayName}.`),
+                  ),
+              ),
+            ].sort(),
+          )
+        : name || _names.mount;
+
     return await _options.resolver!(
       _formValues,
       _options.context,
       getResolverOptions(
-        name || _names.mount,
+        names,
         _fields,
         _options.criteriaMode,
         _options.shouldUseNativeValidation && !onlyCheckValid,
@@ -886,7 +913,9 @@ export function createFormControl<
           : (error && (error.type || error.message)) ||
               Array.isArray(error) ||
               (isObject(error) &&
-                (hasNestedFields || isObject(get(_formValues, name))))
+                (hasNestedFields ||
+                  _names.array.has(name) ||
+                  isObject(get(_formValues, name))))
             ? set(_formState.errors, name, error)
             : unset(_formState.errors, name);
       }
@@ -2534,12 +2563,14 @@ export function createFormControl<
           }
         }
 
-        if (resetVersion === _versions.reset) {
+        if (submitEpoch === _submitEpoch) {
           _subjects.state.next({
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
-              isEmptyObject(_formState.errors) && !onValidFailed,
+              isEmptyObject(_formState.errors) &&
+              resetVersion >= _errorsClearedVersion &&
+              !onValidFailed,
             submitCount: _formState.submitCount + 1,
             errors: _formState.errors,
           });
@@ -2823,6 +2854,9 @@ export function createFormControl<
     _dirtyFieldsStale = false;
 
     if (!keepStateOptions.keepErrors) {
+      if (!isEmptyObject(_formState.errors)) {
+        _errorsClearedVersion = _versions.reset;
+      }
       clearCustomValidity(fieldRefs);
       _formState.errors = {};
     }

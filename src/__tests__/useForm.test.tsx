@@ -5058,4 +5058,125 @@ describe('useForm', () => {
     rerender(<App values={{ firstName: 'foo' }} />);
     expect(screen.getByLabelText('firstName')).toHaveValue('foo');
   });
+
+  it('fill untouched fields when the user types while async defaultValues load', async () => {
+    let resolve: (values: { a: string; b: string }) => void = noop;
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        formState: { dirtyFields },
+      } = useForm({
+        defaultValues: () =>
+          new Promise<{ a: string; b: string }>((done) => {
+            resolve = done;
+          }),
+        resetOptions: { keepDirtyValues: true },
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          <input aria-label="a" {...register('a')} />
+          <input aria-label="b" {...register('b')} />
+          <p>{Object.keys(dirtyFields).join()}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('a'), {
+      target: { value: 'typed' },
+    });
+
+    expect(screen.getByText('a')).toBeVisible();
+
+    await act(async () => resolve({ a: 'server a', b: 'server b' }));
+
+    expect(screen.getByLabelText('b')).toHaveValue('server b');
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ a: 'typed', b: 'server b' }),
+    );
+  });
+
+  it.each([
+    ['no defaultValues', undefined],
+    ['defaultValues for some fields', { a: '' }],
+  ])(
+    'fill untouched fields when the user types before values arrive with %s',
+    (_, defaultValues) => {
+      const App = ({ values }: { values?: { a: string; b: string } }) => {
+        const {
+          register,
+          formState: { dirtyFields },
+        } = useForm<{ a: string; b: string }>({
+          defaultValues,
+          values,
+          resetOptions: { keepDirtyValues: true },
+        });
+
+        return (
+          <form>
+            <input aria-label="a" {...register('a')} />
+            <input aria-label="b" {...register('b')} />
+            <p>{Object.keys(dirtyFields).join()}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App />);
+
+      fireEvent.change(screen.getByLabelText('a'), {
+        target: { value: 'typed' },
+      });
+
+      expect(screen.getByText('a')).toBeVisible();
+
+      rerender(<App values={{ a: 'server a', b: 'server b' }} />);
+
+      expect(screen.getByLabelText('a')).toHaveValue('typed');
+      expect(screen.getByLabelText('b')).toHaveValue('server b');
+    },
+  );
+
+  it('fill an untouched field without a default value after another field is typed in and cleared', () => {
+    const App = ({ values }: { values?: { a: string; b: string } }) => {
+      const {
+        register,
+        formState: { dirtyFields },
+      } = useForm<{ a: string; b: string }>({
+        defaultValues: { a: '' },
+        values,
+        resetOptions: { keepDirtyValues: true },
+      });
+
+      return (
+        <form>
+          <input aria-label="a" {...register('a')} />
+          <input aria-label="b" {...register('b')} />
+          <p>dirty: {Object.keys(dirtyFields).join()}</p>
+        </form>
+      );
+    };
+
+    const { rerender } = render(<App />);
+    const input = screen.getByLabelText('a');
+
+    fireEvent.change(input, { target: { value: 'typed' } });
+    expect(screen.getByText('dirty: a')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByText('dirty:')).toBeVisible();
+
+    rerender(<App values={{ a: 'server a', b: 'server b' }} />);
+
+    expect(input).toHaveValue('server a');
+    expect(screen.getByLabelText('b')).toHaveValue('server b');
+  });
 });

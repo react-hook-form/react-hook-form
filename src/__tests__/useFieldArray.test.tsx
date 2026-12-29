@@ -14,6 +14,7 @@ import type {
   Control,
   FieldValues,
   KeepStateOptions,
+  ResolverOptions,
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
@@ -27,6 +28,7 @@ import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+import get from '../utils/get';
 import noop from '../utils/noop';
 
 let i = 0;
@@ -1052,6 +1054,78 @@ describe('useFieldArray', () => {
         ).toBeInTheDocument(),
       );
     });
+
+    it.each(['append', 'remove'] as const)(
+      'keep the root error under root after %s when a row also has an error',
+      async (action) => {
+        type FormValues = {
+          test: { value: string }[];
+        };
+
+        let resolverFields: ResolverOptions<FormValues>['fields'] = {};
+        let resolverNames: ResolverOptions<FormValues>['names'] = [];
+
+        const { result } = renderHook(() => {
+          const { control, register, handleSubmit, formState } =
+            useForm<FormValues>({
+              defaultValues: { test: [{ value: '' }, { value: '' }] },
+              resolver: async (data, _context, { names = [], fields }) => {
+                resolverFields = fields;
+                resolverNames = names;
+                const rowErrors = Object.fromEntries(
+                  data.test.map((_, index) => [
+                    index,
+                    { value: { type: 'min', message: 'Too short' } },
+                  ]),
+                );
+                const rootError = { type: 'min', message: 'Not enough items' };
+
+                return {
+                  values: {},
+                  errors: {
+                    test: names.some((name) => name.startsWith('test.'))
+                      ? { ...rowErrors, root: rootError }
+                      : { ...rowErrors, ...rootError },
+                  } as ResolverResult<FormValues>['errors'],
+                };
+              },
+            });
+          const { fields, append, remove } = useFieldArray({
+            control,
+            name: 'test',
+          });
+          fields.forEach((_, index) => register(`test.${index}.value`));
+
+          return { append, remove, handleSubmit, errors: formState.errors };
+        });
+
+        await act(async () => {
+          await result.current.handleSubmit(noop)();
+        });
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+
+        await act(async () => {
+          action === 'append'
+            ? result.current.append({ value: '' })
+            : result.current.remove(0);
+        });
+
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+        expect(result.current.errors.test?.[0]?.value?.message).toBe(
+          'Too short',
+        );
+        expect(get(resolverFields, 'test.0.value')?.name).toBe('test.0.value');
+        expect(resolverNames).toEqual(
+          action === 'append'
+            ? ['test', 'test.0.value', 'test.1.value', 'test.2.value']
+            : ['test', 'test.0.value'],
+        );
+      },
+    );
 
     describe('with resolver row errors after array operations', () => {
       type FormValues = {

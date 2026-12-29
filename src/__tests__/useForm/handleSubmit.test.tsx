@@ -201,6 +201,149 @@ describe('handleSubmit', () => {
     },
   );
 
+  it.each([
+    ['resolves', true],
+    ['rejects', false],
+  ])(
+    'should publish the submit result when onValid %s after a values prop update',
+    async (_, isSubmitSuccessful) => {
+      let resolve!: () => void;
+      let reject!: (reason: Error) => void;
+      const { result, rerender } = renderHook(
+        (values: TestFormValues) => useFormWithSubmitState({ values }),
+        { initialProps: { test: 'before' } },
+      );
+      let submission!: Promise<void>;
+
+      await act(async () => {
+        submission = result.current.methods.handleSubmit(
+          () =>
+            new Promise<void>((res, rej) => {
+              resolve = res;
+              reject = rej;
+            }),
+        )();
+      });
+      rerender({ test: 'after' });
+
+      await act(async () => {
+        isSubmitSuccessful ? resolve() : reject(new Error('failed'));
+        await Promise.allSettled([submission]);
+      });
+
+      expect(result.current.state).toEqual({
+        isSubmitting: false,
+        isSubmitted: true,
+        isSubmitSuccessful,
+        submitCount: 1,
+        errors: {},
+      });
+    },
+  );
+
+  it('should not report a successful submit when onValid sets an error before a values prop update', async () => {
+    let resolve!: () => void;
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) => useFormWithSubmitState({ values }),
+      { initialProps: { test: 'before' } },
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(() => {
+        result.current.methods.setError('test', { type: 'server' });
+        return new Promise<void>((res) => (resolve = res));
+      })();
+    });
+    rerender({ test: 'after' });
+
+    await act(async () => {
+      resolve();
+      await submission;
+    });
+
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
+  it.each([
+    ['first', [0, 1]],
+    ['last', [1, 0]],
+  ])(
+    'should keep the result of each overlapping submission when the one with cleared errors ends %s',
+    async (_, order) => {
+      const resolvers: (() => void)[] = [];
+      const { result, rerender } = renderHook(
+        (values: TestFormValues) => useFormWithSubmitState({ values }),
+        { initialProps: { test: 'before' } },
+      );
+      const submit = (onValid: () => void) =>
+        act(async () => {
+          result.current.methods.handleSubmit(() => {
+            onValid();
+            return new Promise<void>((resolve) => resolvers.push(resolve));
+          })();
+        });
+
+      await submit(() =>
+        result.current.methods.setError('test', { type: 'server' }),
+      );
+      rerender({ test: 'after' });
+      await submit(noop);
+
+      for (const [index, submission] of order.entries()) {
+        await act(async () => resolvers[submission]());
+
+        expect(result.current.state).toEqual({
+          isSubmitting: index === 0,
+          isSubmitted: true,
+          isSubmitSuccessful: submission === 1,
+          submitCount: index + 1,
+          errors: {},
+        });
+      }
+    },
+  );
+
+  it('should not report a successful submit when the values prop updates during onInvalid', async () => {
+    let resolveInvalid!: () => void;
+    const { result, rerender } = renderHook(
+      (values: TestFormValues) => {
+        const form = useFormWithSubmitState({ values });
+        form.methods.register('test', { required: true });
+        return form;
+      },
+      { initialProps: { test: '' } },
+    );
+    let submission!: Promise<void>;
+
+    await act(async () => {
+      submission = result.current.methods.handleSubmit(
+        noop,
+        () => new Promise<void>((resolve) => (resolveInvalid = resolve)),
+      )();
+    });
+    rerender({ test: 'after' });
+
+    await act(async () => {
+      resolveInvalid();
+      await submission;
+    });
+
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
   it('should keep isSubmitting for a newer submission when an older one ends after a values prop update', async () => {
     const resolvers: (() => void)[] = [];
     const onValid = () =>
