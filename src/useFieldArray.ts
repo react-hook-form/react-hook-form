@@ -402,7 +402,7 @@ export function useFieldArray<
     setFields([...updatedFieldArrayValues]);
     control._setFieldArray(name, updatedFieldArrayValues, updateAt, {
       argA: index,
-      argB: fillEmptyArray(value),
+      argB: undefined,
     });
   };
 
