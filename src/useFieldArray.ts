@@ -335,7 +335,7 @@ export function useFieldArray<
   };
 
   const swap = (indexA: number, indexB: number) => {
-    if (disabled) {
+    if (disabled || indexA < 0 || indexB < 0) {
       return;
     }
 
