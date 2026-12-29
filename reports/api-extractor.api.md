@@ -509,6 +509,7 @@ export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
         shouldFocus: boolean;
     }) => void;
     clearErrors: () => void;
+    setValues: (value: T | ((value: T) => T), options?: SetValueConfig) => void;
     trigger: (options?: TriggerConfig) => Promise<boolean>;
     resetField: (options?: ResetFieldConfig<SelectionLeafValues<T>, SelectionLeafName<T>>) => void;
     setFocus: (options?: SetFocusOptions) => void;
@@ -1283,8 +1284,8 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 //
 // src/types/form.ts:600:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
 // src/types/form.ts:976:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:133:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:159:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:134:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:160:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
