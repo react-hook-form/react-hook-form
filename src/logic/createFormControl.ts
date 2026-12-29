@@ -2690,6 +2690,8 @@ export function createFormControl<
     if (!keepStateOptions.keepValues) {
       if (keepStateOptions.keepDirtyValues) {
         const fieldsToCheck = new Set([
+          // An array without rules has no registered root once its rows are gone.
+          ...fieldArrayNames,
           ..._names.mount,
           ...collectDirtyFieldNames(
             getDirtyFields(
@@ -2705,10 +2707,12 @@ export function createFormControl<
         for (const fieldName of fieldsToCheck) {
           const isDirty = get(_formState.dirtyFields, fieldName);
           const existingValue = get(_formValues, fieldName);
+          const isFieldArray = fieldArrayNames.has(fieldName);
           if (
-            fieldArrayNames.has(fieldName) &&
-            Array.isArray(existingValue) &&
-            existingValue.length
+            isFieldArray &&
+            (!isDirty ||
+              retainedArrays.has(fieldName) ||
+              (Array.isArray(existingValue) && existingValue.length))
           ) {
             continue;
           }
@@ -2722,6 +2726,7 @@ export function createFormControl<
             (!isUndefined(existingValue) || has(_formValues, fieldName))
           ) {
             set(values, fieldName, existingValue);
+            isFieldArray && retainedArrays.add(fieldName);
           } else if (
             !isDirty &&
             (!isUndefined(newValue) || has(values, fieldName))

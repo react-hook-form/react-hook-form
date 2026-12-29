@@ -4910,17 +4910,28 @@ describe('reset', () => {
     it.each([
       { remove: 1, incoming: items, expected: [a, c] },
       { remove: undefined, incoming: items, expected: [] },
+      { remove: undefined, incoming: [d], expected: [] },
+      {
+        remove: undefined,
+        incoming: [...items, d],
+        expected: [d],
+        rules: { maxLength: 5 },
+      },
       { remove: 2, incoming: [a, b, c, d], expected: [a, b, d] },
       { remove: 2, incoming: [a, b, d], expected: [a, b, d] },
       { remove: 1, incoming: [a, c, d], expected: [a, c, d] },
     ])(
       'preserves the correct rows for %j',
-      ({ remove, incoming, expected }) => {
+      ({ remove, incoming, expected, rules }) => {
         const { result } = renderHook(() => {
           const form = useForm<Values>({
             defaultValues: { title: 'old', items },
           });
-          const array = useFieldArray({ control: form.control, name: 'items' });
+          const array = useFieldArray({
+            control: form.control,
+            name: 'items',
+            rules,
+          });
           return { form, array, dirtyFields: form.formState.dirtyFields };
         });
 
@@ -5745,9 +5756,13 @@ describe('reset', () => {
     const newDefaults = { items: [{ name: 'server' }] };
     const arrayRules = { minLength: 2 };
 
-    const renderItems = (items: Row[], rules?: typeof arrayRules) => {
+    const renderItems = (
+      items: Row[],
+      rules?: typeof arrayRules,
+      shouldUnregister = false,
+    ) => {
       const { result } = renderHook(() => {
-        const form = useForm({ defaultValues: { items } });
+        const form = useForm({ defaultValues: { items }, shouldUnregister });
         const { errors, dirtyFields } = form.formState;
         return { ...form, errors, dirtyFields };
       });
@@ -5850,10 +5865,16 @@ describe('reset', () => {
       expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
     });
 
-    it.each([[[]], [null]])(
-      'keep an array with rules cleared to %p after reset with keepDirtyValues',
-      (cleared) => {
-        const result = renderItems(twoRows, arrayRules);
+    it.each([
+      { cleared: [], rules: arrayRules, shouldUnregister: false },
+      { cleared: null, rules: arrayRules, shouldUnregister: false },
+      { cleared: [], rules: undefined, shouldUnregister: false },
+      { cleared: null, rules: undefined, shouldUnregister: false },
+      { cleared: null, rules: undefined, shouldUnregister: true },
+    ])(
+      'keep a cleared array after reset with keepDirtyValues (%j)',
+      ({ cleared, rules, shouldUnregister }) => {
+        const result = renderItems(twoRows, rules, shouldUnregister);
 
         act(() =>
           result.current.setValue('items', cleared as unknown as Row[], {
