@@ -1004,6 +1004,43 @@ describe('useFieldArray dirtyFields isolation', () => {
     expect(result.current.dirtyFields).toEqual({ items: [{ value: true }] });
   });
 
+  it.each(['validate', 'resolver'] as const)(
+    'keep an appended row dirty when the async %s of another field ends',
+    async (type) => {
+      const { result } = renderHook(() => {
+        const { register, control, formState } = useForm<{
+          name: string;
+          items: { value: string }[];
+        }>({
+          mode: 'onChange',
+          defaultValues: { name: 'John', items: [] },
+          ...(type === 'resolver' && {
+            resolver: async (values) => ({ values, errors: {} }),
+          }),
+        });
+        const { append } = useFieldArray({ control, name: 'items' });
+        const { onChange } = register('name', {
+          ...(type === 'validate' && { validate: async () => true }),
+        });
+
+        return { onChange, append, dirtyFields: formState.dirtyFields };
+      });
+
+      await act(async () => {
+        const pending = result.current.onChange({
+          target: { name: 'name', value: 'Jane' },
+        });
+        result.current.append({ value: 'new' });
+        await pending;
+      });
+
+      expect(result.current.dirtyFields).toEqual({
+        name: true,
+        items: [{ value: true }],
+      });
+    },
+  );
+
   it('mark a row appended without values dirty after the next change', async () => {
     let dirtyResult = {};
     const Component = () => {
