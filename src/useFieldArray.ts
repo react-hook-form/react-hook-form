@@ -386,7 +386,7 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    if (disabled) {
+    if (disabled || index < 0) {
       return;
     }
     value = mapItems(scope, value, true, control._getFieldArray(name)[index]);

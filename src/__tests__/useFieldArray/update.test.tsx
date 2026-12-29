@@ -985,4 +985,94 @@ describe('update', () => {
       expect(touchedFields.test?.[0]).toBeUndefined();
     });
   });
+
+  describe('negative index', () => {
+    it('leaves fields, values, and dirty state untouched when index is negative', () => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+        });
+        return {
+          form,
+          isDirty: form.formState.isDirty,
+          dirtyFields: form.formState.dirtyFields,
+          ...useFieldArray({ control: form.control, name: 'test' }),
+        };
+      });
+      const initialIds = result.current.fields.map((field) => field.id);
+
+      act(() => result.current.update(-1, { value: 'ghost' }));
+
+      const values = result.current.form.getValues('test');
+      expect(result.current.fields.map((field) => field.id)).toEqual(
+        initialIds,
+      );
+      expect(result.current.fields.map((field) => field.value)).toEqual([
+        'a',
+        'b',
+      ]);
+      expect(values).toEqual([{ value: 'a' }, { value: 'b' }]);
+      expect(Object.prototype.hasOwnProperty.call(values, '-1')).toBe(false);
+      expect(result.current.isDirty).toBe(false);
+      expect(result.current.dirtyFields).toStrictEqual({});
+    });
+
+    it('keeps existing row state and submitted values untouched when index is negative', async () => {
+      const onSubmit = jest.fn();
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+        });
+        return {
+          form,
+          errors: form.formState.errors,
+          touchedFields: form.formState.touchedFields,
+          ...useFieldArray({ control: form.control, name: 'test' }),
+        };
+      });
+
+      act(() => {
+        result.current.form.setValue('test.0.value', 'edited', {
+          shouldTouch: true,
+        });
+        result.current.form.setError('test.0.value', {
+          type: 'manual',
+          message: 'err',
+        });
+      });
+
+      act(() => result.current.update(-1, { value: 'ghost' }));
+
+      const values = result.current.form.getValues('test');
+      expect(values[0].value).toBe('edited');
+      expect(Object.prototype.hasOwnProperty.call(values, '-1')).toBe(false);
+      expect(result.current.errors.test?.[0]?.value?.type).toBe('manual');
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          result.current.errors.test ?? [],
+          '-1',
+        ),
+      ).toBe(false);
+      expect(result.current.touchedFields.test?.[0]?.value).toBe(true);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          result.current.touchedFields.test ?? [],
+          '-1',
+        ),
+      ).toBe(false);
+
+      await act(async () => {
+        result.current.form.clearErrors();
+        await result.current.form.handleSubmit(onSubmit)();
+      });
+
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          onSubmit.mock.calls[0][0].test,
+          '-1',
+        ),
+      ).toBe(false);
+    });
+  });
 });
