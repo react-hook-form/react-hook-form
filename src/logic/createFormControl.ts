@@ -837,11 +837,29 @@ export function createFormControl<
     onlyCheckValid?: boolean,
   ) => {
     _updateIsValidating(name, true);
+    const names =
+      name && name.some((fieldName) => _names.array.has(fieldName))
+        ? new Set(
+            [
+              ...name,
+              ...[..._names.mount].filter(
+                (fieldName) =>
+                  get(_fields, fieldName) &&
+                  name.some(
+                    (arrayName) =>
+                      _names.array.has(arrayName) &&
+                      fieldName.startsWith(`${arrayName}.`),
+                  ),
+              ),
+            ].sort(),
+          )
+        : name || _names.mount;
+
     return await _options.resolver!(
       _formValues,
       _options.context,
       getResolverOptions(
-        name || _names.mount,
+        names,
         _fields,
         _options.criteriaMode,
         _options.shouldUseNativeValidation && !onlyCheckValid,
@@ -894,7 +912,9 @@ export function createFormControl<
           : (error && (error.type || error.message)) ||
               Array.isArray(error) ||
               (isObject(error) &&
-                (hasNestedFields || isObject(get(_formValues, name))))
+                (hasNestedFields ||
+                  _names.array.has(name) ||
+                  isObject(get(_formValues, name))))
             ? set(_formState.errors, name, error)
             : unset(_formState.errors, name);
       }
