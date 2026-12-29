@@ -2991,7 +2991,7 @@ export function createFormControl<
 
       if (fieldRef.focus) {
         setTimeout(() => {
-          fieldRef.focus();
+          fieldRef.focus && fieldRef.focus();
           options.shouldSelect &&
             isFunction(fieldRef.select) &&
             fieldRef.select();
