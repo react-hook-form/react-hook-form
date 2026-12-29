@@ -263,6 +263,261 @@ describe('handleSubmit', () => {
     expect(result.current.state.isSubmitting).toBe(false);
   });
 
+  it('should keep isSubmitting true when a later concurrent submit resolves before an earlier one', async () => {
+    const resolvers: (() => void)[] = [];
+    const onValid = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({ defaultValues: { test: 'Ada' } }),
+    );
+    let firstSubmit!: Promise<void>;
+    let secondSubmit!: Promise<void>;
+
+    act(() => {
+      firstSubmit = result.current.methods.handleSubmit(onValid)();
+      secondSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolvers[1]();
+      await secondSubmit;
+    });
+
+    expect(result.current.state.submitCount).toBe(1);
+    expect(result.current.state.isSubmitSuccessful).toBe(true);
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolvers[0]();
+      await firstSubmit;
+    });
+
+    expect(result.current.state.isSubmitting).toBe(false);
+    expect(result.current.state.submitCount).toBe(2);
+    expect(result.current.state.isSubmitSuccessful).toBe(true);
+  });
+
+  it('should keep isSubmitting true when a later concurrent submit rejects before an earlier one resolves', async () => {
+    const deferreds: {
+      resolve: () => void;
+      reject: (error: Error) => void;
+    }[] = [];
+    const onValid = jest.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          deferreds.push({ resolve, reject });
+        }),
+    );
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({ defaultValues: { test: 'Ada' } }),
+    );
+    let firstSubmit!: Promise<void>;
+    let secondSubmit!: Promise<void>;
+
+    act(() => {
+      firstSubmit = result.current.methods.handleSubmit(onValid)();
+      secondSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+    await waitFor(() => expect(deferreds).toHaveLength(2));
+
+    const failure = new Error('submit2 failed');
+    let caughtError: unknown;
+    await act(async () => {
+      deferreds[1].reject(failure);
+      try {
+        await secondSubmit;
+      } catch (error) {
+        caughtError = error;
+      }
+    });
+
+    expect(caughtError).toBe(failure);
+    expect(result.current.state.submitCount).toBe(1);
+    expect(result.current.state.isSubmitSuccessful).toBe(false);
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      deferreds[0].resolve();
+      await firstSubmit;
+    });
+
+    expect(result.current.state.isSubmitSuccessful).toBe(true);
+    expect(result.current.state.submitCount).toBe(2);
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
+  it('should keep isSubmitting true when a later concurrent submit fails resolver validation while an earlier submit is pending', async () => {
+    let call = 0;
+    let resolveOnValid!: () => void;
+    const onValid = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveOnValid = resolve;
+        }),
+    );
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({
+        defaultValues: { test: 'Ada' },
+        resolver: async (values) => {
+          call += 1;
+          if (call === 1) {
+            return { values, errors: {} };
+          }
+          return {
+            values: {},
+            errors: { test: { type: 'manual', message: 'bad' } },
+          };
+        },
+      }),
+    );
+    let firstSubmit!: Promise<void>;
+
+    act(() => {
+      firstSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+    await waitFor(() => expect(onValid).toHaveBeenCalledTimes(1));
+
+    let secondSubmit!: Promise<void>;
+    act(() => {
+      secondSubmit = result.current.methods.handleSubmit(onValid)();
+    });
+    await act(async () => {
+      await secondSubmit;
+    });
+
+    expect(result.current.state.submitCount).toBe(1);
+    expect(result.current.state.isSubmitSuccessful).toBe(false);
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    await act(async () => {
+      resolveOnValid();
+      await firstSubmit;
+    });
+
+    expect(result.current.state.submitCount).toBe(2);
+    expect(result.current.state.isSubmitSuccessful).toBe(false);
+    expect(result.current.state.isSubmitting).toBe(false);
+  });
+
+  it('should keep isSubmitting true when a later concurrent onInvalid throws while an earlier submit is pending', async () => {
+    const deferreds: {
+      resolve: () => void;
+      reject: (error: Error) => void;
+    }[] = [];
+    const onValid = jest.fn();
+    const onInvalid = jest.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          deferreds.push({ resolve, reject });
+        }),
+    );
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({ defaultValues: { test: '' } }),
+    );
+    result.current.methods.register('test', { required: true });
+
+    let firstSubmit!: Promise<void>;
+    let secondSubmit!: Promise<void>;
+    act(() => {
+      firstSubmit = result.current.methods.handleSubmit(onValid, onInvalid)();
+      secondSubmit = result.current.methods.handleSubmit(onValid, onInvalid)();
+    });
+    await waitFor(() => expect(deferreds).toHaveLength(2));
+    expect(onValid).not.toHaveBeenCalled();
+    expect(result.current.state.isSubmitting).toBe(true);
+
+    const failure = new Error('onInvalid2 failed');
+    let caughtError: unknown;
+    await act(async () => {
+      deferreds[1].reject(failure);
+      try {
+        await secondSubmit;
+      } catch (error) {
+        caughtError = error;
+      }
+    });
+
+    expect(caughtError).toBe(failure);
+    expect(result.current.state.isSubmitting).toBe(true);
+    expect(result.current.state.isSubmitted).toBe(false);
+    expect(result.current.state.isSubmitSuccessful).toBe(false);
+    expect(result.current.state.submitCount).toBe(0);
+
+    await act(async () => {
+      deferreds[0].resolve();
+      await firstSubmit;
+    });
+
+    expect(result.current.state.isSubmitting).toBe(false);
+    expect(result.current.state.isSubmitted).toBe(true);
+    expect(result.current.state.isSubmitSuccessful).toBe(false);
+    expect(result.current.state.submitCount).toBe(1);
+  });
+
+  it('should abort handleSubmit and preserve a new submission when reset runs synchronously inside an isSubmitting subscriber', async () => {
+    const firstOnValid = jest.fn();
+    let resolveSecond!: () => void;
+    const secondOnValid = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSecond = resolve;
+        }),
+    );
+    const { result } = renderHook(() =>
+      useFormWithSubmitState({ defaultValues: { test: 'before' } }),
+    );
+    let didReset = false;
+    let secondSubmit!: Promise<void>;
+    const unsubscribe = result.current.methods.subscribe({
+      formState: { isSubmitting: true },
+      callback: ({ isSubmitting }) => {
+        if (isSubmitting && !didReset) {
+          didReset = true;
+          result.current.methods.reset({ test: 'after' });
+          secondSubmit = result.current.methods.handleSubmit(secondOnValid)();
+        }
+      },
+    });
+
+    try {
+      await act(async () => {
+        await result.current.methods.handleSubmit(firstOnValid)();
+      });
+      await waitFor(() => expect(secondOnValid).toHaveBeenCalledTimes(1));
+
+      expect(didReset).toBe(true);
+      expect(firstOnValid).not.toHaveBeenCalled();
+      expect(secondOnValid.mock.calls[0][0]).toEqual({ test: 'after' });
+      expect(result.current.state).toEqual({
+        ...exceptionalSubmitState,
+        isSubmitting: true,
+        errors: {},
+      });
+      expect(result.current.methods.getValues()).toEqual({ test: 'after' });
+
+      await act(async () => {
+        resolveSecond();
+        await secondSubmit;
+      });
+
+      expect(result.current.state).toEqual({
+        isSubmitting: false,
+        isSubmitted: true,
+        isSubmitSuccessful: true,
+        submitCount: 1,
+        errors: {},
+      });
+    } finally {
+      unsubscribe();
+    }
+  });
+
   it('should keep isSubmitting when the reset values callback throws', async () => {
     let resolve!: () => void;
     const { result } = renderHook(() => useFormWithSubmitState());
