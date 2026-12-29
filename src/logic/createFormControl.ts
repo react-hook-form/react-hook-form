@@ -2550,7 +2550,9 @@ export function createFormControl<
           }
         }
 
-        if (isEmptyObject(_formState.errors)) {
+        const isValidSubmission = isEmptyObject(_formState.errors);
+
+        if (isValidSubmission) {
           _subjects.state.next({
             errors: {},
           });
@@ -2576,6 +2578,7 @@ export function createFormControl<
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
+              isValidSubmission &&
               isEmptyObject(_formState.errors) &&
               resetVersion >= _errorsClearedVersion &&
               !onValidFailed,
