@@ -504,6 +504,53 @@ describe('register', () => {
     );
   });
 
+  it('should use the picked radio after the selected option is removed', async () => {
+    let output: unknown;
+
+    function Component() {
+      const { register, handleSubmit } = useForm({
+        defaultValues: { delivery: 'express' },
+      });
+      const [options, setOptions] = React.useState([
+        'standard',
+        'pickup',
+        'express',
+      ]);
+
+      return (
+        <form onSubmit={handleSubmit((data) => (output = data))}>
+          {options.map((option) => (
+            <input
+              key={option}
+              {...register('delivery')}
+              type="radio"
+              value={option}
+              aria-label={option}
+            />
+          ))}
+          <button type="button" onClick={() => setOptions(options.slice(0, 2))}>
+            Remove express
+          </button>
+          <button>Submit</button>
+        </form>
+      );
+    }
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove express' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'standard' }));
+    fireEvent.blur(screen.getByRole('radio', { name: 'standard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(output).toEqual({ delivery: 'standard' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'pickup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(output).toEqual({ delivery: 'pickup' }));
+  });
+
   describe('when defaultValue is provided', () => {
     it('check checkbox by default when value matches', async () => {
       type FormValues = Partial<{
