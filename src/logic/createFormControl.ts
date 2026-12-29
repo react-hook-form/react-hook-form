@@ -1848,10 +1848,10 @@ export function createFormControl<
               | FieldPath<TFieldValues>[],
           );
 
-        if ('isDirty' in fieldState) {
+        if (!isUndefined(fieldState.isDirty)) {
           fieldState.isDirty = _formState.isDirty;
         }
-        if ('dirtyFields' in fieldState) {
+        if (!isUndefined(fieldState.dirtyFields)) {
           fieldState.dirtyFields = _formState.dirtyFields;
         }
 
