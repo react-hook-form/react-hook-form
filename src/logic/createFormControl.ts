@@ -126,6 +126,15 @@ export const defaultOptions = {
   shouldFocusError: true,
 } as const;
 
+const withDefaultOptions = <T extends UseFormProps<any, any, any>>(
+  options: T,
+) => ({
+  ...options,
+  mode: options.mode ?? defaultOptions.mode,
+  reValidateMode: options.reValidateMode ?? defaultOptions.reValidateMode,
+  shouldFocusError: options.shouldFocusError ?? defaultOptions.shouldFocusError,
+});
+
 const replaceDirtyFieldsInPlace = (
   dirtyFields: Record<string, unknown>,
   nextDirtyFields: Record<string, unknown>,
@@ -166,10 +175,7 @@ export function createFormControl<
     'formState'
   >;
 } {
-  let _options = {
-    ...defaultOptions,
-    ...props,
-  };
+  let _options = withDefaultOptions(props);
   let _formState: FormState<TFieldValues> & {
     values?: TFieldValues;
     name?: string;
@@ -3110,10 +3116,10 @@ export function createFormControl<
         return _options;
       },
       set _options(value) {
-        _options = {
+        _options = withDefaultOptions({
           ..._options,
           ...value,
-        };
+        });
         _validationModeBeforeSubmit = getValidationModes(_options.mode);
         _validationModeAfterSubmit = getValidationModes(
           _options.reValidateMode,
