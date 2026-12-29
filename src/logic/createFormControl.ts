@@ -253,6 +253,7 @@ export function createFormControl<
   };
   let _activeSubmitCount = 0;
   let _submitEpoch = 0;
+  let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
@@ -2534,12 +2535,14 @@ export function createFormControl<
           }
         }
 
-        if (resetVersion === _versions.reset) {
+        if (submitEpoch === _submitEpoch) {
           _subjects.state.next({
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
-              isEmptyObject(_formState.errors) && !onValidFailed,
+              isEmptyObject(_formState.errors) &&
+              resetVersion >= _errorsClearedVersion &&
+              !onValidFailed,
             submitCount: _formState.submitCount + 1,
             errors: _formState.errors,
           });
@@ -2823,6 +2826,9 @@ export function createFormControl<
     _dirtyFieldsStale = false;
 
     if (!keepStateOptions.keepErrors) {
+      if (!isEmptyObject(_formState.errors)) {
+        _errorsClearedVersion = _versions.reset;
+      }
       clearCustomValidity(fieldRefs);
       _formState.errors = {};
     }
