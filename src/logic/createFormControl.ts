@@ -1847,6 +1847,14 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
+
+        if ('isDirty' in fieldState) {
+          fieldState.isDirty = _formState.isDirty;
+        }
+        if ('dirtyFields' in fieldState) {
+          fieldState.dirtyFields = _formState.dirtyFields;
+        }
+
         shouldRenderByError(name, isValid, error, fieldState);
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
