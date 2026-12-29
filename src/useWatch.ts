@@ -248,7 +248,9 @@ export function useWatch<TFieldValues extends FieldValues>(
   const _refreshValue = React.useRef(refreshValue);
   _refreshValue.current = refreshValue;
   const _getCurrentOutput = React.useRef(getCurrentOutput);
-  _getCurrentOutput.current = getCurrentOutput;
+  // On disable, cleanup must snapshot the displayed value even if this
+  // render also switched to a different name or control.
+  _getCurrentOutput.current = disabled ? () => value : getCurrentOutput;
 
   useIsomorphicLayoutEffect(() => {
     if (
