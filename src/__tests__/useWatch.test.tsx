@@ -1184,6 +1184,24 @@ describe('useWatch', () => {
       expect(result.current).toBe('field2 default');
     });
 
+    it('reads the new field when re-enabled after changing name and disabling together', () => {
+      const { result, rerender } = renderHook(
+        ({ name, disabled }: { name: 'home' | 'work'; disabled: boolean }) => {
+          const { control } = useForm({
+            defaultValues: { home: 'London', work: 'Paris' },
+          });
+          return useWatch({ control, name, disabled });
+        },
+        { initialProps: { name: 'home', disabled: false } },
+      );
+
+      rerender({ name: 'work', disabled: true });
+      expect(result.current).toBe('London');
+
+      rerender({ name: 'work', disabled: false });
+      expect(result.current).toBe('Paris');
+    });
+
     it('return the new field value synchronously on the same render even when that value is null', () => {
       type FormValues = {
         a: string;
