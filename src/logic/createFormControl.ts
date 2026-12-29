@@ -657,7 +657,15 @@ export function createFormControl<
           }
         }
       } else {
-        setFieldValue(name, defaultValue);
+        setFieldValue(
+          name,
+          defaultValue,
+          {},
+          false,
+          false,
+          false,
+          defaultValue,
+        );
       }
 
       if (_state.mount && !_state.action) {
@@ -1204,6 +1212,12 @@ export function createFormControl<
       ),
     );
 
+  const clearStaleValidity = (name: InternalFieldName) =>
+    _options.shouldUseNativeValidation &&
+    (get(_formState.errors, name) ||
+      Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name)) &&
+    clearCustomValidity(_fields, [name]);
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1211,6 +1225,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1221,6 +1236,11 @@ export function createFormControl<
       if (fieldReference) {
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
+
+        _options.shouldUseNativeValidation &&
+          !options.shouldValidate &&
+          !deepEqual(previousValue, get(_formValues, name)) &&
+          clearStaleValidity(name);
 
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
@@ -1326,6 +1346,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1333,6 +1354,9 @@ export function createFormControl<
       }
       const fieldValue = value[fieldKey];
       const fieldName = name + '.' + fieldKey;
+      const previousFieldValue = (previousValue as FieldValues | undefined)?.[
+        fieldKey
+      ];
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
       if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
@@ -1350,6 +1374,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         setFieldValue(
           fieldName,
@@ -1358,6 +1383,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         continue;
       }
@@ -1373,6 +1399,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           )
         : setFieldValue(
             fieldName,
@@ -1381,6 +1408,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           );
     }
   };
@@ -1514,6 +1542,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
       } else {
         setFieldValues(
@@ -1523,6 +1552,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
 
         if (
@@ -1694,6 +1724,8 @@ export function createFormControl<
 
       !isBlurEvent && _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneObject(fieldValue));
+
+      shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
 
       if (isBlurEvent) {
         if (!target || !target.readOnly) {
