@@ -368,14 +368,28 @@ export function createFormControl<
     }
   };
 
-  const _updateDirtyFields = () => {
-    _formState.dirtyFields = getDirtyFields(
+  const _getNextDirtyFields = () => {
+    const nextDirtyFields = getDirtyFields(
       _defaultValues,
       _formValues,
       undefined,
       _fields,
       _names.array,
-    ) as typeof _formState.dirtyFields;
+    );
+
+    for (const name of _names.mount) {
+      isUndefined(get(_defaultValues, name)) &&
+        !_names.array.has(name) &&
+        !isNameInFieldArray(_names.array, name) &&
+        !get(_formState.dirtyFields, name) &&
+        unset(nextDirtyFields, name);
+    }
+
+    return nextDirtyFields as typeof _formState.dirtyFields;
+  };
+
+  const _updateDirtyFields = () => {
+    _formState.dirtyFields = _getNextDirtyFields();
   };
 
   const _bumpFieldArrayVersion = (name: InternalFieldName) => {
@@ -736,20 +750,7 @@ export function createFormControl<
         ) {
           _dirtyFieldsStale = false;
 
-          const nextDirtyFields = getDirtyFields(
-            _defaultValues,
-            _formValues,
-            undefined,
-            _fields,
-            _names.array,
-          );
-
-          for (const fieldName of _names.mount) {
-            isUndefined(get(_defaultValues, fieldName)) &&
-              !isNameInFieldArray(_names.array, fieldName) &&
-              !get(_formState.dirtyFields, fieldName) &&
-              unset(nextDirtyFields, fieldName);
-          }
+          const nextDirtyFields = _getNextDirtyFields();
 
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;

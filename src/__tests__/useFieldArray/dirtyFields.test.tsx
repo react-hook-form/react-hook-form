@@ -942,6 +942,68 @@ describe('useFieldArray dirtyFields isolation', () => {
     });
   });
 
+  it('fill an untouched field without a default value after a row is appended', () => {
+    let dirtyResult = {};
+    const Component = () => {
+      const {
+        register,
+        control,
+        reset,
+        formState: { dirtyFields },
+      } = useForm<{ name?: string; items: { value: string }[] }>({
+        defaultValues: { items: [] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      dirtyResult = dirtyFields;
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name')} />
+          {fields.map((field, index) => (
+            <input key={field.id} {...register(`items.${index}.value`)} />
+          ))}
+          <button type="button" onClick={() => append({ value: 'a' })}>
+            append
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              reset({ name: 'server', items: [] }, { keepDirtyValues: true })
+            }
+          >
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    expect(dirtyResult).toEqual({ items: [{ value: true }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    expect(screen.getByLabelText('name')).toHaveValue('server');
+  });
+
+  it('keep a field array with rules and no default value dirty after a row is appended', () => {
+    const { result } = renderHook(() => {
+      const { control, formState } = useForm<{ items: { value: string }[] }>();
+      const { append } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { minLength: 1 },
+      });
+
+      return { append, dirtyFields: formState.dirtyFields };
+    });
+
+    act(() => result.current.append({ value: 'a' }));
+
+    expect(result.current.dirtyFields).toEqual({ items: [{ value: true }] });
+  });
+
   it('mark a row appended without values dirty after the next change', async () => {
     let dirtyResult = {};
     const Component = () => {
