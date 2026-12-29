@@ -1407,7 +1407,7 @@ export function createFormControl<
     const isFieldArray = _names.array.has(name);
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
-    const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    const isValueUnchanged = deepEqual(previousValue, cloneValue, false, true);
     let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
@@ -1464,7 +1464,7 @@ export function createFormControl<
 
     if (isFieldArray) {
       const shouldRenderRows =
-        !previousFormValues || !deepEqual(previous, cloneValue);
+        !previousFormValues || !deepEqual(previous, cloneValue, false, true);
       const validate = options.shouldValidate
         ? () =>
             trigger(name, {
@@ -1582,7 +1582,7 @@ export function createFormControl<
       : formValues;
 
     if (
-      !deepEqual(_formValues, nextFormValues) ||
+      !deepEqual(_formValues, nextFormValues, false, true) ||
       options.shouldValidate ||
       options.shouldDirty ||
       options.shouldTouch

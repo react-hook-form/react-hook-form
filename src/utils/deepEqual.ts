@@ -13,6 +13,7 @@ export default function deepEqual(
   object1: unknown,
   object2: unknown,
   isErrorObject = false,
+  distinguishArrays = false,
   visited = new WeakMap<object, WeakSet<object>>(),
 ) {
   if (object1 === object2) {
@@ -49,7 +50,10 @@ export default function deepEqual(
     return Object.is(object1, object2);
   }
 
-  if (!keys1.length && Array.isArray(object1) !== Array.isArray(object2)) {
+  if (
+    (distinguishArrays || !keys1.length) &&
+    Array.isArray(object1) !== Array.isArray(object2)
+  ) {
     return false;
   }
 
@@ -81,7 +85,7 @@ export default function deepEqual(
         (isDateObject(val1) && isDateObject(val2)) ||
         ((isObject(val1) || Array.isArray(val1)) &&
           (isObject(val2) || Array.isArray(val2)))
-          ? !deepEqual(val1, val2, isErrorObject, visited)
+          ? !deepEqual(val1, val2, isErrorObject, distinguishArrays, visited)
           : !Object.is(val1, val2)
       ) {
         return false;
