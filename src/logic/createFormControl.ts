@@ -744,6 +744,13 @@ export function createFormControl<
             _names.array,
           );
 
+          for (const fieldName of _names.mount) {
+            isUndefined(get(_defaultValues, fieldName)) &&
+              !isNameInFieldArray(_names.array, fieldName) &&
+              !get(_formState.dirtyFields, fieldName) &&
+              unset(nextDirtyFields, fieldName);
+          }
+
           if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
             dirtyFieldsChanged = true;
             output.name = stringToPath(name)[0];
