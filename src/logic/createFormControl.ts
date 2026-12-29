@@ -2631,6 +2631,10 @@ export function createFormControl<
 
       _subjects.state.next({
         ..._formState,
+        ...(!isUndefined(options.defaultValue) && {
+          defaultValues:
+            _defaultValues as FormState<TFieldValues>['defaultValues'],
+        }),
         isValidating: !isEmptyObject(_formState.validatingFields),
       });
     }

@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 
+import type { Control, UseFormResetField } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
@@ -1432,5 +1433,37 @@ describe('resetField', () => {
     fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
     expect(await screen.findByRole('textbox')).toHaveValue('default');
+  });
+
+  it('should notify a useFormState that only reads defaultValues', () => {
+    let resetField: UseFormResetField<{ test: string }>;
+
+    const DefaultValue = ({
+      control,
+    }: {
+      control: Control<{ test: string }>;
+    }) => {
+      const { defaultValues } = useFormState({ control });
+
+      return <p>{defaultValues?.test}</p>;
+    };
+
+    const App = () => {
+      const form = useForm({ defaultValues: { test: 'old' } });
+      resetField = form.resetField;
+
+      return (
+        <form>
+          <input {...form.register('test')} />
+          <DefaultValue control={form.control} />
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    act(() => resetField('test', { defaultValue: 'new' }));
+
+    expect(screen.getByText('new')).toBeInTheDocument();
   });
 });
