@@ -981,6 +981,40 @@ describe('handleSubmit', () => {
     expect(screen.getByLabelText('name')).toHaveFocus();
   });
 
+  it('skips a hidden Controller when focusing the first error', async () => {
+    const App = () => {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { location: '', name: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <Controller
+            name="location"
+            control={control}
+            rules={{ required: true }}
+            render={({ field }) => <input type="hidden" {...field} />}
+          />
+          <Controller
+            name="name"
+            control={control}
+            rules={{ required: true }}
+            render={({ field }) => <input aria-label="name" {...field} />}
+          />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+  });
+
   it('focus the first enabled invalid field when a disabled Controller is also invalid', async () => {
     const App = () => {
       const { control, handleSubmit } = useForm<{
