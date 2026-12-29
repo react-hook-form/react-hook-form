@@ -1853,6 +1853,14 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
+
+        if (!isUndefined(fieldState.isDirty)) {
+          fieldState.isDirty = _formState.isDirty;
+        }
+        if (!isUndefined(fieldState.dirtyFields)) {
+          fieldState.dirtyFields = _formState.dirtyFields;
+        }
+
         shouldRenderByError(name, isValid, error, fieldState);
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&

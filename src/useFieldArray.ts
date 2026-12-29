@@ -335,11 +335,15 @@ export function useFieldArray<
   };
 
   const swap = (indexA: number, indexB: number) => {
-    if (disabled || indexA < 0 || indexB < 0) {
+    const updatedFieldArrayValues = control._getFieldArray(name);
+    if (
+      disabled ||
+      Math.min(indexA, indexB) < 0 ||
+      Math.max(indexA, indexB) >= updatedFieldArrayValues.length
+    ) {
       return;
     }
 
-    const updatedFieldArrayValues = control._getFieldArray(name);
     swapArrayAt(updatedFieldArrayValues, indexA, indexB);
     swapArrayAt(ids.current, indexA, indexB);
     updateValues(updatedFieldArrayValues);
@@ -366,6 +370,10 @@ export function useFieldArray<
     from = from < 0 ? Math.max(0, length + from) : from;
     to = to < 0 ? Math.max(0, length - 1 + to) : to;
 
+    if (Math.max(from, to) >= length) {
+      return;
+    }
+
     moveArrayAt(updatedFieldArrayValues, from, to);
     moveArrayAt(ids.current, from, to);
     updateValues(updatedFieldArrayValues);
@@ -386,7 +394,7 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    if (disabled) {
+    if (disabled || index < 0) {
       return;
     }
     value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
