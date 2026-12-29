@@ -2383,6 +2383,44 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep hidden fields with their rows when replacing a reshaped field array', () => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', sku: 1 },
+              { name: 'b', sku: 2 },
+            ],
+          },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return { form, fieldArray: useFieldArray({ control: items.control }) };
+      });
+
+      act(() => {
+        result.current.fieldArray.replace([
+          { label: 'new' },
+          { label: 'b' },
+          { label: 'a' },
+        ]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'new' },
+        { name: 'b', sku: 2 },
+        { name: 'a', sku: 1 },
+      ]);
+
+      act(() => {
+        result.current.fieldArray.replace({ label: 'a' });
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'a', sku: 1 },
+      ]);
+    });
+
     it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
       type Values = { items: { name: string; id?: number }[] };
 

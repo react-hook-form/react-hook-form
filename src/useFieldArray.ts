@@ -418,9 +418,12 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
-    value = mapItems(scope, value, true);
-
-    const updatedFieldArrayValues = convertToArrayPayload(cloneObject(value));
+    const rows = convertToArrayPayload(value);
+    const updatedFieldArrayValues = cloneObject(
+      scope?.isItem
+        ? mapItems(scope, rows, true, control._getFieldArray(name))
+        : rows,
+    );
     ids.current = updatedFieldArrayValues.map(generateId);
     updateValues([...updatedFieldArrayValues]);
     setFields([...updatedFieldArrayValues]);
