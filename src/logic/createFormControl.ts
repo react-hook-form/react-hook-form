@@ -250,11 +250,13 @@ export function createFormControl<
     fullForm: 0,
     reset: 0,
     fields: 0,
+    native: 0,
   };
   let _activeSubmitCount = 0;
   let _submitEpoch = 0;
   let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
+  const _nativeValidations = new Map<InternalFieldName, number>();
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -1076,6 +1078,10 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
+          if (_options.shouldUseNativeValidation && !onlyCheckValid) {
+            _nativeValidations.delete(_f.name);
+          }
+
           const fieldError = await validateField(
             _isPendingRow(_f.name)
               ? { _f: { ..._f, _c: true } }
@@ -1636,10 +1642,20 @@ export function createFormControl<
     const field: Field = get(_fields, name);
     const fieldVersion = _versions.fields;
     const changeResetVersion = _versions.reset;
+    let nativeVersion = 0;
+    const isCurrentField = () => {
+      const current: Field | undefined = get(_fields, name);
+      return (
+        !!current &&
+        !_isStale(name, fieldVersion) &&
+        (!nativeVersion ||
+          (!!current._f?.mount &&
+            _nativeValidations.get(name) === nativeVersion))
+      );
+    };
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
-        !!get(_fields, name) &&
-        !_isStale(name, fieldVersion) &&
+        isCurrentField() &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
 
@@ -1747,6 +1763,12 @@ export function createFormControl<
         );
       }
 
+      // A value can change back while its first validation is still pending.
+      if (_options.shouldUseNativeValidation && !_options.resolver) {
+        nativeVersion = ++_versions.native;
+        _nativeValidations.set(name, nativeVersion);
+      }
+
       if (!_options.resolver && _options.validate) {
         await validateForm({
           name: name as FieldPath<TFieldValues>,
@@ -1803,7 +1825,8 @@ export function createFormControl<
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
-            _options.shouldUseNativeValidation,
+            _options.shouldUseNativeValidation &&
+              (() => resetVersion === _versions.reset && isCurrentField()),
           )
         )[name];
 
@@ -2272,6 +2295,7 @@ export function createFormControl<
       _names.mount.delete(fieldName);
       _names.array.delete(fieldName);
       _names.disabled.delete(fieldName);
+      _nativeValidations.delete(fieldName);
 
       unset(_fields, fieldName);
       !options.keepValue && unset(_formValues, fieldName);
@@ -2654,6 +2678,7 @@ export function createFormControl<
     }
 
     _versions.reset++;
+    _nativeValidations.clear();
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);

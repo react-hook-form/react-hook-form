@@ -37,7 +37,7 @@ export default async <T extends FieldValues>(
   disabledFieldNames: InternalNameSet,
   formValues: T,
   validateAllFieldCriteria: boolean,
-  shouldUseNativeValidation?: boolean,
+  shouldUseNativeValidation?: boolean | (() => boolean),
   isFieldArray?: boolean,
 ): Promise<InternalFieldErrors> => {
   const {
@@ -61,7 +61,12 @@ export default async <T extends FieldValues>(
   }
   const inputRef: HTMLInputElement = refs ? refs[0] : (ref as HTMLInputElement);
   const setCustomValidity = (message?: string | boolean) => {
-    if (shouldUseNativeValidation && isFunction(inputRef.reportValidity)) {
+    if (
+      (isFunction(shouldUseNativeValidation)
+        ? shouldUseNativeValidation()
+        : shouldUseNativeValidation) &&
+      isFunction(inputRef.reportValidity)
+    ) {
       const validationRef =
         refs?.find((ref) => !ref.disabled && isFunction(ref.reportValidity)) ||
         inputRef;

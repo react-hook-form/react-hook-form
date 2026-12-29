@@ -1126,6 +1126,91 @@ describe('handleSubmit', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   });
 
+  it.each([
+    ['change', 'ready', 'Taken', ''],
+    ['change', 'taken', true, 'Taken'],
+    ['change', 'slow', 'Taken', ''],
+    ['trigger', 'slow', 'Taken', ''],
+  ] as const)(
+    'keeps native validity after a later %s with value %s',
+    async (action, value, delayed, expected) => {
+      let finish!: (result: string | boolean) => void;
+      const pending = new Promise<string | boolean>((resolve) => {
+        finish = resolve;
+      });
+      const { result } = renderHook(() =>
+        useForm<{ title: string }>({ shouldUseNativeValidation: true }),
+      );
+      const input = document.createElement('input');
+      const field = result.current.register('title', {
+        validate: jest
+          .fn()
+          .mockReturnValueOnce('Required')
+          .mockReturnValueOnce(pending)
+          .mockReturnValue(expected || true),
+      });
+      input.name = field.name;
+      field.ref(input);
+      const change = (text: string) => {
+        input.value = text;
+        return field.onChange({ target: input, type: 'change' });
+      };
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+        const first = change('slow');
+        if (action === 'trigger') {
+          await result.current.trigger('title');
+        } else {
+          if (value === 'slow') {
+            await change('ready');
+          }
+          await change(value);
+        }
+        finish(delayed);
+        await first;
+      });
+
+      expect(input.validationMessage).toBe(expected);
+      expect(result.current.getFieldState('title').error?.message || '').toBe(
+        expected,
+      );
+    },
+  );
+
+  it('keeps native validation when setValue updates a field during form validation', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ title: string }>({
+        shouldUseNativeValidation: true,
+        validate: () => true,
+      }),
+    );
+    const input = document.createElement('input');
+    const field = result.current.register('title', {
+      validate: (value) => value === 'ready' || 'Taken',
+    });
+    input.name = field.name;
+    field.ref(input);
+
+    await act(async () => {
+      await result.current.handleSubmit(noop)();
+    });
+    expect(input.validationMessage).toBe('Taken');
+
+    await act(async () => {
+      input.value = 'draft';
+      const change = field.onChange({ target: input, type: 'change' });
+      result.current.setValue('title', 'ready');
+      result.current.setError('title', { type: 'server', message: 'Reserved' });
+      await change;
+    });
+
+    expect(input.validationMessage).toBe('');
+    expect(result.current.getFieldState('title').error?.message).toBe(
+      'Reserved',
+    );
+  });
+
   it('avoid re-focusing with native validation on submit', async () => {
     jest.useFakeTimers();
 
