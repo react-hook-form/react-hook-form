@@ -127,8 +127,10 @@ function DevToolUI({
           onPointerMove={(event) => {
             const start = dragRef.current;
 
+            // opening the context menu ends the press without a click event
             if (
               !start ||
+              event.buttons === 0 ||
               (!start.moved &&
                 Math.hypot(event.clientX - start.x, event.clientY - start.y) <
                   4)
