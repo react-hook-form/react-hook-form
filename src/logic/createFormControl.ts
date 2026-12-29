@@ -1418,12 +1418,17 @@ export function createFormControl<
       : previousValue;
 
     // A stale native message makes the browser block the next submit.
-    if (
-      _options.shouldUseNativeValidation &&
-      !options.shouldValidate &&
-      !deepEqual(previous, cloneValue)
-    ) {
-      clearCustomValidity(_fields, [name], true);
+    if (_options.shouldUseNativeValidation && !options.shouldValidate) {
+      clearCustomValidity(
+        _fields,
+        [name],
+        (fieldName) =>
+          get(_formState.errors, fieldName) &&
+          !deepEqual(
+            get({ previous }, `previous${fieldName.slice(name.length)}`),
+            get(_formValues, fieldName),
+          ),
+      );
     }
 
     if (isTraversable(previous)) {
@@ -1700,7 +1705,9 @@ export function createFormControl<
 
       shouldSkipValidation &&
         !isBlurEvent &&
-        clearCustomValidity(_fields, [name], true);
+        clearCustomValidity(_fields, [name], (fieldName) =>
+          get(_formState.errors, fieldName),
+        );
 
       if (isBlurEvent) {
         if (!target || !target.readOnly) {
@@ -2059,13 +2066,13 @@ export function createFormControl<
   const clearCustomValidity = (
     fields: FieldRefs,
     names?: InternalFieldName[],
-    onlyWithError?: boolean,
+    shouldClear?: (name: InternalFieldName) => unknown,
   ) =>
     _options.shouldUseNativeValidation &&
     iterateFieldsByAction(
       fields,
       (ref, name, _f) =>
-        !onlyWithError || get(_formState.errors, name)
+        !shouldClear || shouldClear(name)
           ? (_f.refs || [ref as HTMLInputElement]).forEach(
               (ref) =>
                 isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),

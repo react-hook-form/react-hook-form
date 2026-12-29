@@ -1214,6 +1214,51 @@ describe('handleSubmit', () => {
     expect(input.validationMessage).toBe('required');
   });
 
+  it('keep the native validation message of an unchanged field when setValue changes its sibling', async () => {
+    const App = () => {
+      const { register, setValue, trigger } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { address: { city: '', zip: '' } },
+      });
+
+      return (
+        <form>
+          <input {...register('address.city', { required: 'required' })} />
+          <input {...register('address.zip')} />
+          <button type="button" onClick={() => trigger()}>
+            trigger
+          </button>
+          <button
+            type="button"
+            onClick={() => setValue('address', { city: '', zip: '75001' })}
+          >
+            set zip
+          </button>
+          <button
+            type="button"
+            onClick={() => setValue('address', { city: 'Paris', zip: '75001' })}
+          >
+            set city
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const [city, zip] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+    fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    await waitFor(() => expect(city.validationMessage).toBe('required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'set zip' }));
+    expect(zip.value).toBe('75001');
+    expect(city.validationMessage).toBe('required');
+
+    fireEvent.click(screen.getByRole('button', { name: 'set city' }));
+    expect(city.validationMessage).toBe('');
+  });
+
   it('keep a native validation message set by the app', async () => {
     const onSubmit = jest.fn();
 
