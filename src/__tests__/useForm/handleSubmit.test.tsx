@@ -310,6 +310,26 @@ describe('handleSubmit', () => {
     },
   );
 
+  it('should not report success when onInvalid clears the field error', async () => {
+    const { result } = renderHook(() => useFormWithSubmitState());
+    const { register, handleSubmit, clearErrors } = result.current.methods;
+    const onValid = jest.fn();
+    register('test', { required: true });
+
+    await act(async () => {
+      await handleSubmit(onValid, () => clearErrors('test'))();
+    });
+
+    expect(onValid).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
   it('should not report a successful submit when the values prop updates during onInvalid', async () => {
     let resolveInvalid!: () => void;
     const { result, rerender } = renderHook(
