@@ -29,6 +29,38 @@ afterEach(() => {
 });
 
 describe('setValue', () => {
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should replace an unregistered field from $initial to $next',
+    ({ initial, next }) => {
+      const { result } = renderHook(() =>
+        useForm<{ answer: string[] | Record<string, string> }>({
+          defaultValues: { answer: initial },
+        }),
+      );
+
+      result.current.setValue('answer', next);
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
+
+  it('should preserve nested array and object replacements in a parent value', () => {
+    type Answer = string[] | Record<string, string>;
+    const { result } = renderHook(() =>
+      useForm<{ group: { answer: Answer; rows: Answer[] } }>({
+        defaultValues: { group: { answer: ['A'], rows: [{ 0: 'B' }] } },
+      }),
+    );
+    const group = { answer: { 0: 'A' }, rows: [['B']] };
+
+    result.current.setValue('group', group);
+
+    expect(result.current.getValues('group')).toStrictEqual(group);
+  });
+
   it('not setValue for unmounted state with shouldUnregister', () => {
     const { result } = renderHook(() => useForm<{ test1: string }>());
 

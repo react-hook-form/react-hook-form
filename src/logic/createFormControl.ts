@@ -1401,7 +1401,8 @@ export function createFormControl<
     const isFieldArray = _names.array.has(name);
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
-    const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    // Explicit writes must preserve array and object shapes, even for identical numeric keys.
+    const isValueUnchanged = deepEqual(previousValue, cloneValue, false, true);
     let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
