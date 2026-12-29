@@ -599,7 +599,8 @@ export function createFormControl<
         return;
       }
 
-      const wasUnsetInFormValues = isUndefined(get(_formValues, name));
+      const wasUnsetInFormValues = !has(_formValues, name);
+      const wasUndefinedInFormValues = isUndefined(get(_formValues, name));
       const defaultValue: SetFieldValue<TFieldValues> = get(
         _formValues,
         name,
@@ -664,7 +665,7 @@ export function createFormControl<
 
         if (
           _options.shouldUnregister &&
-          wasUnsetInFormValues &&
+          wasUndefinedInFormValues &&
           !isUndefined(get(_formValues, name)) &&
           (isWatched(name, _names) || _hasValuesSubscriber(name))
         ) {

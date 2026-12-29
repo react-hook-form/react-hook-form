@@ -2920,4 +2920,328 @@ describe('useController', () => {
     await act(async () => {});
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
+
+  it('should keep defaultValues, isDirty, and reset() intact with shouldUnregister, values, and keepDefaultValues', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+
+    const App = () => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        values: { a: 'edited' },
+        resetOptions: { keepDefaultValues: true },
+        shouldUnregister: true,
+      });
+      void form.formState.isDirty;
+      void form.formState.defaultValues;
+
+      return (
+        <Controller
+          control={form.control}
+          name="a"
+          render={({ field }) => (
+            <input value={field.value ?? ''} onChange={field.onChange} />
+          )}
+        />
+      );
+    };
+
+    render(<App />);
+
+    expect(form.formState.defaultValues?.a).toBe('orig');
+    expect(form.formState.isDirty).toBe(true);
+
+    act(() => form.reset());
+
+    expect(form.getValues('a')).toBe('orig');
+  });
+
+  it('should keep defaultValues and isDirty intact when a Controller mounts after useForm effects with shouldUnregister, values, and keepDefaultValues', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        values: { a: 'edited' },
+        resetOptions: { keepDefaultValues: true },
+        shouldUnregister: true,
+      });
+      void form.formState.isDirty;
+      void form.formState.defaultValues;
+
+      return show ? (
+        <Controller
+          control={form.control}
+          name="a"
+          render={({ field }) => (
+            <input value={field.value ?? ''} onChange={field.onChange} />
+          )}
+        />
+      ) : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    expect(form.formState.defaultValues?.a).toBe('orig');
+    expect(form.formState.isDirty).toBe(true);
+
+    rerender(<App show={true} />);
+
+    expect(form.formState.defaultValues?.a).toBe('orig');
+    expect(form.formState.isDirty).toBe(true);
+
+    act(() => form.reset());
+
+    expect(form.getValues('a')).toBe('orig');
+  });
+
+  it('should keep defaultValues and isDirty intact with Controller-level shouldUnregister, values, and keepDefaultValues', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+
+    const App = () => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        values: { a: 'edited' },
+        resetOptions: { keepDefaultValues: true },
+      });
+      void form.formState.isDirty;
+      void form.formState.defaultValues;
+
+      return (
+        <Controller
+          control={form.control}
+          name="a"
+          shouldUnregister
+          render={({ field }) => (
+            <input value={field.value ?? ''} onChange={field.onChange} />
+          )}
+        />
+      );
+    };
+
+    render(<App />);
+
+    expect(form.formState.defaultValues?.a).toBe('orig');
+    expect(form.formState.isDirty).toBe(true);
+
+    act(() => form.reset());
+
+    expect(form.getValues('a')).toBe('orig');
+  });
+
+  it('should preserve an own undefined value set via setValue when a Controller mounts with shouldUnregister', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+    const renderedValues: unknown[] = [];
+
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        shouldUnregister: true,
+      });
+
+      return show ? (
+        <Controller
+          control={form.control}
+          name="a"
+          render={({ field }) => {
+            renderedValues.push(field.value);
+            return (
+              <input value={field.value ?? ''} onChange={field.onChange} />
+            );
+          }}
+        />
+      ) : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    act(() => {
+      form.setValue('a', 'temp');
+      form.setValue('a', undefined);
+    });
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+
+    rerender(<App show={true} />);
+
+    expect(renderedValues[0]).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+  });
+
+  it('should preserve an own undefined value set via reset with keepDefaultValues when a Controller mounts with shouldUnregister', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+    const renderedValues: unknown[] = [];
+
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        shouldUnregister: true,
+      });
+
+      return show ? (
+        <Controller
+          control={form.control}
+          name="a"
+          render={({ field }) => {
+            renderedValues.push(field.value);
+            return (
+              <input value={field.value ?? ''} onChange={field.onChange} />
+            );
+          }}
+        />
+      ) : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    act(() => form.reset({ a: undefined }, { keepDefaultValues: true }));
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+
+    rerender(<App show={true} />);
+
+    expect(renderedValues[0]).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+  });
+
+  it('should preserve an own undefined value when a Controller with local shouldUnregister mounts', () => {
+    let form!: UseFormReturn<{ a?: string }>;
+    const renderedValues: unknown[] = [];
+
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm<{ a?: string }>({ defaultValues: { a: 'orig' } });
+
+      return show ? (
+        <Controller
+          control={form.control}
+          name="a"
+          shouldUnregister
+          render={({ field }) => {
+            renderedValues.push(field.value);
+            return (
+              <input value={field.value ?? ''} onChange={field.onChange} />
+            );
+          }}
+        />
+      ) : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    act(() => form.setValue('a', undefined));
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+
+    rerender(<App show={true} />);
+
+    expect(renderedValues[0]).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+  });
+
+  it('should preserve an own undefined value and dirty/watch behavior on non-Controller register()', async () => {
+    const onWatch = jest.fn();
+    let form!: UseFormReturn<{ a?: string }>;
+
+    const App = () => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        shouldUnregister: true,
+      });
+      void form.formState.isDirty;
+      form.watch('a');
+
+      useEffect(() => {
+        const subscription = form.watch(onWatch);
+        return () => subscription.unsubscribe();
+      }, []);
+
+      return null;
+    };
+
+    render(<App />);
+
+    act(() => {
+      form.setValue('a', 'temp', { shouldDirty: true });
+      form.setValue('a', undefined, { shouldDirty: true });
+    });
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+    expect(form.formState.isDirty).toBe(true);
+
+    onWatch.mockClear();
+
+    act(() => {
+      form.register('a');
+    });
+    await act(async () => {});
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      true,
+    );
+    expect(form.getValues().a).toBeUndefined();
+    expect(form.watch('a')).toBeUndefined();
+    expect(form.formState.isDirty).toBe(true);
+    expect(onWatch).not.toHaveBeenCalled();
+
+    act(() => form.setValue('a', 'next', { shouldDirty: true }));
+    expect(onWatch).toHaveBeenCalledWith(
+      { a: 'next' },
+      expect.objectContaining({ name: 'a' }),
+    );
+    expect(form.getValues('a')).toBe('next');
+    expect(form.formState.isDirty).toBe(true);
+
+    act(() => form.setValue('a', 'orig', { shouldDirty: true }));
+    expect(form.formState.isDirty).toBe(false);
+  });
+
+  it('should populate defaultValues and clear isDirty on non-Controller register() when key is absent', async () => {
+    let form!: UseFormReturn<{ a?: string }>;
+
+    const App = () => {
+      form = useForm<{ a?: string }>({
+        defaultValues: { a: 'orig' },
+        shouldUnregister: true,
+      });
+      void form.formState.isDirty;
+
+      return null;
+    };
+
+    render(<App />);
+
+    act(() => {
+      form.setValue('a', 'temp', { shouldDirty: true });
+      form.unregister('a');
+    });
+
+    expect(Object.prototype.hasOwnProperty.call(form.getValues(), 'a')).toBe(
+      false,
+    );
+    expect(form.formState.isDirty).toBe(true);
+
+    act(() => {
+      form.register('a');
+    });
+    await act(async () => {});
+
+    expect(form.getValues('a')).toBe('orig');
+    expect(form.formState.isDirty).toBe(false);
+  });
 });

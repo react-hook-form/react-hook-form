@@ -7,6 +7,7 @@ import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
+import has from './utils/has';
 import isBoolean from './utils/isBoolean';
 import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
@@ -94,11 +95,9 @@ export function useController<
     : mapItems(scope, _defaultValue, true);
 
   const defaultValueMemo = React.useMemo(() => {
-    const resolved = get(
-      control._formValues,
-      name,
-      get(control._defaultValues, name, defaultValue),
-    );
+    const resolved = has(control._formValues, name)
+      ? get(control._formValues, name)
+      : get(control._defaultValues, name, defaultValue);
 
     return (
       isUndefined(resolved) ? getNullAncestorValue(control, name) : resolved
@@ -267,29 +266,34 @@ export function useController<
     _shouldUnregister.current = shouldUnregister;
 
     if (control._options.shouldUnregister || shouldUnregister) {
-      const value = cloneObject(
-        get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
-          name,
-          get(
-            control._options.defaultValues,
-            name,
-            _props.current.defaultValue,
-          ),
-        ),
+      const fallback = get(
+        control._options.defaultValues,
+        name,
+        _props.current.defaultValue,
       );
       const isAddedRow = getFieldArrayItemNames(
         control._names.array,
         name,
       ).some((rowName) => isUndefined(get(control._defaultValues, rowName)));
 
-      if (!isAddedRow) {
-        set(control._defaultValues, name, value);
+      if (!isAddedRow && !has(control._defaultValues, name)) {
+        set(control._defaultValues, name, cloneObject(fallback));
       }
-      if (isUndefined(get(control._formValues, name))) {
-        set(control._formValues, name, value);
+      if (!has(control._formValues, name)) {
+        set(
+          control._formValues,
+          name,
+          cloneObject(
+            get(
+              shouldUnregister ||
+                control._options.resetOptions?.keepDefaultValues
+                ? control._defaultValues
+                : control._options.values || control._defaultValues,
+              name,
+              fallback,
+            ),
+          ),
+        );
         control._subjects.state.next({ isDirty: control._getDirty() });
       }
     } else if (
