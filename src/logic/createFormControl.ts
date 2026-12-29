@@ -1125,18 +1125,28 @@ export function createFormControl<
 
   const _removeUnmounted = () => {
     const names: FieldPath<TFieldValues>[] = [];
+    let shouldUpdateValid = false;
 
     for (const name of _names.unMount) {
       const field: Field = get(_fields, name);
 
-      field &&
+      if (
+        field &&
+        field._f &&
         (field._f.refs
           ? field._f.refs.every((ref) => !live(ref))
-          : !live(field._f.ref)) &&
-        names.push(name as FieldPath<TFieldValues>);
+          : !live(field._f.ref))
+      ) {
+        if (_options.shouldUnregister || field._f.shouldUnregister) {
+          names.push(name as FieldPath<TFieldValues>);
+        } else if (!field._f.mount) {
+          shouldUpdateValid = true;
+        }
+      }
     }
 
     names.length && unregister(names);
+    shouldUpdateValid && !_options.resolver && _setValid();
 
     _names.unMount = new Set();
   };
@@ -2425,8 +2435,7 @@ export function createFormControl<
             field._f.mount = false;
           }
 
-          (_options.shouldUnregister || options.shouldUnregister) &&
-            !(isNameInFieldArray(_names.array, name) && _state.action) &&
+          !(isNameInFieldArray(_names.array, name) && _state.action) &&
             _names.unMount.add(name);
         }
       },

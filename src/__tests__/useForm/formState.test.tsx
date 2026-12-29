@@ -40,6 +40,167 @@ describe('formState', () => {
     jest.useRealTimers();
   });
   describe('isValid', () => {
+    it.each(['register', 'Controller'])(
+      'update isValid when an invalid %s field is unmounted and mounted again',
+      async (type) => {
+        const App = () => {
+          const [isCompany, setIsCompany] = React.useState(true);
+          const {
+            register,
+            control,
+            formState: { isValid },
+          } = useForm({ defaultValues: { company: '' } });
+
+          return (
+            <form>
+              {isCompany &&
+                (type === 'register' ? (
+                  <input {...register('company', { required: true })} />
+                ) : (
+                  <Controller
+                    control={control}
+                    name="company"
+                    rules={{ required: true }}
+                    render={({ field }) => <input {...field} />}
+                  />
+                ))}
+              <button type="button" onClick={() => setIsCompany(!isCompany)}>
+                toggle
+              </button>
+              <p>{isValid ? 'valid' : 'invalid'}</p>
+            </form>
+          );
+        };
+
+        render(<App />);
+        await screen.findByText('invalid');
+
+        fireEvent.click(screen.getByRole('button'));
+        await screen.findByText('valid');
+
+        fireEvent.click(screen.getByRole('button'));
+        await screen.findByText('invalid');
+      },
+    );
+
+    it('validate once when several fields unmount together', async () => {
+      const validate = jest.fn(() => true);
+
+      const App = ({ showDetails }: { showDetails: boolean }) => {
+        const {
+          register,
+          control,
+          formState: { isValid },
+        } = useForm({
+          defaultValues: {
+            email: '',
+            street: '',
+            city: '',
+            first: '',
+            last: '',
+          },
+        });
+
+        return (
+          <form>
+            <input {...register('email', { validate })} />
+            {showDetails && (
+              <>
+                {(['street', 'city'] as const).map((name) => (
+                  <input key={name} {...register(name, { required: true })} />
+                ))}
+                {(['first', 'last'] as const).map((name) => (
+                  <Controller
+                    key={name}
+                    control={control}
+                    name={name}
+                    rules={{ required: true }}
+                    render={({ field }) => <input {...field} />}
+                  />
+                ))}
+              </>
+            )}
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App showDetails />);
+      await act(async () => {});
+      screen.getByText('invalid');
+      validate.mockClear();
+
+      await act(async () => rerender(<App showDetails />));
+      expect(validate).not.toHaveBeenCalled();
+
+      await act(async () => rerender(<App showDetails={false} />));
+      screen.getByText('valid');
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignore a pending validation of a field that has unmounted', async () => {
+      let resolveValidate!: (result: boolean) => void;
+
+      const App = ({ showName }: { showName: boolean }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm({ defaultValues: { name: 'free' } });
+
+        return (
+          <form>
+            {showName && (
+              <input
+                {...register('name', {
+                  validate: (value) =>
+                    value === 'free' ||
+                    new Promise<boolean>((resolve) => {
+                      resolveValidate = resolve;
+                    }),
+                })}
+              />
+            )}
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App showName />);
+      await screen.findByText('valid');
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'taken' },
+      });
+      await act(async () => rerender(<App showName={false} />));
+      await act(async () => resolveValidate(false));
+
+      screen.getByText('valid');
+    });
+
+    it('not validate when a field unmounts and isValid is not subscribed', async () => {
+      const validate = jest.fn(() => true);
+
+      const App = ({ showName }: { showName: boolean }) => {
+        const { register } = useForm({
+          defaultValues: { email: '', name: '' },
+        });
+
+        return (
+          <form>
+            <input {...register('email', { validate })} />
+            {showName && <input {...register('name', { required: true })} />}
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App showName />);
+      await act(async () => {});
+      validate.mockClear();
+
+      await act(async () => rerender(<App showName={false} />));
+      expect(validate).not.toHaveBeenCalled();
+    });
+
     it('return isValid correctly with resolver', async () => {
       let isValidValue = false;
 
