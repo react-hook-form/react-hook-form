@@ -1166,8 +1166,11 @@ export function createFormControl<
       }
     }
 
-    names.length && unregister(names);
-    shouldUpdateValid && !_options.resolver && _setValid();
+    if (names.length) {
+      unregister(names);
+    } else if (shouldUpdateValid && !_options.resolver) {
+      _setValid();
+    }
 
     _names.unMount = new Set();
   };

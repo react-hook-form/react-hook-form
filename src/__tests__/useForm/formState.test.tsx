@@ -138,6 +138,43 @@ describe('formState', () => {
       expect(validate).toHaveBeenCalledTimes(1);
     });
 
+    it('validate once when a shouldUnregister field and a retained field unmount together', async () => {
+      const validate = jest.fn(() => true);
+
+      const App = ({ showDetails }: { showDetails: boolean }) => {
+        const {
+          register,
+          formState: { isValid },
+        } = useForm({ defaultValues: { email: '', street: '', city: '' } });
+
+        return (
+          <form>
+            <input {...register('email', { validate })} />
+            {showDetails && (
+              <>
+                <input
+                  {...register('street', {
+                    required: true,
+                    shouldUnregister: true,
+                  })}
+                />
+                <input {...register('city', { required: true })} />
+              </>
+            )}
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App showDetails />);
+      await act(async () => {});
+      validate.mockClear();
+
+      await act(async () => rerender(<App showDetails={false} />));
+      screen.getByText('valid');
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+
     it('ignore a pending validation of a field that has unmounted', async () => {
       let resolveValidate!: (result: boolean) => void;
 
