@@ -651,7 +651,15 @@ export function createFormControl<
           }
         }
       } else {
-        setFieldValue(name, defaultValue);
+        setFieldValue(
+          name,
+          defaultValue,
+          {},
+          false,
+          false,
+          false,
+          defaultValue,
+        );
       }
 
       if (_state.mount && !_state.action) {
@@ -1198,6 +1206,12 @@ export function createFormControl<
       ),
     );
 
+  // A stale native message makes the browser block the next submit.
+  const clearStaleValidity = (name: InternalFieldName) =>
+    (get(_formState.errors, name) ||
+      Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name)) &&
+    clearCustomValidity(_fields, [name]);
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1205,6 +1219,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1215,6 +1230,11 @@ export function createFormControl<
       if (fieldReference) {
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
+
+        _options.shouldUseNativeValidation &&
+          !options.shouldValidate &&
+          !deepEqual(previousValue, get(_formValues, name)) &&
+          clearStaleValidity(name);
 
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
@@ -1320,6 +1340,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1327,6 +1348,9 @@ export function createFormControl<
       }
       const fieldValue = value[fieldKey];
       const fieldName = name + '.' + fieldKey;
+      const previousFieldValue = (previousValue as FieldValues | undefined)?.[
+        fieldKey
+      ];
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
       if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
@@ -1344,6 +1368,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         setFieldValue(
           fieldName,
@@ -1352,6 +1377,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         continue;
       }
@@ -1367,6 +1393,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           )
         : setFieldValue(
             fieldName,
@@ -1375,6 +1402,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           );
     }
   };
@@ -1416,20 +1444,6 @@ export function createFormControl<
     const previous = previousFormValues
       ? get(previousFormValues, name)
       : previousValue;
-
-    // A stale native message makes the browser block the next submit.
-    if (_options.shouldUseNativeValidation && !options.shouldValidate) {
-      clearCustomValidity(
-        _fields,
-        [name],
-        (fieldName) =>
-          get(_formState.errors, fieldName) &&
-          !deepEqual(
-            get({ previous }, `previous${fieldName.slice(name.length)}`),
-            get(_formValues, fieldName),
-          ),
-      );
-    }
 
     if (isTraversable(previous)) {
       const removedNames: InternalFieldName[] = [];
@@ -1522,6 +1536,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
       } else {
         setFieldValues(
@@ -1531,6 +1546,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
 
         if (
@@ -1703,11 +1719,7 @@ export function createFormControl<
       !isBlurEvent && _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneObject(fieldValue));
 
-      shouldSkipValidation &&
-        !isBlurEvent &&
-        clearCustomValidity(_fields, [name], (fieldName) =>
-          get(_formState.errors, fieldName),
-        );
+      shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
 
       if (isBlurEvent) {
         if (!target || !target.readOnly) {
@@ -2066,18 +2078,15 @@ export function createFormControl<
   const clearCustomValidity = (
     fields: FieldRefs,
     names?: InternalFieldName[],
-    shouldClear?: (name: InternalFieldName) => unknown,
   ) =>
     _options.shouldUseNativeValidation &&
     iterateFieldsByAction(
       fields,
-      (ref, name, _f) =>
-        !shouldClear || shouldClear(name)
-          ? (_f.refs || [ref as HTMLInputElement]).forEach(
-              (ref) =>
-                isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
-            )
-          : undefined,
+      (ref, _, _f) =>
+        (_f.refs || [ref as HTMLInputElement]).forEach(
+          (ref) =>
+            isFunction(ref.setCustomValidity) && ref.setCustomValidity(''),
+        ),
       names,
     );
 

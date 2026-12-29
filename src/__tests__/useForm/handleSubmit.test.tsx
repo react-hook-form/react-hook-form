@@ -1259,6 +1259,92 @@ describe('handleSubmit', () => {
     expect(city.validationMessage).toBe('');
   });
 
+  it('submit again after setValue fixes a field while its error is delayed', async () => {
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        setValue,
+        formState: { errors },
+      } = useForm({
+        mode: 'onChange',
+        delayError: 10000,
+        shouldUseNativeValidation: true,
+        defaultValues: { city: 'Rome' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <input {...register('city', { required: 'required' })} />
+          <p>{errors.city ? 'error' : 'no error'}</p>
+          <button type="button" onClick={() => setValue('city', 'Paris')}>
+            setValue
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const city = screen.getByRole<HTMLInputElement>('textbox');
+
+    fireEvent.change(city, { target: { value: '' } });
+    await waitFor(() => expect(city.validationMessage).toBe('required'));
+    screen.getByText('no error');
+
+    fireEvent.click(screen.getByRole('button', { name: 'setValue' }));
+    expect(city.validationMessage).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ city: 'Paris' });
+  });
+
+  it('keep the native validation message when an option is added to a radio group', async () => {
+    const App = () => {
+      const { register, trigger } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { size: '' },
+      });
+      const [options, setOptions] = React.useState(['small']);
+
+      return (
+        <form>
+          {options.map((option) => (
+            <input
+              key={option}
+              type="radio"
+              value={option}
+              {...register('size', { required: 'required' })}
+            />
+          ))}
+          <button type="button" onClick={() => trigger()}>
+            trigger
+          </button>
+          <button type="button" onClick={() => setOptions(['small', 'large'])}>
+            add
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('radio').validationMessage,
+      ).toBe('required'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    const [small] = screen.getAllByRole<HTMLInputElement>('radio');
+    expect(small.validationMessage).toBe('required');
+  });
+
   it('keep a native validation message set by the app', async () => {
     const onSubmit = jest.fn();
 
