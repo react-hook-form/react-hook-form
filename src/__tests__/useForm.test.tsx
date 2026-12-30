@@ -2445,28 +2445,34 @@ describe('useForm', () => {
     });
   });
 
-  it('keeps a reset and subsequent edits when async default values arrive late', async () => {
-    const saved = { name: 'Jane' };
-    let resolveDefaults!: (values: typeof saved) => void;
-    const { result } = renderHook(() =>
-      useForm({
-        defaultValues: () =>
-          new Promise<typeof saved>((resolve) => {
-            resolveDefaults = resolve;
-          }),
-      }),
-    );
+  it.each(['reset', 'resetDefaultValues'] as const)(
+    'keeps %s and subsequent edits when async default values arrive late',
+    async (method) => {
+      const saved = { name: 'Jane' };
+      let resolveDefaults!: (values: typeof saved) => void;
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: () =>
+            new Promise<typeof saved>((resolve) => {
+              resolveDefaults = resolve;
+            }),
+        }),
+      );
 
-    expect(result.current.formState.isLoading).toBe(true);
-    act(() => result.current.reset(saved));
-    act(() => result.current.setValue('name', 'Janet'));
+      expect(result.current.formState.isLoading).toBe(true);
+      act(() => result.current[method](saved));
+      act(() => result.current.setValue('name', 'Janet'));
 
-    await act(async () => resolveDefaults({ name: 'Bill' }));
+      await act(async () => resolveDefaults({ name: 'Bill' }));
 
-    expect(result.current.formState.isLoading).toBe(false);
-    expect(result.current.getValues()).toEqual({ name: 'Janet' });
-    expect(result.current.formState.defaultValues).toEqual(saved);
-  });
+      expect(result.current.formState.isLoading).toBe(false);
+      expect(result.current.getValues()).toEqual({ name: 'Janet' });
+      expect(result.current.formState.defaultValues).toEqual(saved);
+
+      act(() => result.current.reset());
+      expect(result.current.getValues()).toEqual(saved);
+    },
+  );
 
   it('loads async default values after a state-only reset', async () => {
     const values = { name: 'Bill' };
