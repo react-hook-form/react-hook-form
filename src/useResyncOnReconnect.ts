@@ -29,6 +29,7 @@ export function useResyncOnReconnect<T>(
       enabled: boolean,
       getCurrentValue: () => T,
       setValue: (value: T) => void,
+      distinguishArrays = false,
     ) => {
       if (
         enabled &&
@@ -37,7 +38,9 @@ export function useResyncOnReconnect<T>(
       ) {
         const currentValue = getCurrentValue();
 
-        if (!deepEqual(_prevValue.current, currentValue)) {
+        if (
+          !deepEqual(_prevValue.current, currentValue, false, distinguishArrays)
+        ) {
           setValue(currentValue);
         }
       }

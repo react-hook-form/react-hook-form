@@ -229,7 +229,14 @@ export function useWatch<TFieldValues extends FieldValues>(
             formValues as TFieldValues,
           );
 
-          if (!deepEqual(computedFormValues, _computeFormValues.current)) {
+          if (
+            !deepEqual(
+              computedFormValues,
+              _computeFormValues.current,
+              false,
+              true,
+            )
+          ) {
             updateValue(() => computedFormValues);
             _computeFormValues.current = computedFormValues;
           }
@@ -267,6 +274,7 @@ export function useWatch<TFieldValues extends FieldValues>(
           updateValue(() => nextValue);
           _computeFormValues.current = nextValue;
         },
+        !!_compute.current,
       );
     }
 
