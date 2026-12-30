@@ -58,6 +58,19 @@ Pay attention that we use pnpm v11 along with Node.js 22.
 
 12. Choose a descriptive title and describe your changes briefly.
 
+## Design principles
+
+- **Respect native browser behavior.** Avoid introducing implicit
+  type coercion or value normalization beyond native browser behavior.
+  Type transformations should be explicitly requested by the consumer.
+
+- **Keep the library lightweight.** Avoid additional state, runtime
+  overhead, and special-case handling for uncommon scenarios.
+
+- **Prefer explicit behavior.** Consumers should be able to predict
+  how their values are handled without knowing internal implementation
+  details.
+
 ## Coding style
 
 Please follow the coding style of the project. React Hook Form uses eslint and prettier. If possible, enable their respective plugins in your editor to get real-time feedback. The linting can be run manually with the following command: `pnpm lint:fix` and `pnpm prettier:fix`
@@ -73,5 +86,3 @@ By contributing your code to the react-hook-form GitHub repository, you agree to
 ### Contributors
 
 Thank you to all the people who have already contributed to React Hook Form!
-
-<img src="https://opencollective.com/react-hook-form/contributors.svg?width=950" />

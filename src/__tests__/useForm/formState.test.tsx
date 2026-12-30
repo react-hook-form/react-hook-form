@@ -3418,6 +3418,96 @@ describe('formState', () => {
     );
   });
 
+  it('clear pending validation without updating a separate subscriber during render', async () => {
+    type Values = { username: string };
+    let finish!: (message: string) => void;
+    const validate = async () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+
+    const Status = ({ control }: { control: Control<Values> }) => {
+      const { isValidating, validatingFields } = useFormState({ control });
+      return (
+        <output>
+          {String(isValidating)}:{Object.keys(validatingFields).join(',')}
+        </output>
+      );
+    };
+
+    const Form = ({ disabled }: { disabled: boolean }) => {
+      const { register, control } = useForm<Values>({ mode: 'onChange' });
+
+      return (
+        <>
+          <input {...register('username', { disabled, validate })} />
+          <Status control={control} />
+        </>
+      );
+    };
+
+    const error = jest.spyOn(console, 'error').mockImplementation(noop);
+    try {
+      const { rerender } = render(<Form disabled={false} />);
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'sam' },
+      });
+      expect(await screen.findByText('true:username')).toBeVisible();
+
+      rerender(<Form disabled />);
+      expect(await screen.findByText('false:')).toBeVisible();
+      await act(async () => finish('Username already taken'));
+      expect(screen.getByText('false:')).toBeVisible();
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it.each(['change', 'trigger'])(
+    'ignore an async %s result after the field is disabled',
+    async (event) => {
+      const form = createFormControl({
+        mode: 'onChange',
+        defaultValues: { username: 'alex' },
+      });
+      let finish!: (message: string) => void;
+      const validate = async () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      const { onChange } = form.register('username', { validate });
+      const callback = jest.fn();
+      const unsubscribe = form.subscribe({
+        formState: { errors: true, isValidating: true, validatingFields: true },
+        callback,
+      });
+
+      const pending =
+        event === 'change'
+          ? onChange({ target: { name: 'username', value: 'sam' } })
+          : form.trigger('username');
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isValidating: true,
+          validatingFields: { username: true },
+        }),
+      );
+
+      form.register('username', { disabled: true, validate });
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isValidating: false, validatingFields: {} }),
+      );
+
+      finish('Username already taken');
+      await pending;
+
+      expect(form.getFieldState('username').error).toBeUndefined();
+      expect(form.getFieldState('username').isValidating).toBe(false);
+      unsubscribe();
+    },
+  );
+
   it('should clear validatingFields when the form becomes disabled during validation', async () => {
     let form!: UseFormReturn<{ name: string }>;
 
