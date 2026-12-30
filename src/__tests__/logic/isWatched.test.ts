@@ -114,6 +114,23 @@ describe('isWatched', () => {
     expect(isWatched('test.tes', names)).toBeFalsy();
   });
 
+  it('return true for bracket notation paths', () => {
+    const names = (watch: string[]) => ({
+      registerName: new Set<string>(),
+      mount: new Set<string>(),
+      disabled: new Set<string>(),
+      unMount: new Set<string>(),
+      array: new Set<string>(),
+      watch: new Set(watch),
+      focus: '',
+      watchAll: false,
+    });
+
+    expect(isWatched('items[0].name', names(['items']))).toBeTruthy();
+    expect(isWatched('items', names(['items[0].name']))).toBeTruthy();
+    expect(isWatched('itemsExtra[0].name', names(['items']))).toBeFalsy();
+  });
+
   it("return false when watched with parent node that doesn't match child name", () => {
     expect(
       isWatched('test.test.test', {

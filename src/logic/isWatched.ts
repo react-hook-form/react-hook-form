@@ -9,8 +9,10 @@ export default (
   if (_names.watchAll || _names.watch.has(name)) return true;
   for (const watchName of _names.watch) {
     if (
-      (name.startsWith(watchName) && name.charAt(watchName.length) === '.') ||
-      (watchName.startsWith(name) && watchName.charAt(name.length) === '.')
+      (name.startsWith(watchName) &&
+        ['.', '['].includes(name.charAt(watchName.length))) ||
+      (watchName.startsWith(name) &&
+        ['.', '['].includes(watchName.charAt(name.length)))
     )
       return true;
   }
