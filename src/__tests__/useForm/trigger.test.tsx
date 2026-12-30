@@ -777,6 +777,36 @@ describe('trigger', () => {
     expect(result.current.formState.touchedFields.test3).toBeUndefined();
   });
 
+  it.each(['resetField', 'unregister'] as const)(
+    'keeps a field untouched after %s during a pending trigger with shouldTouch',
+    async (clearField) => {
+      let finishValidation!: (valid: boolean) => void;
+      const validation = new Promise<boolean>((resolve) => {
+        finishValidation = resolve;
+      });
+      const validate = jest.fn(() => validation);
+      const { result } = renderHook(() =>
+        useForm({ defaultValues: { first: 'a', second: 'b' } }),
+      );
+
+      result.current.register('first', { validate });
+      result.current.register('second');
+      expect(result.current.formState.touchedFields).toEqual({});
+
+      await act(async () => {
+        const pending = result.current.trigger(['first', 'second'], {
+          shouldTouch: true,
+        });
+        expect(validate).toHaveBeenCalledTimes(1);
+        result.current[clearField]('first');
+        finishValidation(true);
+        await pending;
+      });
+
+      expect(result.current.formState.touchedFields).toEqual({ second: true });
+    },
+  );
+
   it('mark the nested fields as touched when shouldTouch is true with a parent name', async () => {
     const { result } = renderHook(() =>
       useForm<{ address: { street: string; city: string } }>({

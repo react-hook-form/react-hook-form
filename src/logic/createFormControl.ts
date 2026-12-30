@@ -1922,6 +1922,7 @@ export function createFormControl<
     _state.keepIsValid = false;
     let isValid;
     let validationResult;
+    const fieldVersion = _versions.fields;
     const fieldNames = convertToArrayPayload(name) as InternalFieldName[];
     const resetVersion = _versions.reset;
 
@@ -1934,7 +1935,6 @@ export function createFormControl<
         ? !fieldNames.some((name) => get(errors, name))
         : isValid;
     } else if (name) {
-      const fieldVersion = _versions.fields;
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);
         return field && field._f ? { [fieldName]: field } : field;
@@ -1991,6 +1991,7 @@ export function createFormControl<
     if (options.shouldTouch) {
       const touchField = (fieldName: InternalFieldName) => {
         !_names.array.has(fieldName) &&
+          !_isStale(fieldName, fieldVersion) &&
           set(_formState.touchedFields, fieldName, true);
       };
 
