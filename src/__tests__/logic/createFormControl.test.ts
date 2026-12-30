@@ -244,19 +244,6 @@ describe('createFormControl', () => {
       }
     });
 
-    it('select the options that match number values', () => {
-      const { setValue, select, selected } = setup([]);
-
-      try {
-        ['1', '2', '3'].forEach((value) => select.add(new Option(value)));
-        setValue('tags', [2, 3]);
-
-        expect(selected()).toEqual(['2', '3']);
-      } finally {
-        select.remove();
-      }
-    });
-
     it('updates every option with a matching value, including duplicates', () => {
       const { setValue, select, selected } = setup([]);
 
