@@ -448,15 +448,6 @@ export function createFormControl<
         rootField
           ? set(_fields, name, { ...fieldValues, _f: rootField })
           : shouldSetValues && set(_fields, name, fieldValues);
-
-        for (const disabledName of _names.disabled) {
-          if (
-            disabledName.startsWith(`${name}.`) &&
-            !get(_fields, `${disabledName}._f`)
-          ) {
-            _names.disabled.delete(disabledName);
-          }
-        }
       }
 
       const fieldArrayErrors:
@@ -2594,7 +2585,11 @@ export function createFormControl<
           (isObject(fieldValues) || Array.isArray(fieldValues))
         ) {
           for (const name of _names.disabled) {
-            unset(fieldValues, name);
+            if (get(_fields, `${name}._f`)) {
+              unset(fieldValues, name);
+            } else {
+              _names.disabled.delete(name);
+            }
           }
         }
 
