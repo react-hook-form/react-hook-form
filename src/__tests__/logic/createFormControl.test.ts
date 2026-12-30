@@ -573,7 +573,6 @@ describe('createFormControl', () => {
         probe?: string;
       }>({
         defaultValues: { field: 'default' },
-        shouldUnregister: !mounted,
       });
       control._formValues.field = 'updated';
       control._state.mount = mounted;
@@ -614,7 +613,6 @@ describe('createFormControl', () => {
         probe?: string;
       }>({
         defaultValues: { field: 'default' },
-        shouldUnregister: !mounted,
       });
       control._formValues.field = 'updated';
       control._state.mount = mounted;

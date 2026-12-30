@@ -203,6 +203,8 @@ export function createFormControl<
     keepIsValid: false,
   };
   let _dirtyFieldsStale = false;
+  // Names set before mount, when _formValues also has what registering added
+  const _unmountedWrites = new Set<InternalFieldName>();
   let _names: Names = {
     mount: new Set(),
     disabled: new Set(),
@@ -434,6 +436,7 @@ export function createFormControl<
     if (args && method && !_options.disabled) {
       _state.action = true;
       _state.keepIsValid = false;
+      _state.mount || _unmountedWrites.add(name);
       const field: FieldRefs | undefined = get(_fields, name);
       const rootField = field && field._f;
       const fields = rootField ? Object.assign([], field) : field;
@@ -1442,6 +1445,8 @@ export function createFormControl<
       _validatePendingRows(name);
     }
 
+    _state.mount || _unmountedWrites.add(name);
+
     if (!isValueUnchanged) {
       _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneValue);
@@ -1624,6 +1629,12 @@ export function createFormControl<
         ..._formValues,
         ...updatedFormValues,
       };
+
+      if (!_state.mount) {
+        for (const name of Object.keys(updatedFormValues)) {
+          _unmountedWrites.add(name);
+        }
+      }
 
       for (const fieldName of new Set([..._names.mount, ..._names.array])) {
         if (has(updatedFormValues, fieldName)) {
@@ -2030,6 +2041,18 @@ export function createFormControl<
     return validationResult;
   };
 
+  const _getUnmountedValues = () => {
+    if (!_unmountedWrites.size) {
+      return _defaultValues;
+    }
+
+    const values = cloneObject(_defaultValues);
+    for (const name of _unmountedWrites) {
+      set(values, name, get(_formValues, name));
+    }
+    return values;
+  };
+
   const getValues = ((
     fieldNames?:
       | FieldPath<TFieldValues>
@@ -2041,8 +2064,7 @@ export function createFormControl<
       : config?.touchedFields
         ? _formState.touchedFields
         : undefined;
-    const currentValues =
-      _state.mount || !_options.shouldUnregister ? _formValues : _defaultValues;
+    const currentValues = _state.mount ? _formValues : _getUnmountedValues();
     let values =
       isUndefined(fieldNames) && !fieldsState
         ? { ...currentValues }
@@ -2910,6 +2932,7 @@ export function createFormControl<
     _state.action = false;
     _state.actionArrayLengths.clear();
     _state.fieldArrayTriggers.clear();
+    _unmountedWrites.clear();
     _dirtyFieldsStale = false;
 
     if (!keepStateOptions.keepErrors) {

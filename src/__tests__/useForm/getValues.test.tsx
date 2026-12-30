@@ -452,6 +452,193 @@ describe('getValues', () => {
     expect(isDirty).toBe(false);
   });
 
+  it.each([false, true])(
+    'keep the shape of the default values before mount when shouldUnregister is %s',
+    (shouldUnregister) => {
+      const reads: Record<string, unknown> = {};
+
+      const Child = () => {
+        const { register, setValue, getValues } = useFormContext<{
+          known: string;
+          extra: string;
+          text?: string;
+          box?: boolean;
+          written?: string;
+        }>();
+
+        React.useEffect(() => {
+          reads.registered = getValues();
+          reads.names = getValues(['known', 'text', 'box']);
+          setValue('known', 'updated');
+          setValue('written', 'new');
+          reads.written = getValues();
+          reads.writtenNames = getValues(['known', 'written', 'text']);
+        }, [getValues, setValue]);
+
+        return (
+          <>
+            <input {...register('known')} />
+            <input {...register('text')} />
+            <input type="checkbox" {...register('box')} />
+          </>
+        );
+      };
+
+      const App = () => {
+        const methods = useForm({
+          defaultValues: { known: 'default', extra: 'extra' },
+          shouldUnregister,
+        });
+        reads.defaults = methods.formState.defaultValues;
+
+        return (
+          <FormProvider {...methods}>
+            <Child />
+          </FormProvider>
+        );
+      };
+
+      render(<App />);
+
+      // toStrictEqual: a registered field must not add its name, even as undefined
+      expect(reads.registered).toStrictEqual({
+        known: 'default',
+        extra: 'extra',
+      });
+      expect(reads.names).toStrictEqual(['default', undefined, undefined]);
+      expect(reads.written).toStrictEqual({
+        known: 'updated',
+        extra: 'extra',
+        written: 'new',
+      });
+      expect(reads.writtenNames).toStrictEqual(['updated', 'new', undefined]);
+      expect(reads.defaults).toStrictEqual({
+        known: 'default',
+        extra: 'extra',
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'return the values set by setValues before mount when shouldUnregister is %s',
+    (shouldUnregister) => {
+      let values: unknown;
+
+      const Child = () => {
+        const { register, setValues, getValues } = useFormContext<{
+          known: string;
+          extra: string;
+          text?: string;
+        }>();
+
+        React.useEffect(() => {
+          setValues({ known: 'updated' });
+          values = getValues();
+        }, [getValues, setValues]);
+
+        return (
+          <>
+            <input {...register('known')} />
+            <input {...register('text')} />
+          </>
+        );
+      };
+
+      const App = () => {
+        const methods = useForm({
+          defaultValues: { known: 'default', extra: 'extra' },
+          shouldUnregister,
+        });
+
+        return (
+          <FormProvider {...methods}>
+            <Child />
+          </FormProvider>
+        );
+      };
+
+      render(<App />);
+
+      expect(values).toStrictEqual({ known: 'updated', extra: 'extra' });
+    },
+  );
+
+  it('return the rows appended before mount', () => {
+    let values: unknown;
+
+    const Child = () => {
+      const { control, register, getValues } = useFormContext<{
+        items: { name: string }[];
+        text?: string;
+      }>();
+      const { append } = useFieldArray({ control, name: 'items' });
+
+      React.useEffect(() => {
+        append({ name: 'second' });
+        values = getValues();
+      }, [append, getValues]);
+
+      return <input {...register('text')} />;
+    };
+
+    const App = () => {
+      const methods = useForm({
+        defaultValues: { items: [{ name: 'first' }] },
+      });
+
+      return (
+        <FormProvider {...methods}>
+          <Child />
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+
+    expect(values).toStrictEqual({
+      items: [{ name: 'first' }, { name: 'second' }],
+    });
+  });
+
+  it('not return names set before mount after reset with an empty object', () => {
+    let values: unknown;
+
+    const Child = () => {
+      const { setValue } = useFormContext();
+
+      React.useEffect(() => {
+        setValue('written', 'new');
+      }, [setValue]);
+
+      return null;
+    };
+
+    const App = () => {
+      const methods = useForm();
+      methods.formState.isValid;
+
+      return (
+        <FormProvider {...methods}>
+          <Child />
+          <button
+            type="button"
+            onClick={() => {
+              methods.reset({});
+              values = methods.getValues();
+            }}
+          >
+            reset
+          </button>
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(values).toStrictEqual({});
+  });
+
   it('return the value set right after reset with an empty object', async () => {
     let value: string | undefined;
 
