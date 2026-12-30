@@ -1257,9 +1257,7 @@ export function createFormControl<
 
         if (isMultipleSelect(fieldReference.ref)) {
           const selectedValues = new Set<unknown>(
-            isNullOrUndefined(value)
-              ? []
-              : (convertToArrayPayload(value) as unknown[]).map(String),
+            isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
           );
 
           for (const optionRef of fieldReference.ref.options) {
