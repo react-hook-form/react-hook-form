@@ -3,6 +3,7 @@ import React from 'react';
 import { scopeFormState } from './logic/createSelect';
 import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
+import deepEqual from './utils/deepEqual';
 import type {
   FieldValues,
   FormState,
@@ -61,7 +62,7 @@ export function useFormState<
     control: _control = formControl,
     disabled,
     name: _name,
-    exact,
+    exact = false,
   } = props || {};
   const [control, name, scope] = useScope(_control, _name);
   if (!control) {
@@ -72,6 +73,7 @@ export function useFormState<
 
   const [formState, updateFormState] =
     React.useState<FormState<TFieldValues>>(getCurrentFormState);
+  const _previousFilter = React.useRef({ name, exact });
   const _localProxyFormState = React.useRef({
     isDirty: false,
     isLoading: false,
@@ -88,7 +90,16 @@ export function useFormState<
   >(getCurrentFormState, cloneFormState);
 
   useIsomorphicLayoutEffect(() => {
-    resyncIfNeeded(!disabled, getCurrentFormState, updateFormState);
+    if (
+      !disabled &&
+      (exact !== _previousFilter.current.exact ||
+        !deepEqual(name, _previousFilter.current.name))
+    ) {
+      _previousFilter.current = { name, exact };
+      updateFormState(getCurrentFormState());
+    } else {
+      resyncIfNeeded(!disabled, getCurrentFormState, updateFormState);
+    }
 
     const unsubscribe = control._subscribe({
       name,
