@@ -2041,12 +2041,12 @@ export function createFormControl<
       : config?.touchedFields
         ? _formState.touchedFields
         : undefined;
+    const currentValues =
+      _state.mount || !_options.shouldUnregister ? _formValues : _defaultValues;
     let values =
       isUndefined(fieldNames) && !fieldsState
-        ? { ...(_state.mount ? _formValues : _defaultValues) }
-        : _state.mount
-          ? _formValues
-          : _defaultValues;
+        ? { ...currentValues }
+        : currentValues;
 
     if (fieldsState) {
       values = extractFormValues(fieldsState, values);

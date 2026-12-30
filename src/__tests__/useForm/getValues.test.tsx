@@ -415,6 +415,81 @@ describe('getValues', () => {
     expect(screen.getByRole('button', { name: 'submit' })).not.toBeDisabled();
   });
 
+  it('return the value set by a child effect before the form is mounted', () => {
+    let isDirty: boolean | undefined;
+    const reads: unknown[] = [];
+
+    const Child = () => {
+      const { register, setValue, getValues } = useFormContext<{
+        count: number;
+        other: string;
+      }>();
+
+      React.useEffect(() => {
+        setValue('count', getValues('count') + 1);
+        setValue('count', getValues('count') + 1);
+        reads.push(getValues('count'), getValues());
+      }, [getValues, setValue]);
+
+      return <input {...register('count')} />;
+    };
+
+    const App = () => {
+      const methods = useForm({ defaultValues: { count: 0, other: 'other' } });
+      isDirty = methods.formState.isDirty;
+
+      return (
+        <FormProvider {...methods}>
+          <Child />
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+
+    expect(reads).toEqual([2, { count: 2, other: 'other' }]);
+    expect(screen.getByRole('textbox')).toHaveValue('2');
+    expect(isDirty).toBe(false);
+  });
+
+  it('return the value set right after reset with an empty object', async () => {
+    let value: string | undefined;
+
+    const App = () => {
+      const {
+        register,
+        reset,
+        setValue,
+        getValues,
+        formState: { isValid },
+      } = useForm<{ test: string }>({ defaultValues: { test: '' } });
+
+      return (
+        <form>
+          <input {...register('test', { required: true })} />
+          <button
+            type="button"
+            onClick={() => {
+              reset({});
+              setValue('test', 'updated');
+              value = getValues('test');
+            }}
+          >
+            reset
+          </button>
+          <p>{isValid ? 'valid' : 'invalid'}</p>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(value).toBe('updated');
+    expect(await screen.findByText('valid')).toBeVisible();
+  });
+
   it('only return the dirty entries of a field array', () => {
     let dirtyValues: unknown;
 
