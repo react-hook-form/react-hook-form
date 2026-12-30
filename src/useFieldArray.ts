@@ -36,6 +36,7 @@ import type {
   FieldArrayWithId,
   FieldError,
   FieldPath,
+  FieldRefs,
   FieldValues,
   InternalFieldName,
   SelectionLeafFieldArrayProps,
@@ -125,6 +126,7 @@ export function useFieldArray<
   );
 
   const _actioned = React.useRef(false);
+  const _replaced = React.useRef(false);
   const _addedIds = React.useRef(new Set<string>());
   const generateAddedId = () => {
     const id = generateId();
@@ -194,6 +196,7 @@ export function useFieldArray<
       }) => {
         if (fieldArrayName === name || !fieldArrayName) {
           const fieldValues = get(values, name);
+          _replaced.current = !!fieldArrayName;
           if (Array.isArray(fieldValues)) {
             setFields(fieldValues);
             ids.current = fieldValues.map(generateId);
@@ -429,6 +432,7 @@ export function useFieldArray<
     value = mapItems(scope, value, true);
 
     const updatedFieldArrayValues = convertToArrayPayload(cloneObject(value));
+    _replaced.current = true;
     ids.current = updatedFieldArrayValues.map(generateId);
     updateValues([...updatedFieldArrayValues]);
     setFields([...updatedFieldArrayValues]);
@@ -451,6 +455,26 @@ export function useFieldArray<
 
     control._state.action = false;
     control._state.actionArrayLengths.delete(name);
+
+    // A replacement remounts all rows. An unmounted field can still
+    // carry its old name after a move, so use its current path.
+    if (_replaced.current && control._names.disabled.size) {
+      const clearUnmounted = (refs: FieldRefs, prefix: string) => {
+        for (const key of Object.keys(refs)) {
+          const field = refs[key] as Partial<Field> & FieldRefs;
+          if (field && key !== '_f') {
+            const path = `${prefix}.${key}`;
+            if (field._f?.mount === false) {
+              control._names.disabled.delete(path);
+            }
+            clearUnmounted(field, path);
+          }
+        }
+      };
+
+      clearUnmounted(get(control._fields, name, {}), name);
+    }
+    _replaced.current = false;
 
     const addedIds = _addedIds.current;
     _addedIds.current = new Set();

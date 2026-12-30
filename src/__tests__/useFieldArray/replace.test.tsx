@@ -24,6 +24,69 @@ describe('replace', () => {
     i = 0;
   });
 
+  it.each(['replace', 'setValue', 'setValues'] as const)(
+    'keep the new row value at a previously disabled path after %s',
+    async (method) => {
+      const onSubmit = jest.fn();
+      const items = [
+        { sku: 'A', quantity: 1 },
+        { sku: 'B', quantity: 2 },
+      ];
+      const App = () => {
+        const { control, handleSubmit, register, setValue, setValues } =
+          useForm({
+            defaultValues: { items },
+          });
+        const { fields, replace } = useFieldArray({ control, name: 'items' });
+
+        const replaceItems = () => {
+          const next = [items[1], items[0]];
+          if (method === 'replace') {
+            replace(next);
+          } else if (method === 'setValue') {
+            setValue('items', next);
+          } else {
+            setValues({ items: next });
+          }
+        };
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            {fields.map((field, index) => (
+              <div key={field.id}>
+                {field.sku === 'A' ? (
+                  <input
+                    {...register(`items.${index}.sku`, { disabled: true })}
+                  />
+                ) : (
+                  field.sku
+                )}
+                <input
+                  {...register(`items.${index}.quantity`, {
+                    valueAsNumber: true,
+                  })}
+                />
+              </div>
+            ))}
+            <button type="button" onClick={replaceItems}>
+              replace
+            </button>
+            <button type="submit">submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByText('replace'));
+      fireEvent.click(screen.getByText('submit'));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        items: [items[1], { quantity: 1 }],
+      });
+    },
+  );
+
   it('replace fields correctly', () => {
     let currentFields: any = [];
     const defaultValues: DefaultValues = {
