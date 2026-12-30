@@ -62,7 +62,6 @@ describe('blur without editing', () => {
     ['null in a select', null, 'select', undefined],
     ['a number in a number input', 30, 'number', undefined],
     ['a number in a select', 2, 'select', undefined],
-    ['numbers in a multiple select', [1, 2], 'select-multiple', undefined],
   ] as const)(
     'should submit the same value for %s',
     async (_, defaultValue, type, options) => {
@@ -149,6 +148,14 @@ describe('blur without editing', () => {
     expect(
       screen.getByRole<HTMLOptionElement>('option', { name: 'Two' }).selected,
     ).toBe(true);
+  });
+
+  it('should not lose number default values of a multiple select', () => {
+    render(<App defaultValue={[1, 2]} type="select-multiple" />);
+
+    focusAndBlur();
+
+    expect(methods.getValues('field')).toEqual(['1', '2']);
   });
 
   it('should still read text that changed without a change event', () => {

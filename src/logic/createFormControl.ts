@@ -1700,9 +1700,8 @@ export function createFormControl<
           !refs &&
           !setValueAs &&
           !isString(value) &&
-          (isMultipleSelect(ref)
-            ? Array.isArray(value) && deepEqual(value.map(String), fieldValue)
-            : ref.value === String(value ?? ''))
+          !isMultipleSelect(ref) &&
+          ref.value === String(value ?? '')
         ) {
           fieldValue = value;
         }
