@@ -2358,7 +2358,12 @@ export function createFormControl<
       return false;
     }
 
-    disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
+    if (disabled) {
+      _names.disabled.add(name);
+      cancelDelayedError(name);
+    } else {
+      _names.disabled.delete(name);
+    }
     return true;
   };
 
