@@ -2713,30 +2713,32 @@ export function createFormControl<
 
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
 
-    if (!keepStateOptions.keepDefaultValues) {
-      if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
-        for (const name of fieldArrayNames) {
-          if (!get(_formState.dirtyFields, name)) {
-            continue;
-          }
+    if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
+      for (const name of fieldArrayNames) {
+        if (!get(_formState.dirtyFields, name)) {
+          continue;
+        }
 
-          const previous = get(_defaultValues, name);
-          const current = get(_formValues, name);
-          const incoming = get(values, name);
+        const previous = get(_defaultValues, name);
+        const current = get(_formValues, name);
+        const incoming = get(values, name);
 
-          if (
-            Array.isArray(previous) &&
-            Array.isArray(current) &&
-            Array.isArray(incoming) &&
-            current.length < previous.length &&
-            deepEqual(previous, incoming.slice(0, previous.length))
-          ) {
-            set(values, name, current.concat(incoming.slice(previous.length)));
-            retainedArrays.add(name);
-          }
+        if (
+          Array.isArray(previous) &&
+          Array.isArray(current) &&
+          Array.isArray(incoming) &&
+          current.length < previous.length &&
+          (!keepStateOptions.keepDefaultValues ||
+            incoming.length === previous.length) &&
+          deepEqual(previous, incoming.slice(0, previous.length))
+        ) {
+          set(values, name, current.concat(incoming.slice(previous.length)));
+          retainedArrays.add(name);
         }
       }
+    }
 
+    if (!keepStateOptions.keepDefaultValues) {
       _defaultValues = updatedValues;
     }
 
