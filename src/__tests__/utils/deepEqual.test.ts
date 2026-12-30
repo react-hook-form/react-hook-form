@@ -94,7 +94,7 @@ describe('deepEqual', () => {
     expect(deepEqual(new Array(2), new Array(3))).toBeFalsy();
   });
 
-  it('return true when comparing sparse array against plain object with numeric string keys (issue #13346)', () => {
+  it('return true when comparing sparse array against plain object in loose mode (issue #13346)', () => {
     const sparseArray: any[] = [];
     sparseArray[123] = { name: 'Alice' };
     sparseArray[456] = { name: 'Bob' };
@@ -104,15 +104,34 @@ describe('deepEqual', () => {
       '456': { name: 'Bob' },
     };
 
-    expect(deepEqual(sparseArray, plainObject)).toBeTruthy();
-    expect(deepEqual(plainObject, sparseArray)).toBeTruthy();
+    expect(deepEqual(sparseArray, plainObject, { loose: true })).toBeTruthy();
+    expect(deepEqual(plainObject, sparseArray, { loose: true })).toBeTruthy();
 
     expect(
-      deepEqual({ items: sparseArray }, { items: plainObject }),
+      deepEqual(
+        { items: sparseArray },
+        { items: plainObject },
+        { loose: true },
+      ),
     ).toBeTruthy();
     expect(
-      deepEqual({ items: plainObject }, { items: sparseArray }),
+      deepEqual(
+        { items: plainObject },
+        { items: sparseArray },
+        { loose: true },
+      ),
     ).toBeTruthy();
+  });
+
+  it('return false when comparing an array with a numeric key object by default', () => {
+    expect(deepEqual(['a'], { 0: 'a' })).toBeFalsy();
+    expect(deepEqual({ 0: 'a' }, ['a'])).toBeFalsy();
+    expect(deepEqual({ items: ['a'] }, { items: { 0: 'a' } })).toBeFalsy();
+    expect(deepEqual({ items: { 0: 'a' } }, { items: ['a'] })).toBeFalsy();
+  });
+
+  it('return false when comparing an empty array with an empty object in loose mode', () => {
+    expect(deepEqual([], {}, { loose: true })).toBeFalsy();
   });
 
   it('compare date time object valueOf', () => {
@@ -270,14 +289,14 @@ describe('deepEqual', () => {
       deepEqual(
         { type: 'required', message: 'required', ref: input1 },
         { type: 'required', message: 'required', ref: input2 },
-        true,
+        { noRef: true },
       ),
     ).toBeTruthy();
     expect(
       deepEqual(
         { type: 'required', message: 'required', ref: input1 },
         { type: 'pattern', message: 'required', ref: input1 },
-        true,
+        { noRef: true },
       ),
     ).toBeFalsy();
   });

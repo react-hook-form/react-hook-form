@@ -225,7 +225,7 @@ export function useForm<
 
   React.useEffect(() => {
     if (props.values) {
-      if (deepEqual(props.values, _values.current, false, true)) {
+      if (deepEqual(props.values, _values.current)) {
         return;
       }
       control._reset(props.values, {
