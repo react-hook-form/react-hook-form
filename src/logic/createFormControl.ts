@@ -1685,7 +1685,7 @@ export function createFormControl<
       let isValid;
       let shouldFlushError = false;
       let fieldValue = target.type
-        ? getFieldValue(field._f)
+        ? getFieldValue(field._f, get(_formValues, name))
         : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
