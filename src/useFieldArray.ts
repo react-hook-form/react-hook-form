@@ -509,7 +509,7 @@ export function useFieldArray<
             resultError && Object.keys(resultError).length
               ? (resultError as FieldError)
               : undefined;
-          if (!deepEqual(existingError, error, true)) {
+          if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
               isObject(error) &&
               !Object.keys(error).some((key) => !Number.isNaN(+key))

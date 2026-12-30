@@ -731,6 +731,7 @@ export function createFormControl<
         const isCurrentFieldPristine = deepEqual(
           get(_defaultValues, name),
           fieldValue,
+          { loose: true },
         );
 
         if (_isTracked('isDirty')) {
@@ -761,7 +762,9 @@ export function createFormControl<
                 )
               : true;
 
-          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue);
+          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue, {
+            loose: true,
+          });
           set(_formState.dirtyFields, name, dirtyValue);
         }
 
@@ -774,7 +777,11 @@ export function createFormControl<
 
           const nextDirtyFields = _getNextDirtyFields();
 
-          if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
+          if (
+            !deepEqual(_formState.dirtyFields, nextDirtyFields, {
+              loose: true,
+            })
+          ) {
             dirtyFieldsChanged = true;
             output.name = stringToPath(name)[0];
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
@@ -839,7 +846,7 @@ export function createFormControl<
 
     if (
       (error
-        ? !deepEqual(previousFieldError, error, true)
+        ? !deepEqual(previousFieldError, error, { noRef: true })
         : previousFieldError) ||
       !isEmptyObject(fieldState) ||
       shouldUpdateValid
@@ -1186,7 +1193,9 @@ export function createFormControl<
 
   const _getDirty: GetIsDirty = (name, data) => (
     name && !isUndefined(data) && set(_formValues, name, data),
-    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues)
+    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues, {
+      loose: true,
+    })
   );
 
   const _getWatch: WatchInternal<TFieldValues> = (
@@ -1443,7 +1452,7 @@ export function createFormControl<
     const isFieldArray = _names.array.has(name);
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
-    const isValueUnchanged = deepEqual(previousValue, cloneValue, false, true);
+    const isValueUnchanged = deepEqual(previousValue, cloneValue);
     let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
@@ -1500,7 +1509,7 @@ export function createFormControl<
 
     if (isFieldArray) {
       const shouldRenderRows =
-        !previousFormValues || !deepEqual(previous, cloneValue, false, true);
+        !previousFormValues || !deepEqual(previous, cloneValue);
       const validate = options.shouldValidate
         ? () =>
             trigger(name, {
@@ -1620,7 +1629,7 @@ export function createFormControl<
       : formValues;
 
     if (
-      !deepEqual(_formValues, nextFormValues, false, true) ||
+      !deepEqual(_formValues, nextFormValues) ||
       options.shouldValidate ||
       options.shouldDirty ||
       options.shouldTouch
@@ -2960,7 +2969,9 @@ export function createFormControl<
             : !!(
                 keepStateOptions.keepDefaultValues &&
                 formValues &&
-                !deepEqual(formValues, _defaultValues)
+                !deepEqual(formValues, _defaultValues, {
+                  loose: true,
+                })
               ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
