@@ -365,6 +365,12 @@ export function createFormControl<
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
 
+  const _notifyIsValidating = () =>
+    _subjects.state.next({
+      validatingFields: _formState.validatingFields,
+      isValidating: !isEmptyObject(_formState.validatingFields),
+    });
+
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (
       (!_options.disabled || !isValidating) &&
@@ -372,10 +378,7 @@ export function createFormControl<
     ) {
       _updateValidatingFields(names || _names.mount, isValidating);
 
-      _subjects.state.next({
-        validatingFields: _formState.validatingFields,
-        isValidating: !isEmptyObject(_formState.validatingFields),
-      });
+      _notifyIsValidating();
     }
   };
 
@@ -2365,7 +2368,16 @@ export function createFormControl<
 
     if (disabled) {
       _names.disabled.add(name);
+      _fieldVersions[name] = ++_versions.fields;
       cancelDelayedError(name);
+      if (has(_formState.validatingFields, name)) {
+        _updateValidatingFields([name]);
+        if (_proxyFormState.isValidating || _proxyFormState.validatingFields) {
+          Promise.resolve().then(_notifyIsValidating);
+        } else {
+          _notifyIsValidating();
+        }
+      }
     } else {
       _names.disabled.delete(name);
     }
