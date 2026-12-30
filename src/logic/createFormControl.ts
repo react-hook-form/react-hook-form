@@ -365,6 +365,12 @@ export function createFormControl<
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
 
+  const _notifyIsValidating = () =>
+    _subjects.state.next({
+      validatingFields: _formState.validatingFields,
+      isValidating: !isEmptyObject(_formState.validatingFields),
+    });
+
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (
       (!_options.disabled || !isValidating) &&
@@ -372,10 +378,7 @@ export function createFormControl<
     ) {
       _updateValidatingFields(names || _names.mount, isValidating);
 
-      _subjects.state.next({
-        validatingFields: _formState.validatingFields,
-        isValidating: !isEmptyObject(_formState.validatingFields),
-      });
+      _notifyIsValidating();
     }
   };
 
@@ -2368,7 +2371,13 @@ export function createFormControl<
       _fieldVersions[name] = ++_versions.fields;
       cancelDelayedError(name);
       if (has(_formState.validatingFields, name)) {
-        _updateIsValidating([name]);
+        _updateValidatingFields([name]);
+        // register can run during render. Notify React subscribers after it returns.
+        if (_proxyFormState.isValidating || _proxyFormState.validatingFields) {
+          Promise.resolve().then(_notifyIsValidating);
+        } else {
+          _notifyIsValidating();
+        }
       }
     } else {
       _names.disabled.delete(name);
