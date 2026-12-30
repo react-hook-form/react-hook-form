@@ -188,6 +188,34 @@ describe('setValue', () => {
     });
   });
 
+  it('checks numeric IDs in a checkbox group without changing the stored values', () => {
+    const { result } = renderHook(() =>
+      useForm<{ ids: (number | string)[] }>({ defaultValues: { ids: [0] } }),
+    );
+    const { register, setValue, getValues } = result.current;
+
+    const { container } = render(
+      <>
+        <input type="checkbox" value="0" {...register('ids')} />
+        <input type="checkbox" value="1" {...register('ids')} />
+        <input type="checkbox" value="01" {...register('ids')} />
+      </>,
+    );
+
+    const [zero, one, padded] = container.querySelectorAll('input');
+    expect(zero).toBeChecked();
+    expect(getValues('ids')).toEqual([0]);
+
+    act(() => setValue('ids', [1]));
+    expect(zero).not.toBeChecked();
+    expect(one).toBeChecked();
+    expect(padded).not.toBeChecked();
+    expect(getValues('ids')).toEqual([1]);
+
+    fireEvent.blur(one);
+    expect(getValues('ids')).toEqual(['1']);
+  });
+
   it('updates every matching checkbox without changing the selected values', () => {
     const { result } = renderHook(() => useForm<{ tags: string[] }>());
     const { register, setValue, getValues } = result.current;

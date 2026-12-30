@@ -1265,7 +1265,11 @@ export function createFormControl<
         } else if (fieldReference.refs) {
           if (isCheckBoxInput(fieldReference.ref)) {
             const selectedValues = Array.isArray(fieldValue)
-              ? new Set(fieldValue)
+              ? new Set(
+                  fieldValue.map((item) =>
+                    typeof item === 'number' ? String(item) : item,
+                  ),
+                )
               : undefined;
 
             fieldReference.refs.forEach((checkboxRef) => {
