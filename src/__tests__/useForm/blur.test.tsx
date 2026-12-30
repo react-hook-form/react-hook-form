@@ -27,8 +27,12 @@ describe('blur without editing', () => {
 
     return (
       <form onSubmit={handleSubmit((data) => onSubmit(data))}>
-        {type === 'select' ? (
-          <select aria-label="field" {...register('field', options)}>
+        {type.startsWith('select') ? (
+          <select
+            multiple={type === 'select-multiple'}
+            aria-label="field"
+            {...register('field', options)}
+          >
             <option value="1">One</option>
             <option value="2">Two</option>
           </select>
@@ -130,6 +134,25 @@ describe('blur without editing', () => {
 
     screen.getByRole<HTMLOptionElement>('option', { name: 'Two' }).selected =
       true;
+    focusAndBlur();
+
+    expect(methods.getValues('field')).toEqual(['1', '2']);
+  });
+
+  it('should select the options of number default values in a multiple select', () => {
+    render(<App defaultValue={[2]} type="select-multiple" />);
+
+    expect(
+      screen.getByRole<HTMLOptionElement>('option', { name: 'One' }).selected,
+    ).toBe(false);
+    expect(
+      screen.getByRole<HTMLOptionElement>('option', { name: 'Two' }).selected,
+    ).toBe(true);
+  });
+
+  it('should not lose number default values of a multiple select', () => {
+    render(<App defaultValue={[1, 2]} type="select-multiple" />);
+
     focusAndBlur();
 
     expect(methods.getValues('field')).toEqual(['1', '2']);
