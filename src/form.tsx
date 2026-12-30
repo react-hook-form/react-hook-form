@@ -10,6 +10,10 @@ import { useFormControlContext } from './useFormControlContext';
 
 const POST_REQUEST = 'post';
 
+// Native plain-text and URL-encoded forms use CRLF in names and values.
+const normalizeFormEntry = (value: FormDataEntryValue) =>
+  (isString(value) ? value : value.name).replace(/\r\n?|\n/g, '\r\n');
+
 function defaultValidateStatus(status: number) {
   return status >= 200 && status < 300;
 }
@@ -96,15 +100,15 @@ export function Form<
           ) {
             body = new URLSearchParams(
               Array.from(formData, ([name, value]) => [
-                name,
-                isString(value) ? value : value.name,
+                normalizeFormEntry(name),
+                normalizeFormEntry(value),
               ]),
             );
           } else if (hasContentType(/^\s*text\/plain\s*(;|$)/i)) {
             body = Array.from(
               formData,
               ([name, value]) =>
-                `${name}=${isString(value) ? value : value.name}\r\n`,
+                `${normalizeFormEntry(name)}=${normalizeFormEntry(value)}\r\n`,
             ).join('');
           }
 
