@@ -640,7 +640,7 @@ export function createFormControl<
       ) {
         const fieldValue = shouldSkipSetValueAs
           ? defaultValue
-          : getFieldValue(field._f);
+          : getFieldValue(field._f, defaultValue);
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
           if (

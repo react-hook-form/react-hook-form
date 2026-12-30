@@ -7337,6 +7337,49 @@ describe('useFieldArray with checkbox', () => {
     expect(getValues()).toEqual({ test: [{ tags: [] }, { tags: [] }] });
   });
 
+  it('keeps the array of an appended row when its only checkbox has defaultChecked', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [] as { tags: string[] }[] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              defaultChecked
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: ['a'] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+  });
+
   it('correctly duplicate checkbox items with their values', async () => {
     const App = () => {
       const methods = useForm<{
