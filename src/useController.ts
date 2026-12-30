@@ -273,9 +273,7 @@ export function useController<
     if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
+          control._defaultValues,
           name,
           get(
             control._options.defaultValues,
