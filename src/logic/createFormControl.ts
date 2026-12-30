@@ -448,6 +448,15 @@ export function createFormControl<
         rootField
           ? set(_fields, name, { ...fieldValues, _f: rootField })
           : shouldSetValues && set(_fields, name, fieldValues);
+
+        for (const disabledName of _names.disabled) {
+          if (
+            disabledName.startsWith(`${name}.`) &&
+            !get(_fields, `${disabledName}._f`)
+          ) {
+            _names.disabled.delete(disabledName);
+          }
+        }
       }
 
       const fieldArrayErrors:
