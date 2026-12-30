@@ -2377,6 +2377,36 @@ describe('formState', () => {
         expect(await screen.findByText(message)).toBeVisible();
       });
 
+      it('cancel a pending error only for the field that becomes disabled', async () => {
+        jest.useFakeTimers();
+
+        const { result } = renderHook(() =>
+          useForm({
+            defaultValues: { company: 'Acme', email: 'a@b.co' },
+            delayError: 500,
+          }),
+        );
+        const { register, setValue, getFieldState } = result.current;
+        const options = { shouldValidate: true, delayError: true };
+
+        register('company', { required: true });
+        register('email', { required: true });
+
+        await act(async () => {
+          setValue('company', '', options);
+          setValue('email', '', options);
+        });
+
+        expect(getFieldState('company').error).toBeUndefined();
+        expect(getFieldState('email').error).toBeUndefined();
+
+        register('company', { required: true, disabled: true });
+        act(() => jest.advanceTimersByTime(500));
+
+        expect(getFieldState('company').error).toBeUndefined();
+        expect(getFieldState('email').error?.type).toBe('required');
+      });
+
       it('delay, show immediately, or cancel error via setValue depending on delayError option', async () => {
         jest.useFakeTimers();
 
