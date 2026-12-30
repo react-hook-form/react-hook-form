@@ -449,4 +449,68 @@ describe('setFocus', () => {
 
     expect(document.activeElement).toBe(screen.getByLabelText('Email'));
   });
+
+  it('not call focus on a detached option when all radio options are unmounted', async () => {
+    const Component = () => {
+      const { register, setFocus, setError } = useForm<{ choice: string }>();
+      const [showChoice, setShowChoice] = React.useState(true);
+
+      return (
+        <form>
+          {showChoice && (
+            <>
+              <input
+                aria-label="First"
+                type="radio"
+                value="a"
+                {...register('choice')}
+              />
+              <input
+                aria-label="Second"
+                type="radio"
+                value="b"
+                {...register('choice')}
+              />
+            </>
+          )}
+          <button type="button" onClick={() => setShowChoice(false)}>
+            Hide All
+          </button>
+          <button type="button" onClick={() => setFocus('choice')}>
+            Focus
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setError(
+                'choice',
+                { type: 'manual', message: 'Required' },
+                { shouldFocus: true },
+              )
+            }
+          >
+            Set Error
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    const firstFocusSpy = jest.spyOn(screen.getByLabelText('First'), 'focus');
+    const secondFocusSpy = jest.spyOn(screen.getByLabelText('Second'), 'focus');
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Hide All' }).click();
+    });
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Set Error' }).click();
+      screen.getByRole('button', { name: 'Focus' }).click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(firstFocusSpy).not.toHaveBeenCalled();
+    expect(secondFocusSpy).not.toHaveBeenCalled();
+  });
 });
