@@ -2421,6 +2421,34 @@ describe('select', () => {
       ]);
     });
 
+    it('should match only selected properties when replacing with reversed fields', () => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', details: { size: 'S' }, sku: 1 },
+              { name: 'a', details: { size: 'M' }, sku: 2 },
+            ],
+          },
+        });
+        const items = form
+          .select('items')
+          .select([{ label: 'name', size: 'details.size' }]);
+
+        return { form, fieldArray: useFieldArray({ control: items.control }) };
+      });
+
+      act(() => {
+        const { fields, replace } = result.current.fieldArray;
+        replace([...fields].reverse());
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'a', details: { size: 'M' }, sku: 2 },
+        { name: 'a', details: { size: 'S' }, sku: 1 },
+      ]);
+    });
+
     it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
       type Values = { items: { name: string; id?: number }[] };
 
