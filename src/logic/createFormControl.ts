@@ -2727,9 +2727,9 @@ export function createFormControl<
           Array.isArray(previous) &&
           Array.isArray(current) &&
           Array.isArray(incoming) &&
-          current.length < previous.length &&
-          (!keepStateOptions.keepDefaultValues ||
-            incoming.length === previous.length) &&
+          (incoming.length === previous.length ||
+            (!keepStateOptions.keepDefaultValues &&
+              current.length < previous.length)) &&
           deepEqual(previous, incoming.slice(0, previous.length))
         ) {
           set(values, name, current.concat(incoming.slice(previous.length)));
