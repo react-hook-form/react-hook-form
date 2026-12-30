@@ -14,6 +14,7 @@ import type {
   Control,
   FieldErrors,
   Resolver,
+  UseFieldArrayReturn,
   UseFormProps,
   UseFormRegister,
   UseFormReturn,
@@ -5030,6 +5031,72 @@ describe('reset', () => {
         c,
         d,
         e,
+      ]);
+    });
+  });
+
+  describe('reset with keepDirtyValues after adding a field array row', () => {
+    type Row = { rowId?: number; name: string; tags: string[] };
+    type Values = { title: string; items: Row[] };
+    const a: Row = { rowId: 1, name: 'a', tags: ['x'] };
+    const b: Row = { rowId: 2, name: 'b', tags: ['y'] };
+    const added: Row = { name: 'added', tags: [] };
+    const saved: Row = { ...added, rowId: 3 };
+
+    const setup = () =>
+      renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { title: 'old', items: [a, b] },
+        });
+        const array = useFieldArray({ control: form.control, name: 'items' });
+        array.fields.forEach((_, index) =>
+          form.register(`items.${index}.name`),
+        );
+        return { form, array, dirtyFields: form.formState.dirtyFields };
+      }).result;
+
+    it.each<
+      [string, (array: UseFieldArrayReturn<Values, 'items'>) => void, Row[]]
+    >([
+      ['append', ({ append }) => append(added), [a, b, added]],
+      ['prepend', ({ prepend }) => prepend(added), [added, a, b]],
+      ['insert', ({ insert }) => insert(1, added), [a, added, b]],
+      ['update', ({ update }) => update(0, added), [added, b]],
+    ])(
+      'keeps the rows as they are after %s when the incoming rows did not change',
+      (_, change, expected) => {
+        const result = setup();
+
+        act(() => change(result.current.array));
+        act(() =>
+          result.current.form.reset(
+            { title: 'new', items: [a, b] },
+            { keepDirtyValues: true },
+          ),
+        );
+
+        expect(result.current.form.getValues()).toStrictEqual({
+          title: 'new',
+          items: expected,
+        });
+      },
+    );
+
+    it('does not duplicate an added row that the incoming rows already have', () => {
+      const result = setup();
+
+      act(() => result.current.array.append(added));
+      act(() =>
+        result.current.form.reset(
+          { title: 'new', items: [a, b, saved] },
+          { keepDirtyValues: true },
+        ),
+      );
+
+      expect(result.current.form.getValues('items')).toStrictEqual([
+        a,
+        b,
+        saved,
       ]);
     });
   });
