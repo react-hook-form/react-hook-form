@@ -27,8 +27,12 @@ describe('blur without editing', () => {
 
     return (
       <form onSubmit={handleSubmit((data) => onSubmit(data))}>
-        {type === 'select' ? (
-          <select aria-label="field" {...register('field', options)}>
+        {type.startsWith('select') ? (
+          <select
+            multiple={type === 'select-multiple'}
+            aria-label="field"
+            {...register('field', options)}
+          >
             <option value="1">One</option>
             <option value="2">Two</option>
           </select>
@@ -58,6 +62,7 @@ describe('blur without editing', () => {
     ['null in a select', null, 'select', undefined],
     ['a number in a number input', 30, 'number', undefined],
     ['a number in a select', 2, 'select', undefined],
+    ['numbers in a multiple select', [1, 2], 'select-multiple', undefined],
   ] as const)(
     'should submit the same value for %s',
     async (_, defaultValue, type, options) => {
@@ -133,6 +138,17 @@ describe('blur without editing', () => {
     focusAndBlur();
 
     expect(methods.getValues('field')).toEqual(['1', '2']);
+  });
+
+  it('should select the options of number default values in a multiple select', () => {
+    render(<App defaultValue={[2]} type="select-multiple" />);
+
+    expect(
+      screen.getByRole<HTMLOptionElement>('option', { name: 'One' }).selected,
+    ).toBe(false);
+    expect(
+      screen.getByRole<HTMLOptionElement>('option', { name: 'Two' }).selected,
+    ).toBe(true);
   });
 
   it('should still read text that changed without a change event', () => {

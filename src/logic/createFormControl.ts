@@ -1249,7 +1249,9 @@ export function createFormControl<
 
         if (isMultipleSelect(fieldReference.ref)) {
           const selectedValues = new Set<unknown>(
-            isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
+            isNullOrUndefined(value)
+              ? []
+              : (convertToArrayPayload(value) as unknown[]).map(String),
           );
 
           for (const optionRef of fieldReference.ref.options) {
@@ -1698,8 +1700,9 @@ export function createFormControl<
           !refs &&
           !setValueAs &&
           !isString(value) &&
-          !isMultipleSelect(ref) &&
-          ref.value === String(value ?? '')
+          (isMultipleSelect(ref)
+            ? Array.isArray(value) && deepEqual(value.map(String), fieldValue)
+            : ref.value === String(value ?? ''))
         ) {
           fieldValue = value;
         }
