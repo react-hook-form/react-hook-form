@@ -864,6 +864,47 @@ describe('useFormState', () => {
     });
   });
 
+  it.each([
+    [{ name: 'phone' }, { name: 'contact.email' }],
+    [{ name: ['phone'] }, { name: ['contact.email'] }],
+    [
+      { name: 'contact', exact: true },
+      { name: 'contact', exact: false },
+    ],
+  ] as const)(
+    'refreshes form state when changing from %j to %j',
+    (from, to) => {
+      function App(props: typeof from | typeof to) {
+        const { control, register } = useForm({
+          defaultValues: { phone: '', contact: { email: '' } },
+        });
+        const { isDirty } = useFormState({ control, ...props });
+
+        return (
+          <>
+            <input {...register('contact.email')} />
+            <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          </>
+        );
+      }
+
+      const { rerender } = render(<App {...from} />);
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'a' } });
+      expect(screen.getByText('pristine')).toBeVisible();
+
+      rerender(<App {...to} />);
+      expect(screen.getByText('dirty')).toBeVisible();
+
+      rerender(<App {...from} />);
+      fireEvent.change(input, { target: { value: '' } });
+      expect(screen.getByText('dirty')).toBeVisible();
+
+      rerender(<App {...to} />);
+      expect(screen.getByText('pristine')).toBeVisible();
+    },
+  );
+
   it('re-subscribe when the control prop changes identity', async () => {
     function Consumer({ control }: { control: Control<{ test: string }> }) {
       const { isDirty } = useFormState({ control });
