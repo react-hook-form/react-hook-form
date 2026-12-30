@@ -3418,6 +3418,40 @@ describe('formState', () => {
     );
   });
 
+  it.each(['change', 'trigger'])(
+    'ignore an async %s result after the field is disabled',
+    async (event) => {
+      const form = createFormControl({
+        mode: 'onChange',
+        defaultValues: { username: 'alex' },
+      });
+      let finish!: (message: string) => void;
+      const validate = async () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      const { onChange } = form.register('username', { validate });
+      const unsubscribe = form.subscribe({
+        formState: { errors: true, validatingFields: true },
+        callback: noop,
+      });
+
+      const pending =
+        event === 'change'
+          ? onChange({ target: { name: 'username', value: 'sam' } })
+          : form.trigger('username');
+      expect(form.getFieldState('username').isValidating).toBe(true);
+
+      form.register('username', { disabled: true, validate });
+      finish('Username already taken');
+      await pending;
+
+      expect(form.getFieldState('username').error).toBeUndefined();
+      expect(form.getFieldState('username').isValidating).toBe(false);
+      unsubscribe();
+    },
+  );
+
   it('should clear validatingFields when the form becomes disabled during validation', async () => {
     let form!: UseFormReturn<{ name: string }>;
 

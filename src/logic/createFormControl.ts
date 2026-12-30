@@ -2363,6 +2363,8 @@ export function createFormControl<
 
     if (disabled) {
       _names.disabled.add(name);
+      _fieldVersions[name] = ++_versions.fields;
+      _updateValidatingFields([name]);
       cancelDelayedError(name);
     } else {
       _names.disabled.delete(name);
