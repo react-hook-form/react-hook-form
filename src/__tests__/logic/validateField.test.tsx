@@ -2116,6 +2116,41 @@ describe('validateField', () => {
     });
   });
 
+  it('should validate the same value consistently with a reused sticky pattern', async () => {
+    const pattern = /^ABC$/y;
+    const ref = { type: 'text', name: 'test' };
+    const field = { _f: { mount: true, name: 'test', ref, pattern } };
+    const validate = () =>
+      validateField(field, new Set(), { test: 'ABC' }, false);
+
+    expect(await validate()).toEqual({});
+    expect(await validate()).toEqual({});
+    expect(pattern.lastIndex).toBe(0);
+  });
+
+  it('should match a sticky pattern from the start without changing its lastIndex', async () => {
+    const pattern = /abc/iy;
+    pattern.lastIndex = 1;
+    const ref = { type: 'text', name: 'test' };
+    const field = {
+      _f: {
+        mount: true,
+        name: 'test',
+        ref,
+        pattern: { value: pattern, message: 'Invalid code' },
+      },
+    };
+
+    expect(
+      await validateField(field, new Set(), { test: 'XABC' }, false),
+    ).toEqual({ test: { type: 'pattern', message: 'Invalid code', ref } });
+    expect(pattern.lastIndex).toBe(1);
+    expect(
+      await validateField(field, new Set(), { test: 'ABC' }, false),
+    ).toEqual({});
+    expect(pattern.lastIndex).toBe(1);
+  });
+
   it('handle pattern with g flag', async () => {
     const reusedRe = /a/g;
 
