@@ -2377,6 +2377,36 @@ describe('formState', () => {
         expect(await screen.findByText(message)).toBeVisible();
       });
 
+      it('cancel a pending error only for the field that becomes disabled', async () => {
+        jest.useFakeTimers();
+
+        const { result } = renderHook(() =>
+          useForm({
+            defaultValues: { company: 'Acme', email: 'a@b.co' },
+            delayError: 500,
+          }),
+        );
+        const { register, setValue, getFieldState } = result.current;
+        const options = { shouldValidate: true, delayError: true };
+
+        register('company', { required: true });
+        register('email', { required: true });
+
+        await act(async () => {
+          setValue('company', '', options);
+          setValue('email', '', options);
+        });
+
+        expect(getFieldState('company').error).toBeUndefined();
+        expect(getFieldState('email').error).toBeUndefined();
+
+        register('company', { required: true, disabled: true });
+        act(() => jest.advanceTimersByTime(500));
+
+        expect(getFieldState('company').error).toBeUndefined();
+        expect(getFieldState('email').error?.type).toBe('required');
+      });
+
       it('delay, show immediately, or cancel error via setValue depending on delayError option', async () => {
         jest.useFakeTimers();
 
@@ -3388,6 +3418,96 @@ describe('formState', () => {
     );
   });
 
+  it('clear pending validation without updating a separate subscriber during render', async () => {
+    type Values = { username: string };
+    let finish!: (message: string) => void;
+    const validate = async () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+
+    const Status = ({ control }: { control: Control<Values> }) => {
+      const { isValidating, validatingFields } = useFormState({ control });
+      return (
+        <output>
+          {String(isValidating)}:{Object.keys(validatingFields).join(',')}
+        </output>
+      );
+    };
+
+    const Form = ({ disabled }: { disabled: boolean }) => {
+      const { register, control } = useForm<Values>({ mode: 'onChange' });
+
+      return (
+        <>
+          <input {...register('username', { disabled, validate })} />
+          <Status control={control} />
+        </>
+      );
+    };
+
+    const error = jest.spyOn(console, 'error').mockImplementation(noop);
+    try {
+      const { rerender } = render(<Form disabled={false} />);
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'sam' },
+      });
+      expect(await screen.findByText('true:username')).toBeVisible();
+
+      rerender(<Form disabled />);
+      expect(await screen.findByText('false:')).toBeVisible();
+      await act(async () => finish('Username already taken'));
+      expect(screen.getByText('false:')).toBeVisible();
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it.each(['change', 'trigger'])(
+    'ignore an async %s result after the field is disabled',
+    async (event) => {
+      const form = createFormControl({
+        mode: 'onChange',
+        defaultValues: { username: 'alex' },
+      });
+      let finish!: (message: string) => void;
+      const validate = async () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      const { onChange } = form.register('username', { validate });
+      const callback = jest.fn();
+      const unsubscribe = form.subscribe({
+        formState: { errors: true, isValidating: true, validatingFields: true },
+        callback,
+      });
+
+      const pending =
+        event === 'change'
+          ? onChange({ target: { name: 'username', value: 'sam' } })
+          : form.trigger('username');
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isValidating: true,
+          validatingFields: { username: true },
+        }),
+      );
+
+      form.register('username', { disabled: true, validate });
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isValidating: false, validatingFields: {} }),
+      );
+
+      finish('Username already taken');
+      await pending;
+
+      expect(form.getFieldState('username').error).toBeUndefined();
+      expect(form.getFieldState('username').isValidating).toBe(false);
+      unsubscribe();
+    },
+  );
+
   it('should clear validatingFields when the form becomes disabled during validation', async () => {
     let form!: UseFormReturn<{ name: string }>;
 
@@ -3438,6 +3558,30 @@ describe('formState', () => {
     rerender(<App disabled={false} />);
 
     expect(screen.getByTestId('validating')).toHaveTextContent('false {}');
+  });
+
+  it('should not notify isDirty when subscribing during async validation', async () => {
+    const form = createFormControl({
+      mode: 'onChange',
+      defaultValues: { name: 'bill' },
+    });
+    const { onChange } = form.register('name', { validate: async () => true });
+    const callback = jest.fn();
+    const unsubscribeFields = form.subscribe({
+      formState: { dirtyFields: true },
+      callback: noop,
+    });
+
+    const pending = onChange({ target: { name: 'name', value: 'billy' } });
+    const unsubscribe = form.subscribe({
+      formState: { isDirty: true },
+      callback,
+    });
+    await pending;
+
+    expect(callback).not.toHaveBeenCalled();
+    unsubscribe();
+    unsubscribeFields();
   });
 
   describe.each(['validate', 'resolver'] as const)(
@@ -3539,6 +3683,16 @@ describe('formState', () => {
 
         expectState('false {}');
         expect(form().control._formState.isDirty).toBe(false);
+      });
+
+      it('should stay clean when the value becomes the default before the check ends', async () => {
+        const { form, change, settle, expectState } = setup();
+
+        change('billy');
+        act(() => form().resetDefaultValues({ name: 'billy' }));
+        await settle('billy');
+
+        expectState('false {}');
       });
     },
   );

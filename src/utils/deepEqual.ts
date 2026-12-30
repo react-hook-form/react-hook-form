@@ -3,6 +3,11 @@ import isObject from './isObject';
 import isPlainObject from './isPlainObject';
 import isPrimitive from './isPrimitive';
 
+type DeepEqualOptions = {
+  noRef?: boolean;
+  loose?: boolean;
+};
+
 const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
   keys.length === 0 &&
   !Array.isArray(object) &&
@@ -12,7 +17,7 @@ const isEmptyObjectWithCustomPrototype = (object: object, keys: string[]) =>
 export default function deepEqual(
   object1: unknown,
   object2: unknown,
-  isErrorObject = false,
+  options: DeepEqualOptions = {},
   visited = new WeakMap<object, WeakSet<object>>(),
 ) {
   if (object1 === object2) {
@@ -49,7 +54,10 @@ export default function deepEqual(
     return Object.is(object1, object2);
   }
 
-  if (!keys1.length && Array.isArray(object1) !== Array.isArray(object2)) {
+  if (
+    (!options.loose || !keys1.length) &&
+    Array.isArray(object1) !== Array.isArray(object2)
+  ) {
     return false;
   }
 
@@ -74,14 +82,14 @@ export default function deepEqual(
       return false;
     }
 
-    if (!isErrorObject || key !== 'ref') {
+    if (!options.noRef || key !== 'ref') {
       const val2 = (object2 as Record<string, unknown>)[key];
 
       if (
         (isDateObject(val1) && isDateObject(val2)) ||
         ((isObject(val1) || Array.isArray(val1)) &&
           (isObject(val2) || Array.isArray(val2)))
-          ? !deepEqual(val1, val2, isErrorObject, visited)
+          ? !deepEqual(val1, val2, options, visited)
           : !Object.is(val1, val2)
       ) {
         return false;

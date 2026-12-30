@@ -2445,28 +2445,34 @@ describe('useForm', () => {
     });
   });
 
-  it('keeps a reset and subsequent edits when async default values arrive late', async () => {
-    const saved = { name: 'Jane' };
-    let resolveDefaults!: (values: typeof saved) => void;
-    const { result } = renderHook(() =>
-      useForm({
-        defaultValues: () =>
-          new Promise<typeof saved>((resolve) => {
-            resolveDefaults = resolve;
-          }),
-      }),
-    );
+  it.each(['reset', 'resetDefaultValues'] as const)(
+    'keeps %s and subsequent edits when async default values arrive late',
+    async (method) => {
+      const saved = { name: 'Jane' };
+      let resolveDefaults!: (values: typeof saved) => void;
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: () =>
+            new Promise<typeof saved>((resolve) => {
+              resolveDefaults = resolve;
+            }),
+        }),
+      );
 
-    expect(result.current.formState.isLoading).toBe(true);
-    act(() => result.current.reset(saved));
-    act(() => result.current.setValue('name', 'Janet'));
+      expect(result.current.formState.isLoading).toBe(true);
+      act(() => result.current[method](saved));
+      act(() => result.current.setValue('name', 'Janet'));
 
-    await act(async () => resolveDefaults({ name: 'Bill' }));
+      await act(async () => resolveDefaults({ name: 'Bill' }));
 
-    expect(result.current.formState.isLoading).toBe(false);
-    expect(result.current.getValues()).toEqual({ name: 'Janet' });
-    expect(result.current.formState.defaultValues).toEqual(saved);
-  });
+      expect(result.current.formState.isLoading).toBe(false);
+      expect(result.current.getValues()).toEqual({ name: 'Janet' });
+      expect(result.current.formState.defaultValues).toEqual(saved);
+
+      act(() => result.current.reset());
+      expect(result.current.getValues()).toEqual(saved);
+    },
+  );
 
   it('loads async default values after a state-only reset', async () => {
     const values = { name: 'Bill' };
@@ -5037,6 +5043,22 @@ describe('useForm', () => {
       expect(validate).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should update the values prop from $initial to $next when numeric keys match',
+    ({ initial, next }) => {
+      const { result, rerender } = renderHook((values) => useForm({ values }), {
+        initialProps: { answer: initial },
+      });
+
+      rerender({ answer: next });
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
 
   it('reset the form when the values prop is re-added after being removed', () => {
     const App = ({ values }: { values?: { firstName: string } }) => {

@@ -8,6 +8,7 @@ import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
+import isFocusable from './utils/isFocusable';
 import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
 import live from './utils/live';
@@ -229,8 +230,11 @@ export function useController<
     (elm: Partial<HTMLInputElement> | null) => {
       if (elm) {
         _elementRef.current = elm;
+        const focus = () => isFunction(elm.focus) && elm.focus();
         _proxyRef.current = {
-          focus: () => isFunction(elm.focus) && elm.focus(),
+          get focus() {
+            return isFocusable(elm as Ref) ? focus : undefined;
+          },
           select: () => isFunction(elm.select) && elm.select(),
           get validationMessage() {
             return elm.validationMessage;
@@ -272,9 +276,7 @@ export function useController<
     if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
+          control._defaultValues,
           name,
           get(
             control._options.defaultValues,

@@ -2519,6 +2519,63 @@ describe('useWatch', () => {
   });
 
   describe('compute ', () => {
+    it.each([
+      { initial: ['A'], next: { 0: 'A' } },
+      { initial: { 0: 'A' }, next: ['A'] },
+      { initial: { items: ['A'] }, next: { items: { 0: 'A' } } },
+    ])(
+      'should update computed output from $initial to $next when numeric keys match',
+      ({ initial, next }) => {
+        const compute = (mode: string) => (mode === 'first' ? initial : next);
+        const { result } = renderHook(() => {
+          const { control, setValue } = useForm({
+            defaultValues: { mode: 'first' },
+          });
+          const value = useWatch({ control, name: 'mode', compute });
+
+          return { value, setValue };
+        });
+
+        expect(result.current.value).toBe(initial);
+        act(() => result.current.setValue('mode', 'second'));
+        expect(result.current.value).toBe(next);
+        act(() => result.current.setValue('mode', 'first'));
+        expect(result.current.value).toBe(initial);
+      },
+    );
+
+    itWithActivity(
+      'should distinguish computed arrays and objects after an Activity reconnects',
+      () => {
+        const { result } = renderHook(() =>
+          useForm({ defaultValues: { mode: 'list' } }),
+        );
+        const compute = (mode: string) =>
+          mode === 'list' ? ['A'] : { 0: 'A' };
+        const Child = () => {
+          const value = useWatch({
+            control: result.current.control,
+            name: 'mode',
+            compute,
+          });
+
+          return <p>{Array.isArray(value) ? 'List' : 'Map'}</p>;
+        };
+        const view = (mode: 'hidden' | 'visible') => (
+          <Activity mode={mode}>
+            <Child />
+          </Activity>
+        );
+
+        const { rerender } = render(view('visible'));
+        expect(screen.getByText('List')).toBeInTheDocument();
+        rerender(view('hidden'));
+        act(() => result.current.setValue('mode', 'map'));
+        rerender(view('visible'));
+        expect(screen.getByText('Map')).toBeInTheDocument();
+      },
+    );
+
     it.each(['2026-01-01', ''])(
       'should not recompute a removed field-array value on unmount: %j',
       (date) => {

@@ -126,6 +126,15 @@ export const defaultOptions = {
   shouldFocusError: true,
 } as const;
 
+const withDefaultOptions = <T extends UseFormProps<any, any, any>>(
+  options: T,
+) => ({
+  ...options,
+  mode: options.mode ?? defaultOptions.mode,
+  reValidateMode: options.reValidateMode ?? defaultOptions.reValidateMode,
+  shouldFocusError: options.shouldFocusError ?? defaultOptions.shouldFocusError,
+});
+
 const replaceDirtyFieldsInPlace = (
   dirtyFields: Record<string, unknown>,
   nextDirtyFields: Record<string, unknown>,
@@ -136,6 +145,11 @@ const replaceDirtyFieldsInPlace = (
 
   Object.assign(dirtyFields, nextDirtyFields);
 };
+
+const getFocusableRef = (fieldReference?: Field['_f']) =>
+  fieldReference?.refs
+    ? fieldReference.refs.find(isFocusable)
+    : fieldReference?.ref;
 
 export const DEFAULT_FORM_STATE = {
   submitCount: 0,
@@ -166,10 +180,7 @@ export function createFormControl<
     'formState'
   >;
 } {
-  let _options = {
-    ...defaultOptions,
-    ...props,
-  };
+  let _options = withDefaultOptions(props);
   let _formState: FormState<TFieldValues> & {
     values?: TFieldValues;
     name?: string;
@@ -250,18 +261,16 @@ export function createFormControl<
     fullForm: 0,
     reset: 0,
     fields: 0,
-    native: 0,
   };
   let _activeSubmitCount = 0;
   let _submitEpoch = 0;
   let _errorsClearedVersion = 0;
-  const _fieldVersions: Record<InternalFieldName, number> = {};
-  type NativeValidation = {
-    version: number;
-    stale?: boolean;
-    previousMessage?: () => string | undefined;
+  type FieldVersion = {
+    id: number;
+    native?: number;
+    message?: string;
   };
-  const _nativeValidations = new Map<InternalFieldName, NativeValidation>();
+  let _fieldVersions: Record<InternalFieldName, FieldVersion> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -356,73 +365,50 @@ export function createFormControl<
   };
 
   const _isStale = (name: string, callId: number) =>
-    _fieldVersions[name] > callId;
+    _fieldVersions[name]?.id > callId;
 
-  const startNativeValidation = (
-    names: InternalFieldName[],
-  ): NativeValidation | undefined => {
-    if (!_options.shouldUseNativeValidation || _options.resolver) {
-      return;
-    }
+  // A newer check supersedes earlier native writes, not an in-flight submit.
+  const versionOf = (name: InternalFieldName) =>
+    (_fieldVersions[name] ||= { id: 0 });
 
-    const request = { version: ++_versions.native };
-    for (const name of names) {
-      if (_names.mount.has(name)) {
-        _nativeValidations.set(name, request);
+  const beginValidation = (names: InternalFieldName[]) => {
+    if (_options.shouldUseNativeValidation && !_options.resolver) {
+      ++_versions.fields;
+      for (const name of names) {
+        if (_names.mount.has(name)) {
+          const entry = versionOf(name);
+          entry.native = _versions.fields;
+          entry.message = undefined;
+        }
       }
     }
-    return request;
+    return _versions.fields;
   };
 
-  const replacedMessage = (name: string) => {
-    const active = _nativeValidations.get(name);
-    return active && active.previousMessage && active.previousMessage();
-  };
+  const nativeGuard = (name: InternalFieldName, version: number) => {
+    if (!_options.shouldUseNativeValidation) return;
+    const entry = versionOf(name);
+    if ((entry.native || entry.id) > version) return () => false;
 
-  const guardNativeValidation = (
-    request: NativeValidation | undefined,
-    name: InternalFieldName,
-    fieldVersion: number,
-  ) => {
-    if (!request) {
-      return;
-    }
-
-    // Read the value after any form-level validation has run.
-    const value = get(_formValues, name);
-    const sameValue = () => {
-      const next = get(_formValues, name);
-      return (
-        Array.isArray(value) === Array.isArray(next) && deepEqual(value, next)
-      );
-    };
-    const message: string = get(_formState.errors, `${name}.message`, '');
-    const entry: NativeValidation = {
-      version: request.version,
-      // A changed value invalidates the check even without an error.
-      // Return undefined only while the value still matches.
-      previousMessage: () => (sameValue() ? undefined : message),
-    };
-
-    // A trigger may reach this field after a newer change has finished.
-    const last = _nativeValidations.get(name);
-    if (!last || last.version <= request.version) {
-      _nativeValidations.set(name, entry);
-    }
+    entry.native = version;
+    entry.message = get(_formState.errors, `${name}.message`, '');
     return () => {
-      entry.previousMessage = undefined;
-      const current: Field | undefined = get(_fields, name);
+      if (entry.native !== version) return false;
+      entry.message = undefined;
       return (
-        _nativeValidations.get(name) === entry &&
-        !_isStale(name, fieldVersion) &&
-        !!(current && current._f && current._f.mount) &&
-        sameValue()
+        _fieldVersions[name] === entry && !!get(_fields, `${name}._f.mount`)
       );
     };
   };
 
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
+
+  const _notifyIsValidating = () =>
+    _subjects.state.next({
+      validatingFields: _formState.validatingFields,
+      isValidating: !isEmptyObject(_formState.validatingFields),
+    });
 
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (
@@ -431,10 +417,7 @@ export function createFormControl<
     ) {
       _updateValidatingFields(names || _names.mount, isValidating);
 
-      _subjects.state.next({
-        validatingFields: _formState.validatingFields,
-        isValidating: !isEmptyObject(_formState.validatingFields),
-      });
+      _notifyIsValidating();
     }
   };
 
@@ -721,7 +704,15 @@ export function createFormControl<
           }
         }
       } else {
-        setFieldValue(name, defaultValue);
+        setFieldValue(
+          name,
+          defaultValue,
+          {},
+          false,
+          false,
+          false,
+          defaultValue,
+        );
       }
 
       if (_state.mount && !_state.action) {
@@ -779,6 +770,7 @@ export function createFormControl<
         const isCurrentFieldPristine = deepEqual(
           get(_defaultValues, name),
           fieldValue,
+          { loose: true },
         );
 
         if (_isTracked('isDirty')) {
@@ -809,7 +801,9 @@ export function createFormControl<
                 )
               : true;
 
-          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue);
+          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue, {
+            loose: true,
+          });
           set(_formState.dirtyFields, name, dirtyValue);
         }
 
@@ -822,7 +816,11 @@ export function createFormControl<
 
           const nextDirtyFields = _getNextDirtyFields();
 
-          if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
+          if (
+            !deepEqual(_formState.dirtyFields, nextDirtyFields, {
+              loose: true,
+            })
+          ) {
             dirtyFieldsChanged = true;
             output.name = stringToPath(name)[0];
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
@@ -887,7 +885,7 @@ export function createFormControl<
 
     if (
       (error
-        ? !deepEqual(previousFieldError, error, true)
+        ? !deepEqual(previousFieldError, error, { noRef: true })
         : previousFieldError) ||
       !isEmptyObject(fieldState) ||
       shouldUpdateValid
@@ -1079,14 +1077,6 @@ export function createFormControl<
     return true;
   };
 
-  type ValidationContext = {
-    valid: boolean;
-    runRootValidation?: boolean;
-    fieldVersion: number;
-    hasNativeError?: boolean;
-    native?: NativeValidation;
-  };
-
   const executeBuiltInValidation = async ({
     fields,
     onlyCheckValid,
@@ -1102,7 +1092,12 @@ export function createFormControl<
     onlyCheckValid?: boolean;
     name?: FieldPath<TFieldValues> | FieldPath<TFieldValues>[];
     eventType: ValidateFormEventType;
-    context?: ValidationContext;
+    context?: {
+      valid: boolean;
+      runRootValidation?: boolean;
+      fieldVersion: number;
+      hasNativeError?: boolean;
+    };
   }) => {
     const resetVersion = _versions.reset;
     if (_options.validate && !context.runRootValidation) {
@@ -1149,16 +1144,11 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          const { native } = context;
-          const isCurrentValidation = guardNativeValidation(
-            native,
-            _f.name,
-            fieldVersion,
-          );
+          const current =
+            eventType === EVENTS.TRIGGER && nativeGuard(_f.name, fieldVersion);
           if (eventType === EVENTS.SUBMIT) {
-            startNativeValidation([_f.name]);
+            beginValidation([_f.name]);
           }
-
           const fieldError = await validateField(
             _isPendingRow(_f.name)
               ? { _f: { ..._f, _c: true } }
@@ -1166,8 +1156,7 @@ export function createFormControl<
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
-            isCurrentValidation ||
-              (_options.shouldUseNativeValidation && !onlyCheckValid),
+            current || (_options.shouldUseNativeValidation && !onlyCheckValid),
             isFieldArrayRoot,
           );
 
@@ -1191,10 +1180,7 @@ export function createFormControl<
             }
           }
 
-          // Keep the return value of this trigger, but never publish stale errors.
-          if (native && isCurrentValidation && !isCurrentValidation()) {
-            native.stale = true;
-          } else if (!onlyCheckValid) {
+          if (!onlyCheckValid && (!current || current())) {
             cancelDelayedError(_f.name);
             get(fieldError, _f.name)
               ? isFieldArrayRoot
@@ -1251,7 +1237,9 @@ export function createFormControl<
 
   const _getDirty: GetIsDirty = (name, data) => (
     name && !isUndefined(data) && set(_formValues, name, data),
-    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues)
+    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues, {
+      loose: true,
+    })
   );
 
   const _getWatch: WatchInternal<TFieldValues> = (
@@ -1285,6 +1273,23 @@ export function createFormControl<
       ),
     );
 
+  const clearStaleValidity = (name: InternalFieldName) => {
+    if (!_options.shouldUseNativeValidation) {
+      return;
+    }
+    const message = _fieldVersions[name]?.message;
+    if (!isUndefined(message)) {
+      // Changing the value back must not revive a pending validation.
+      beginValidation([name]);
+    }
+    if (
+      get(_formState.errors, name) ||
+      Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name)
+    ) {
+      clearCustomValidity(_fields, [name], message);
+    }
+  };
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1292,6 +1297,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1303,22 +1309,15 @@ export function createFormControl<
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
 
+        _options.shouldUseNativeValidation &&
+          !options.shouldValidate &&
+          !deepEqual(previousValue, get(_formValues, name)) &&
+          clearStaleValidity(name);
+
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
             ? ''
             : value;
-
-        if (_options.shouldUseNativeValidation) {
-          const previous = replacedMessage(name);
-          if (!isUndefined(previous)) {
-            // A cancelled validation can no longer clear the previous error.
-            if (!options.shouldValidate && previous) {
-              clearCustomValidity(_fields, [name]);
-            }
-            // Invalidate the old check even if a second setValue restores the value.
-            startNativeValidation([name]);
-          }
-        }
 
         if (isMultipleSelect(fieldReference.ref)) {
           const selectedValues = new Set<unknown>(
@@ -1419,6 +1418,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1426,6 +1426,9 @@ export function createFormControl<
       }
       const fieldValue = value[fieldKey];
       const fieldName = name + '.' + fieldKey;
+      const previousFieldValue = (previousValue as FieldValues | undefined)?.[
+        fieldKey
+      ];
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
       if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
@@ -1443,6 +1446,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         setFieldValue(
           fieldName,
@@ -1451,6 +1455,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         continue;
       }
@@ -1466,6 +1471,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           )
         : setFieldValue(
             fieldName,
@@ -1474,6 +1480,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           );
     }
   };
@@ -1607,6 +1614,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
       } else {
         setFieldValues(
@@ -1616,6 +1624,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
 
         if (
@@ -1734,12 +1743,12 @@ export function createFormControl<
     let isFieldValueUpdated = true;
     const field: Field = get(_fields, name);
     const fieldVersion = _versions.fields;
+    let current: (() => boolean) | undefined;
     const changeResetVersion = _versions.reset;
-    let isCurrentValidation: (() => boolean) | undefined;
     const _updateIsFieldValueUpdated = (fieldValue: unknown) => {
       isFieldValueUpdated =
-        (isCurrentValidation
-          ? isCurrentValidation()
+        (current
+          ? current()
           : !!get(_fields, name) && !_isStale(name, fieldVersion)) &&
         deepEqual(fieldValue, get(_formValues, name, fieldValue));
     };
@@ -1789,6 +1798,8 @@ export function createFormControl<
 
       !isBlurEvent && _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneObject(fieldValue));
+
+      shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
 
       if (isBlurEvent) {
         if (!target || !target.readOnly) {
@@ -1848,8 +1859,7 @@ export function createFormControl<
         );
       }
 
-      const native = startNativeValidation([name]);
-
+      const nativeVersion = beginValidation([name]);
       if (!_options.resolver && _options.validate) {
         await validateForm({
           name: name as FieldPath<TFieldValues>,
@@ -1900,14 +1910,14 @@ export function createFormControl<
         const resetVersion = _versions.reset;
         const validVersion = ++_versions.isValid;
         _updateIsValidating([name], true);
-        isCurrentValidation = guardNativeValidation(native, name, fieldVersion);
+        current = nativeGuard(name, nativeVersion);
         error = (
           await validateField(
             field,
             _names.disabled,
             _formValues,
             shouldDisplayAllAssociatedErrors,
-            isCurrentValidation,
+            current,
           )
         )[name];
 
@@ -1951,6 +1961,14 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
+
+        if (!isUndefined(fieldState.isDirty)) {
+          fieldState.isDirty = _formState.isDirty;
+        }
+        if (!isUndefined(fieldState.dirtyFields)) {
+          fieldState.dirtyFields = _formState.dirtyFields;
+        }
+
         shouldRenderByError(name, isValid, error, fieldState);
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
@@ -1981,13 +1999,9 @@ export function createFormControl<
     let isValid;
     let validationResult;
     const fieldNames = convertToArrayPayload(name) as InternalFieldName[];
+    const fieldVersion = beginValidation(fieldNames);
+
     const resetVersion = _versions.reset;
-    const native = startNativeValidation(fieldNames);
-    const context: ValidationContext = {
-      valid: true,
-      fieldVersion: _versions.fields,
-      native,
-    };
 
     if (_options.resolver) {
       const errors = await executeSchemaAndUpdateState(
@@ -2019,7 +2033,7 @@ export function createFormControl<
             fields.map((field) =>
               executeBuiltInValidation({
                 fields: field,
-                context: { ...context, runRootValidation: true },
+                context: { valid: true, runRootValidation: true, fieldVersion },
                 eventType: EVENTS.TRIGGER,
               }),
             ),
@@ -2030,7 +2044,6 @@ export function createFormControl<
       validationResult = isValid = await executeBuiltInValidation({
         fields: _fields,
         name,
-        context,
         eventType: EVENTS.TRIGGER,
       });
     }
@@ -2040,10 +2053,10 @@ export function createFormControl<
     }
 
     if (
-      !(native && native.stale) &&
       options.delayError &&
       _options.delayError &&
-      isString(name)
+      isString(name) &&
+      (_fieldVersions[name]?.native || 0) <= fieldVersion
     ) {
       const error: FieldError | undefined = get(_formState.errors, name);
       if (error) {
@@ -2060,6 +2073,7 @@ export function createFormControl<
     if (options.shouldTouch) {
       const touchField = (fieldName: InternalFieldName) => {
         !_names.array.has(fieldName) &&
+          !_isStale(fieldName, fieldVersion) &&
           set(_formState.touchedFields, fieldName, true);
       };
 
@@ -2074,14 +2088,6 @@ export function createFormControl<
       }
     }
 
-    // A newer change may have finished while trigger() was checking a sibling.
-    const publishValidity =
-      _options.resolver ||
-      (!name &&
-        (!native ||
-          context.hasNativeError ||
-          (!native.stale && native.version === _versions.native)));
-
     _formState.errors = { ..._formState.errors };
 
     _subjects.state.next({
@@ -2089,7 +2095,13 @@ export function createFormControl<
       (_isTracked('isValid') && isValid !== _formState.isValid)
         ? {}
         : { name }),
-      ...(publishValidity ? { isValid } : {}),
+      ...(_options.resolver ||
+      (!name &&
+        (!_options.shouldUseNativeValidation ||
+          fieldVersion === _versions.fields ||
+          (!isValid && !isEmptyObject(_formState.errors))))
+        ? { isValid }
+        : {}),
       ...(options.shouldTouch && _isTracked('touchedFields')
         ? { touchedFields: _formState.touchedFields }
         : {}),
@@ -2169,20 +2181,19 @@ export function createFormControl<
   const clearCustomValidity = (
     fields: FieldRefs,
     names?: InternalFieldName[],
+    previous?: string,
   ) =>
     _options.shouldUseNativeValidation &&
     iterateFieldsByAction(
       fields,
-      (ref, name, _f) => {
-        // A newer message may have been set while the field was validating.
-        const previous = replacedMessage(name);
+      (ref, _, _f) =>
         (_f.refs || [ref as HTMLInputElement]).forEach(
-          (input) =>
-            (!previous || input.validationMessage === previous) &&
-            isFunction(input.setCustomValidity) &&
-            input.setCustomValidity(''),
-        );
-      },
+          (ref) =>
+            // Keep any newer message supplied by the application.
+            (isUndefined(previous) || ref.validationMessage === previous) &&
+            isFunction(ref.setCustomValidity) &&
+            ref.setCustomValidity(''),
+        ),
       names,
     );
 
@@ -2251,9 +2262,7 @@ export function createFormControl<
     });
 
     if (options && options.shouldFocus) {
-      const fieldRef = field._f?.refs
-        ? field._f.refs.find((ref) => !ref.disabled) || field._f.refs[0]
-        : ref;
+      const fieldRef = getFocusableRef(field._f);
 
       fieldRef && fieldRef.focus && fieldRef.focus();
     }
@@ -2392,7 +2401,7 @@ export function createFormControl<
       const callId = ++_versions.fields;
 
       for (const fieldName of fieldNames) {
-        _fieldVersions[fieldName] = callId;
+        _fieldVersions[fieldName] = { id: callId };
       }
     }
 
@@ -2400,7 +2409,6 @@ export function createFormControl<
       _names.mount.delete(fieldName);
       _names.array.delete(fieldName);
       _names.disabled.delete(fieldName);
-      _nativeValidations.delete(fieldName);
 
       unset(_fields, fieldName);
       !options.keepValue && unset(_formValues, fieldName);
@@ -2440,7 +2448,21 @@ export function createFormControl<
       return false;
     }
 
-    disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
+    if (disabled) {
+      _names.disabled.add(name);
+      _fieldVersions[name] = { id: ++_versions.fields };
+      cancelDelayedError(name);
+      if (has(_formState.validatingFields, name)) {
+        _updateValidatingFields([name]);
+        if (_proxyFormState.isValidating || _proxyFormState.validatingFields) {
+          Promise.resolve().then(_notifyIsValidating);
+        } else {
+          _notifyIsValidating();
+        }
+      }
+    } else {
+      _names.disabled.delete(name);
+    }
     return true;
   };
 
@@ -2667,11 +2689,17 @@ export function createFormControl<
           (isObject(fieldValues) || Array.isArray(fieldValues))
         ) {
           for (const name of _names.disabled) {
-            unset(fieldValues, name);
+            if (get(_fields, `${name}._f`)) {
+              unset(fieldValues, name);
+            } else {
+              _names.disabled.delete(name);
+            }
           }
         }
 
-        if (isEmptyObject(_formState.errors)) {
+        const isValidSubmission = isEmptyObject(_formState.errors);
+
+        if (isValidSubmission) {
           _subjects.state.next({
             errors: {},
           });
@@ -2697,6 +2725,7 @@ export function createFormControl<
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
+              isValidSubmission &&
               isEmptyObject(_formState.errors) &&
               resetVersion >= _errorsClearedVersion &&
               !onValidFailed,
@@ -2721,11 +2750,11 @@ export function createFormControl<
   const resetField: UseFormResetField<TFieldValues> = (name, options = {}) => {
     if (get(_fields, name) || _names.array.has(name)) {
       const callId = ++_versions.fields;
-      _fieldVersions[name] = callId;
+      _fieldVersions[name] = { id: callId };
 
       for (const fieldName of _names.mount) {
         if (fieldName.startsWith(`${name}.`)) {
-          _fieldVersions[fieldName] = callId;
+          _fieldVersions[fieldName] = { id: callId };
         }
       }
 
@@ -2783,7 +2812,7 @@ export function createFormControl<
     }
 
     _versions.reset++;
-    _nativeValidations.clear();
+    _fieldVersions = {};
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
@@ -2794,30 +2823,32 @@ export function createFormControl<
 
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
 
-    if (!keepStateOptions.keepDefaultValues) {
-      if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
-        for (const name of fieldArrayNames) {
-          if (!get(_formState.dirtyFields, name)) {
-            continue;
-          }
+    if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
+      for (const name of fieldArrayNames) {
+        if (!get(_formState.dirtyFields, name)) {
+          continue;
+        }
 
-          const previous = get(_defaultValues, name);
-          const current = get(_formValues, name);
-          const incoming = get(values, name);
+        const previous = get(_defaultValues, name);
+        const current = get(_formValues, name);
+        const incoming = get(values, name);
 
-          if (
-            Array.isArray(previous) &&
-            Array.isArray(current) &&
-            Array.isArray(incoming) &&
-            current.length < previous.length &&
-            deepEqual(previous, incoming.slice(0, previous.length))
-          ) {
-            set(values, name, current.concat(incoming.slice(previous.length)));
-            retainedArrays.add(name);
-          }
+        if (
+          Array.isArray(previous) &&
+          Array.isArray(current) &&
+          Array.isArray(incoming) &&
+          (incoming.length === previous.length ||
+            (!keepStateOptions.keepDefaultValues &&
+              current.length < previous.length)) &&
+          deepEqual(previous, incoming.slice(0, previous.length))
+        ) {
+          set(values, name, current.concat(incoming.slice(previous.length)));
+          retainedArrays.add(name);
         }
       }
+    }
 
+    if (!keepStateOptions.keepDefaultValues) {
       _defaultValues = updatedValues;
     }
 
@@ -3014,7 +3045,9 @@ export function createFormControl<
             : !!(
                 keepStateOptions.keepDefaultValues &&
                 formValues &&
-                !deepEqual(formValues, _defaultValues)
+                !deepEqual(formValues, _defaultValues, {
+                  loose: true,
+                })
               ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
@@ -3092,24 +3125,17 @@ export function createFormControl<
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
     const field: Field | undefined = get(_fields, name);
-    const fieldReference = field && field._f;
+    const fieldRef = getFocusableRef(field && field._f) as
+      | HTMLInputElement
+      | undefined;
 
-    if (fieldReference) {
-      const fieldRef = (
-        fieldReference.refs
-          ? fieldReference.refs.find((ref) => !ref.disabled) ||
-            fieldReference.refs[0]
-          : fieldReference.ref
-      ) as HTMLInputElement;
-
-      if (fieldRef.focus) {
-        setTimeout(() => {
-          fieldRef.focus();
-          options.shouldSelect &&
-            isFunction(fieldRef.select) &&
-            fieldRef.select();
-        });
-      }
+    if (fieldRef && fieldRef.focus) {
+      setTimeout(() => {
+        fieldRef.focus && fieldRef.focus();
+        options.shouldSelect &&
+          isFunction(fieldRef.select) &&
+          fieldRef.select();
+      });
     }
   };
 
@@ -3164,6 +3190,9 @@ export function createFormControl<
     values,
     options = {},
   ) => {
+    if (_pendingDefaultValues) {
+      _pendingDefaultValues.cancelled = true;
+    }
     _defaultValues = cloneObject(values);
 
     if (!options.keepDirty) {
@@ -3240,10 +3269,10 @@ export function createFormControl<
         return _options;
       },
       set _options(value) {
-        _options = {
+        _options = withDefaultOptions({
           ..._options,
           ...value,
-        };
+        });
         _validationModeBeforeSubmit = getValidationModes(_options.mode);
         _validationModeAfterSubmit = getValidationModes(
           _options.reValidateMode,
