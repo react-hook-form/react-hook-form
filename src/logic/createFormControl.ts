@@ -2599,7 +2599,11 @@ export function createFormControl<
           (isObject(fieldValues) || Array.isArray(fieldValues))
         ) {
           for (const name of _names.disabled) {
-            unset(fieldValues, name);
+            if (get(_fields, `${name}._f`)) {
+              unset(fieldValues, name);
+            } else {
+              _names.disabled.delete(name);
+            }
           }
         }
 
