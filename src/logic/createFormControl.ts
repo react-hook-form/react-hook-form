@@ -2170,7 +2170,9 @@ export function createFormControl<
 
     if (options && options.shouldFocus) {
       const fieldRef = field._f?.refs
-        ? field._f.refs.find((ref) => !ref.disabled) || field._f.refs[0]
+        ? field._f.refs.find(isFocusable) ||
+          field._f.refs.find((ref) => !ref.disabled) ||
+          field._f.refs[0]
         : ref;
 
       fieldRef && fieldRef.focus && fieldRef.focus();
@@ -3018,12 +3020,13 @@ export function createFormControl<
     if (fieldReference) {
       const fieldRef = (
         fieldReference.refs
-          ? fieldReference.refs.find((ref) => !ref.disabled) ||
+          ? fieldReference.refs.find(isFocusable) ||
+            fieldReference.refs.find((ref) => !ref.disabled) ||
             fieldReference.refs[0]
           : fieldReference.ref
-      ) as HTMLInputElement;
+      ) as HTMLInputElement | undefined;
 
-      if (fieldRef.focus) {
+      if (fieldRef && fieldRef.focus) {
         setTimeout(() => {
           fieldRef.focus && fieldRef.focus();
           options.shouldSelect &&
