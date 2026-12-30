@@ -146,6 +146,11 @@ const replaceDirtyFieldsInPlace = (
   Object.assign(dirtyFields, nextDirtyFields);
 };
 
+const getFocusableRef = (fieldReference?: Field['_f']) =>
+  fieldReference?.refs
+    ? fieldReference.refs.find(isFocusable)
+    : fieldReference?.ref;
+
 export const DEFAULT_FORM_STATE = {
   submitCount: 0,
   isDirty: false,
@@ -2170,9 +2175,7 @@ export function createFormControl<
     });
 
     if (options && options.shouldFocus) {
-      const fieldRef = field._f?.refs
-        ? field._f.refs.find((ref) => !ref.disabled) || field._f.refs[0]
-        : ref;
+      const fieldRef = getFocusableRef(field._f);
 
       fieldRef && fieldRef.focus && fieldRef.focus();
     }
@@ -3019,24 +3022,17 @@ export function createFormControl<
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
     const field: Field | undefined = get(_fields, name);
-    const fieldReference = field && field._f;
+    const fieldRef = getFocusableRef(field && field._f) as
+      | HTMLInputElement
+      | undefined;
 
-    if (fieldReference) {
-      const fieldRef = (
-        fieldReference.refs
-          ? fieldReference.refs.find((ref) => !ref.disabled) ||
-            fieldReference.refs[0]
-          : fieldReference.ref
-      ) as HTMLInputElement;
-
-      if (fieldRef.focus) {
-        setTimeout(() => {
-          fieldRef.focus && fieldRef.focus();
-          options.shouldSelect &&
-            isFunction(fieldRef.select) &&
-            fieldRef.select();
-        });
-      }
+    if (fieldRef && fieldRef.focus) {
+      setTimeout(() => {
+        fieldRef.focus && fieldRef.focus();
+        options.shouldSelect &&
+          isFunction(fieldRef.select) &&
+          fieldRef.select();
+      });
     }
   };
 
