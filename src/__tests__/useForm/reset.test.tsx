@@ -4953,6 +4953,27 @@ describe('reset', () => {
       },
     );
 
+    it('keeps a removed row out of submitted values when retaining the original defaults', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm({ defaultValues: { items } });
+        const array = useFieldArray({ control: form.control, name: 'items' });
+        return { form, array, dirtyFields: form.formState.dirtyFields };
+      });
+
+      act(() => result.current.array.remove(1));
+      act(() =>
+        result.current.form.reset(
+          { items },
+          { keepDirtyValues: true, keepDefaultValues: true },
+        ),
+      );
+
+      const onSubmit = jest.fn();
+      await act(async () => result.current.form.handleSubmit(onSubmit)());
+      expect(onSubmit.mock.calls[0][0].items).toStrictEqual([a, c]);
+      expect(result.current.form.formState.defaultValues?.items).toEqual(items);
+    });
+
     it('registers the appended row at its shifted index', () => {
       const rows = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
       let form: UseFormReturn<{ items: typeof rows }>;
