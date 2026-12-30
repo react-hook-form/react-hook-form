@@ -2372,7 +2372,6 @@ export function createFormControl<
       cancelDelayedError(name);
       if (has(_formState.validatingFields, name)) {
         _updateValidatingFields([name]);
-        // register can run during render. Notify React subscribers after it returns.
         if (_proxyFormState.isValidating || _proxyFormState.validatingFields) {
           Promise.resolve().then(_notifyIsValidating);
         } else {
