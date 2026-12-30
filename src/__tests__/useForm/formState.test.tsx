@@ -3431,18 +3431,28 @@ describe('formState', () => {
           finish = resolve;
         });
       const { onChange } = form.register('username', { validate });
+      const callback = jest.fn();
       const unsubscribe = form.subscribe({
-        formState: { errors: true, validatingFields: true },
-        callback: noop,
+        formState: { errors: true, isValidating: true, validatingFields: true },
+        callback,
       });
 
       const pending =
         event === 'change'
           ? onChange({ target: { name: 'username', value: 'sam' } })
           : form.trigger('username');
-      expect(form.getFieldState('username').isValidating).toBe(true);
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isValidating: true,
+          validatingFields: { username: true },
+        }),
+      );
 
       form.register('username', { disabled: true, validate });
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isValidating: false, validatingFields: {} }),
+      );
+
       finish('Username already taken');
       await pending;
 
