@@ -1,5 +1,91 @@
 # Changelog
 
+## [7.95.0] - 2027-01-01
+
+### Added
+
+- `select` API to scope a form to a nested path or a reshaped set of fields
+
+```tsx
+const { select } = useForm<FormValues>();
+
+const user = select('user');
+user.register('firstName');
+
+const person = select({ name: 'user.firstName', town: 'user.address.city' });
+person.getValues(); // { name, town }
+```
+
+- `setError`, `clearErrors`, `getErrors` and `ErrorMessage` accept field array root error paths
+- `FieldArray` accepts a `control` with transformed values
+- Clear error message when `control` is missing
+
+### Changed
+
+- `useFieldArray` `move` and `swap` ignore out-of-range indexes instead of creating empty rows
+- `useFieldArray` `move` and `insert` resolve negative indexes from the end of the array
+- `useForm` `disabled: true` takes precedence over a field's `disabled: false`, so the field is omitted from submission
+- `Controller` stores every selected option of a native multiple select as an array
+- Improve performance of `isValid` by stopping an older validity check when a newer one starts
+- Improve performance of `trigger` with a resolver by avoiding repeated field name scans
+- Improve performance of `setValue` for checkbox groups and multiple selects
+- Improve performance of `useFieldArray` by initializing row IDs only on mount
+
+### Fixed
+
+- `handleSubmit` setting `isSubmitting` to `false` before all concurrent submits settle
+- `handleSubmit` reporting success when `onInvalid` clears the errors
+- `isSubmitting` being reset when the `values` prop updates during submit
+- `reset` with `keepDirtyValues` restoring removed rows and cleared field arrays
+- `reset` with `keepDirtyValues` not updating `isDirty` in `useFormState`
+- `reset` with `keepDefaultValues` submitting removed rows
+- `reset` not updating `isValid` when the fields are kept
+- `reset` dropping empty field arrays with `shouldUnregister`
+- `reset` values being overwritten when async `defaultValues` arrive late
+- `resetDefaultValues` edits being lost when async `defaultValues` arrive late
+- `resetField` not resetting a field array without rows
+- `resetField` not notifying `useFormState` of the new `defaultValue`
+- `useForm` not resetting when the `values` prop is added again after being removed
+- `useForm` loading async `defaultValues` again when `values` is unchanged
+- `useForm` ignoring default options when they are passed as `undefined`
+- `useForm` not syncing the disabled state of fields that do not re-render
+- `setValue` keeping the errors and touched state of removed field array rows
+- `setValue` marking a field as dirty when restoring a `null` or `undefined` default
+- `setValue` not updating `isDirty` and `dirtyFields` of nested fields
+- `setValue` treating arrays and objects with matching numeric keys as equal
+- `setValue` inside `onChange` or `onBlur` being ignored by validation and dirty state
+- `setValues` passing the internal form values to subscribers
+- Native validation blocking submit after an invalid field changes
+- `register` changing an untouched `null`, `undefined` or number value to a string on blur
+- `register` turning a checkbox group with one remaining option into a boolean
+- `register` submitting a removed radio option after another option is picked
+- `register` skipping the `required` rule when an option is removed from a memoized checkbox group
+- `register` updating state while rendering when a `shouldUnregister` field remounts
+- `required` rejecting a multiple select whose first selected option has an empty value
+- `useFieldArray` losing or duplicating row values in Strict Mode with `shouldUnregister` and `Controller`
+- `useFieldArray` keeping stale row errors, touched and dirty state after `update`, `move` and `insert`
+- `useFieldArray` keeping old row errors when only an array error remains
+- `useFieldArray` keeping stale rows when a parent value removes the array
+- `useFieldArray` losing nested values when `setValue` replaces the parent rows with `shouldUnregister`
+- `useFieldArray` unchecking radio inputs when rows change position
+- `useFieldArray` focusing a field that shares a prefix with `focusName`
+- `useFieldArray` showing resolver errors of untouched rows after array operations with `mode: 'onTouched'`
+- `useController` adding new field array rows to the default values with `shouldUnregister`
+- `useWatch` returning the old field's value after `disabled` and `name` change together
+- `useWatch` not updating when a computed value changes between an array and an object
+- `dirtyFields` and `isDirty` going out of date after async validation
+- `validatingFields` not clearing when a field or the form is disabled during validation
+- Validation errors appearing on a field that was disabled while validating
+- `trigger` marking a field as touched after its touched state was cleared
+- `trigger` and change validation not showing nested resolver errors of object values
+- `error.types` flattening an array of messages
+- Focusing disabled, hidden and removed inputs on submit errors
+- `ErrorMessage` not showing the root error of a field array
+- `ErrorMessage` rendering for a name with only child errors
+- `DevTool` panel settings, focus, file names, field filter and toggle dragging issues
+- TypeScript `Control` not being assignable to `Control<any>`
+- TypeScript `Watch` dropping `undefined` from the `compute` return type
+
 ## [7.94.0] - 2026-12-19
 
 ### Changed
