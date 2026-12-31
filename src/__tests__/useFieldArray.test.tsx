@@ -1127,6 +1127,58 @@ describe('useFieldArray', () => {
       },
     );
 
+    it('clear resolver row errors after remove when only a root error remains', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const { control, register, handleSubmit, formState } =
+          useForm<FormValues>({
+            defaultValues: { test: [{ value: 'a' }, { value: 'a' }] },
+            resolver: async (data) => {
+              if (data.test.length < 2) {
+                return {
+                  values: {},
+                  errors: {
+                    test: { type: 'min', message: 'Add at least 2' },
+                  },
+                };
+              }
+
+              return {
+                values: {},
+                errors: {
+                  test: data.test.map(() => ({
+                    value: { type: 'validate', message: 'Duplicate' },
+                  })),
+                },
+              };
+            },
+          });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'test',
+        });
+        fields.forEach((_, index) => register(`test.${index}.value`));
+
+        return { remove, handleSubmit, errors: formState.errors };
+      });
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+      });
+      expect(result.current.errors.test?.[0]?.value?.message).toBe('Duplicate');
+      expect(result.current.errors.test?.[1]?.value?.message).toBe('Duplicate');
+
+      await act(async () => {
+        result.current.remove(0);
+      });
+
+      expect(result.current.errors.test?.root?.message).toBe('Add at least 2');
+      expect(result.current.errors.test?.[0]).toBeUndefined();
+    });
+
     describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];

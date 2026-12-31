@@ -933,6 +933,7 @@ export function createFormControl<
         const hasNestedFields =
           isObject(field) && Object.keys(field).some((key) => key !== '_f');
 
+        isFieldArrayRootError && set(_formState.errors, name, []);
         isFieldArrayRootError
           ? updateFieldArrayRootError(
               _formState.errors,

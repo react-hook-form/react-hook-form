@@ -511,14 +511,19 @@ export function useFieldArray<
               : undefined;
           if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
-              isObject(error) &&
-              !Object.keys(error).some((key) => !Number.isNaN(+key))
-                ? updateFieldArrayRootError(
-                    control._formState.errors,
-                    { [name]: error } as Partial<Record<string, FieldError>>,
-                    name,
-                  )
-                : set(control._formState.errors, name, error);
+              if (
+                isObject(error) &&
+                !Object.keys(error).some((key) => !Number.isNaN(+key))
+              ) {
+                set(control._formState.errors, name, []);
+                updateFieldArrayRootError(
+                  control._formState.errors,
+                  { [name]: error } as Partial<Record<string, FieldError>>,
+                  name,
+                );
+              } else {
+                set(control._formState.errors, name, error);
+              }
             } else {
               unset(control._formState.errors, name);
             }
