@@ -2361,6 +2361,20 @@ describe('select', () => {
       expect(result.current.formState.errors).toEqual({});
     });
 
+    it('should preserve the ref of a registered row with an empty error', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+
+      form.register('items.0');
+      form.setError('items.0', {});
+
+      const ref = form.getFieldState('items.0').error?.ref;
+
+      expect(ref).toBeDefined();
+      expect(items.getErrors()?.[0]?.ref).toBe(ref);
+      expect(items.select(0).getErrors().ref).toBe(ref);
+    });
+
     it('should preserve a manual row error on a reshaped array selection', () => {
       const form = createFormControl<FormValues>({ defaultValues });
       const items = form.select('items').select([{ label: 'name' }]);

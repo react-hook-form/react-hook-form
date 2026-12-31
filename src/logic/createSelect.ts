@@ -1,5 +1,6 @@
 import type {
   Control,
+  FieldError,
   FieldValues,
   FormState,
   GetValuesConfig,
@@ -24,6 +25,7 @@ import stringToPath from '../utils/stringToPath';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
+import hasOwnError from './hasOwnError';
 import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
@@ -213,27 +215,16 @@ export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
       ? names.map((name) => resolveName(scope, name))
       : resolveName(scope, names as string)) as T;
 
-const moveError = (value: unknown, entries: Entries) => {
-  if (!isObject<Record<string, unknown>>(value)) {
-    return value;
-  }
+const errorEntries: Entries = ['type', 'message', 'types', 'ref', 'root'].map(
+  (key) => [key, key],
+);
 
-  const result = move(value, entries);
-
-  if (isString(value.type) || isString(value.message) || has(value, 'ref')) {
-    const error = { ...result };
-
-    for (const key of ['type', 'message', 'types', 'ref', 'root']) {
-      if (has(value, key)) {
-        error[key] = value[key];
-      }
-    }
-
-    return error;
-  }
-
-  return result;
-};
+const moveError = (value: unknown, entries: Entries) =>
+  isObject<FieldError>(value)
+    ? value.ref || hasOwnError(value)
+      ? { ...move(value, entries), ...move(value, errorEntries) }
+      : move(value, entries)
+    : value;
 
 export const pick = (scope: Scope, value: unknown, isError = false) => {
   const scopedValue = scope.path ? get(value, scope.path) : value;
@@ -249,7 +240,7 @@ export const pick = (scope: Scope, value: unknown, isError = false) => {
     );
 
     for (const key of Object.keys(errors)) {
-      if (/^\d+$/.test(key)) {
+      if (!isNaN(+key)) {
         errors[key] = moveError(errors[key], scope.entries);
       }
     }
