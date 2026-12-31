@@ -202,6 +202,45 @@ describe('formState', () => {
       expect(validate).not.toHaveBeenCalled();
     });
 
+    it('stop an older validity check when a newer one starts', async () => {
+      const validate = jest.fn((value: string) => value !== 'invalid');
+
+      const App = () => {
+        const [show, setShow] = React.useState(false);
+        const {
+          register,
+          formState: { isValid },
+        } = useForm({
+          defaultValues: { first: 'a', second: 'b', last: 'invalid' },
+        });
+
+        return (
+          <form>
+            {show && (
+              <>
+                <input {...register('first')} />
+                <input {...register('second')} />
+                <input {...register('last', { validate })} />
+              </>
+            )}
+            <button type="button" onClick={() => setShow(true)}>
+              show
+            </button>
+            <p>{isValid ? 'valid' : 'invalid'}</p>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      expect(await screen.findByText('valid')).toBeVisible();
+
+      fireEvent.click(screen.getByText('show'));
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+
     it('keep checking validity after a valid nested field', async () => {
       const validate = jest.fn(() => false);
       const { result } = renderHook(() =>
