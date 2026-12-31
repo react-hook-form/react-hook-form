@@ -1142,6 +1142,7 @@ export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransf
     disabled?: boolean;
     exact?: boolean;
     compute: (formValues: TFieldValues) => TComputeValue;
+    control: Control<TFieldValues, any, TTransformedValues>;
 } & AnyControl): TComputeValue;
 
 // @public

@@ -41,6 +41,7 @@ export function useWatch<
     disabled?: boolean;
     exact?: boolean;
     compute: (formValues: TFieldValues) => TComputeValue;
+    control: Control<TFieldValues, any, TTransformedValues>;
   } & AnyControl,
 ): TComputeValue;
 /** Subscribe to the value of a leaf selection. */

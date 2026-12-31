@@ -132,32 +132,36 @@ export const mapItems = (
     return move(value, scope.entries!, isReverse, base);
   }
 
-  const rows = Array.isArray(base) ? [...base] : [];
-  const claim = (index: number) => {
-    const row = rows[index];
-    rows[index] = undefined;
-    return row;
-  };
+  const rows = Array.isArray(base) ? base : [];
   const isMatch = (row: unknown, item: unknown) =>
     !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
-  const matches = value.map((item, index) =>
-    isMatch(rows[index], item) ? claim(index) : undefined,
+  const sources: number[] = value.map((item, index) =>
+    isMatch(rows[index], item) ? index : -1,
   );
+  const claimed = new Set(sources);
 
   value.forEach((item, index) => {
-    const found = matches[index]
-      ? -1
-      : rows.findIndex((row) => isMatch(row, item));
-
-    found < 0 || (matches[index] = claim(found));
+    if (sources[index] < 0) {
+      sources[index] = rows.findIndex(
+        (row, rowIndex) => !claimed.has(rowIndex) && isMatch(row, item),
+      );
+      claimed.add(sources[index]);
+    }
   });
 
-  const isEdited =
-    rows.some((row) => !isUndefined(row)) && matches.some(isUndefined);
+  if (rows.some((row, index) => !isUndefined(row) && !claimed.has(index))) {
+    sources.forEach((source, index) => {
+      while (source < 0 && index >= 0) {
+        const holder = sources.indexOf(index);
+        sources[index] = index;
+        index = holder;
+      }
+    });
+  }
 
   return Object.assign(
     value.map((item, index) => {
-      const row = isEdited ? base[index] : matches[index];
+      const row = rows[sources[index]];
 
       return isUndefined(item) && !row
         ? item

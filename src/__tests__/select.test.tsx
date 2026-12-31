@@ -2615,6 +2615,39 @@ describe('select', () => {
       ]);
     });
 
+    it.each([
+      ['bad', [2, 1, 3]],
+      ['bcad', [2, 3, 1, undefined]],
+      ['bcd', [1, 2, 3]],
+      ['dab', [1, 2, 3]],
+      ['cba', [3, 2, 1]],
+      ['dabc', [undefined, 1, 2, 3]],
+      ['ca', [3, 1]],
+    ])('should match hidden fields when rows abc become %s', (names, ids) => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+              { name: 'c', id: 3 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([...names].map((label) => ({ label })));
+      });
+
+      expect(result.current.getValues('items').map(({ id }) => id)).toEqual(
+        ids,
+      );
+    });
+
     it('should update useWatch when switching between reshaped selections', () => {
       const { result, rerender } = renderHook(
         ({ field }: { field: 'name' | 'email' }) => {
