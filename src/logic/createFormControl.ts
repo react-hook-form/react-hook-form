@@ -2524,17 +2524,20 @@ export function createFormControl<
 
           if (field._f) {
             field._f.mount &&
-              isRadioInput(field._f.ref) &&
+              field._f.refs &&
+              isRadioOrCheckbox(field._f.ref) &&
               Promise.resolve().then(() => {
                 const { _f } = get<FieldRefs, Field>(_fields, name, {});
+                const isConnected = (option: Ref) =>
+                  !isHTMLElement(option) || option.isConnected;
 
                 if (
                   _f &&
                   _f.refs &&
                   _f.refs.some(live) &&
-                  !_f.refs.every(live)
+                  !_f.refs.every(isConnected)
                 ) {
-                  _f.refs = _f.refs.filter(live);
+                  _f.refs = _f.refs.filter(isConnected);
                   _f.mount = true;
                   _setValid();
                 }
