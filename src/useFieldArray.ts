@@ -120,9 +120,11 @@ export function useFieldArray<
   const getCurrentFieldArray = () => control._getFieldArray(name);
 
   const [fields, setFields] = React.useState(getCurrentFieldArray);
-  const ids = React.useRef<string[]>(
-    control._getFieldArray(name).map(generateId),
-  );
+  const ids = React.useRef<string[]>(null!);
+
+  if (ids.current === null) {
+    ids.current = fields.map(generateId);
+  }
 
   const _actioned = React.useRef(false);
   const _addedIds = React.useRef(new Set<string>());
