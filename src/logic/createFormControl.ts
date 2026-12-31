@@ -2523,6 +2523,22 @@ export function createFormControl<
           field = get<FieldRefs, Field>(_fields, name, {});
 
           if (field._f) {
+            field._f.mount &&
+              isRadioInput(field._f.ref) &&
+              Promise.resolve().then(() => {
+                const { _f } = get<FieldRefs, Field>(_fields, name, {});
+
+                if (
+                  _f &&
+                  _f.refs &&
+                  _f.refs.some(live) &&
+                  !_f.refs.every(live)
+                ) {
+                  _f.refs = _f.refs.filter(live);
+                  _f.mount = true;
+                  _setValid();
+                }
+              });
             field._f.mount = false;
           }
 

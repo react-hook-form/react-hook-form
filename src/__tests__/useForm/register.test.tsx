@@ -542,6 +542,322 @@ describe('register', () => {
     );
   });
 
+  it('should use the picked radio after the selected option is removed', async () => {
+    let output: unknown;
+
+    function Component() {
+      const { register, handleSubmit } = useForm({
+        defaultValues: { delivery: 'express' },
+      });
+      const [options, setOptions] = React.useState([
+        'standard',
+        'pickup',
+        'express',
+      ]);
+
+      return (
+        <form onSubmit={handleSubmit((data) => (output = data))}>
+          {options.map((option) => (
+            <input
+              key={option}
+              {...register('delivery')}
+              type="radio"
+              value={option}
+              aria-label={option}
+            />
+          ))}
+          <button type="button" onClick={() => setOptions(options.slice(0, 2))}>
+            Remove express
+          </button>
+          <button>Submit</button>
+        </form>
+      );
+    }
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove express' }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('radio', { name: 'standard' }));
+    fireEvent.blur(screen.getByRole('radio', { name: 'standard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(output).toEqual({ delivery: 'standard' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'pickup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(output).toEqual({ delivery: 'pickup' }));
+  });
+
+  describe('when the selected radio option is removed without a new pick', () => {
+    let output: unknown;
+    let errorType: unknown;
+
+    function Component({ required }: { required: boolean }) {
+      const {
+        register,
+        handleSubmit,
+        formState: { errors, isValid },
+      } = useForm({
+        defaultValues: { delivery: 'express' },
+      });
+      const [options, setOptions] = React.useState([
+        'standard',
+        'pickup',
+        'express',
+      ]);
+
+      errorType = errors.delivery?.type;
+
+      return (
+        <form onSubmit={handleSubmit((data) => (output = data))}>
+          {options.map((option) => (
+            <input
+              key={option}
+              {...register('delivery', { required })}
+              type="radio"
+              value={option}
+              aria-label={option}
+            />
+          ))}
+          <button type="button" onClick={() => setOptions(options.slice(0, 2))}>
+            Remove express
+          </button>
+          <button>Submit</button>
+          <p>{isValid ? 'valid' : 'invalid'}</p>
+        </form>
+      );
+    }
+
+    beforeEach(() => {
+      output = undefined;
+      errorType = undefined;
+    });
+
+    it('should submit the retained value', async () => {
+      render(<Component required={false} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove express' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => expect(output).toEqual({ delivery: 'express' }));
+    });
+
+    it('should fail the required rule', async () => {
+      render(<Component required />);
+
+      expect(await screen.findByText('valid')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove express' }));
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => expect(errorType).toBe('required'));
+      expect(output).toBeUndefined();
+    });
+  });
+
+  describe('when the selected radio unmounts without its siblings rendering', () => {
+    let output: unknown;
+    let errorType: unknown;
+    let renders: Record<string, number>;
+
+    const Option = React.memo(function Option({
+      register,
+      required,
+      validate,
+      value,
+    }: {
+      register: UseFormRegister<{ delivery: string }>;
+      required: boolean;
+      validate?: () => boolean;
+      value: string;
+    }) {
+      const [visible, setVisible] = React.useState(true);
+      const [, setCount] = React.useState(0);
+      renders[value] = (renders[value] || 0) + 1;
+
+      return (
+        <>
+          {visible && (
+            <input
+              {...register('delivery', { required, validate })}
+              type="radio"
+              value={value}
+              aria-label={value}
+            />
+          )}
+          <button type="button" onClick={() => setVisible(false)}>
+            Hide {value}
+          </button>
+          <button type="button" onClick={() => setCount((count) => count + 1)}>
+            Render {value}
+          </button>
+        </>
+      );
+    });
+
+    function Component({
+      required = false,
+      validate,
+    }: {
+      required?: boolean;
+      validate?: () => boolean;
+    }) {
+      const {
+        register,
+        handleSubmit,
+        formState: { errors, isValid },
+      } = useForm({
+        defaultValues: { delivery: 'express' },
+      });
+
+      errorType = errors.delivery?.type;
+
+      return (
+        <form onSubmit={handleSubmit((data) => (output = data))}>
+          {['standard', 'pickup', 'express'].map((value) => (
+            <Option
+              key={value}
+              register={register}
+              required={required}
+              validate={validate}
+              value={value}
+            />
+          ))}
+          <button>Submit</button>
+          <p>{isValid ? 'valid' : 'invalid'}</p>
+        </form>
+      );
+    }
+
+    const click = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    const pick = (name: string) =>
+      fireEvent.click(screen.getByRole('radio', { name }));
+    const siblingRenders = () => [renders.standard, renders.pickup];
+
+    beforeEach(() => {
+      output = undefined;
+      errorType = undefined;
+      renders = {};
+    });
+
+    it('should use a pick made after the removal', async () => {
+      render(<Component />);
+      const before = siblingRenders();
+
+      click('Hide express');
+      await act(async () => {});
+      pick('standard');
+      click('Submit');
+
+      await waitFor(() => expect(output).toEqual({ delivery: 'standard' }));
+
+      pick('pickup');
+      click('Submit');
+
+      await waitFor(() => expect(output).toEqual({ delivery: 'pickup' }));
+      expect(siblingRenders()).toEqual(before);
+    });
+
+    it('should submit the retained value', async () => {
+      render(<Component />);
+      const before = siblingRenders();
+
+      click('Hide express');
+      click('Submit');
+
+      await waitFor(() => expect(output).toEqual({ delivery: 'express' }));
+      expect(siblingRenders()).toEqual(before);
+    });
+
+    it('should fail the required rule on submit', async () => {
+      render(<Component required />);
+      const before = siblingRenders();
+
+      click('Hide express');
+      await act(async () => {});
+      click('Submit');
+
+      await waitFor(() => expect(errorType).toBe('required'));
+      expect(output).toBeUndefined();
+      expect(siblingRenders()).toEqual(before);
+    });
+
+    it('should update isValid without another event', async () => {
+      render(<Component required />);
+
+      expect(await screen.findByText('valid')).toBeVisible();
+      const before = siblingRenders();
+
+      click('Hide express');
+
+      expect(await screen.findByText('invalid')).toBeVisible();
+      expect(siblingRenders()).toEqual(before);
+    });
+
+    it('should keep the other options after one sibling renders alone', async () => {
+      render(<Component />);
+      const [standard, pickup] = siblingRenders();
+
+      await act(async () => {
+        click('Hide express');
+      });
+      click('Render standard');
+      pick('pickup');
+      click('Submit');
+
+      await waitFor(() => expect(output).toEqual({ delivery: 'pickup' }));
+      expect(siblingRenders()).toEqual([standard + 1, pickup]);
+    });
+
+    it('should validate once after the removal', async () => {
+      const validate = jest.fn(() => true);
+      render(<Component validate={validate} />);
+      expect(await screen.findByText('valid')).toBeVisible();
+      validate.mockClear();
+
+      click('Hide express');
+      await act(async () => {});
+
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('should keep the radio ref when the form is not in the document', async () => {
+    let output: unknown;
+
+    function Component() {
+      const { register, handleSubmit } = useForm({
+        defaultValues: { delivery: 'express' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => (output = data))}>
+          <input
+            {...register('delivery', { required: true })}
+            type="radio"
+            value="express"
+          />
+        </form>
+      );
+    }
+
+    const { container, rerender } = render(<Component />, {
+      container: document.createElement('div'),
+    });
+    rerender(<Component />);
+    await act(async () => {});
+
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => expect(output).toEqual({ delivery: 'express' }));
+  });
+
   describe('when defaultValue is provided', () => {
     it('check checkbox by default when value matches', async () => {
       type FormValues = Partial<{
