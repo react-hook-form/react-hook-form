@@ -7295,6 +7295,91 @@ describe('useFieldArray', () => {
 });
 
 describe('useFieldArray with checkbox', () => {
+  it('keeps the value of a checkbox group with one option as an array in an appended row', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [{ tags: [] as string[] }] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: [] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    const checkboxes = screen.getAllByRole('checkbox');
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }, { tags: ['a'] }] });
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }, { tags: [] }] });
+  });
+
+  it('keeps the array of an appended row when its only checkbox has defaultChecked', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [] as { tags: string[] }[] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              defaultChecked
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: ['a'] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+  });
+
   it('correctly duplicate checkbox items with their values', async () => {
     const App = () => {
       const methods = useForm<{

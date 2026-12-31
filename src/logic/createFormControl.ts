@@ -648,7 +648,7 @@ export function createFormControl<
       ) {
         const fieldValue = shouldSkipSetValueAs
           ? defaultValue
-          : getFieldValue(field._f);
+          : getFieldValue(field._f, defaultValue);
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
           if (
@@ -1701,24 +1701,27 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
-      let fieldValue = target.type
-        ? getFieldValue(field._f)
-        : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
+      const currentValue =
+        target.type && (isBlurEvent || isCheckBoxInput(field._f.ref))
+          ? get(_formValues, name)
+          : undefined;
+      let fieldValue = target.type
+        ? getFieldValue(field._f, currentValue)
+        : getEventValue(event);
 
       if (isBlurEvent && target.type) {
         const { ref, refs, setValueAs } = field._f;
-        const value = get(_formValues, name);
 
         if (
           !refs &&
           !setValueAs &&
-          !isString(value) &&
+          !isString(currentValue) &&
           !isMultipleSelect(ref) &&
-          ref.value === String(value ?? '')
+          ref.value === String(currentValue ?? '')
         ) {
-          fieldValue = value;
+          fieldValue = currentValue;
         }
       }
 
