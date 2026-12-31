@@ -1274,7 +1274,7 @@ export type WatchProps<TFieldName extends WatchName<TFieldValues>, TFieldValues 
 };
 
 // @public (undocumented)
-export type WatchRenderValue<TFieldName, TFieldValues extends FieldValues, TComputeValue> = TComputeValue extends undefined ? WatchValue<TFieldName, TFieldValues> : TComputeValue;
+export type WatchRenderValue<TFieldName, TFieldValues extends FieldValues, TComputeValue> = IsAny<TComputeValue> extends true ? TComputeValue : [TComputeValue] extends [undefined] ? WatchValue<TFieldName, TFieldValues> : TComputeValue;
 
 // @public (undocumented)
 export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValues> = TFieldName extends readonly FieldPath<TFieldValues>[] ? FieldPathValues<TFieldValues, TFieldName> : TFieldName extends FieldPath<TFieldValues> ? FieldPathValue<TFieldValues, TFieldName> : TFieldValues;
