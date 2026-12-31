@@ -6,7 +6,9 @@ import getFocusFieldName from './logic/getFocusFieldName';
 import getValidationModes from './logic/getValidationModes';
 import isWatched from './logic/isWatched';
 import iterateFieldsByAction from './logic/iterateFieldsByAction';
-import updateFieldArrayRootError from './logic/updateFieldArrayRootError';
+import updateFieldArrayRootError, {
+  getFieldArrayResolverError,
+} from './logic/updateFieldArrayRootError';
 import validateField from './logic/validateField';
 import appendAt from './utils/append';
 import cloneObject from './utils/cloneObject';
@@ -18,7 +20,6 @@ import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFocusable from './utils/isFocusable';
-import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
 import prependAt from './utils/prepend';
@@ -456,13 +457,12 @@ export function useFieldArray<
   };
 
   React.useEffect(() => {
+    control._state.actionArrayLengths.delete(name);
     if (disabled) {
-      control._state.actionArrayLengths.delete(name);
       return;
     }
 
     control._state.action = false;
-    control._state.actionArrayLengths.delete(name);
 
     const addedIds = _addedIds.current;
     _addedIds.current = new Set();
@@ -544,19 +544,11 @@ export function useFieldArray<
               : undefined;
           if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
-              if (
-                isObject(error) &&
-                !Object.keys(error).some((key) => !Number.isNaN(+key))
-              ) {
-                set(control._formState.errors, name, []);
-                updateFieldArrayRootError(
-                  control._formState.errors,
-                  { [name]: error } as Partial<Record<string, FieldError>>,
-                  name,
-                );
-              } else {
-                set(control._formState.errors, name, error);
-              }
+              set(
+                control._formState.errors,
+                name,
+                getFieldArrayResolverError(error),
+              );
             } else {
               unset(control._formState.errors, name);
             }

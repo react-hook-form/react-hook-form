@@ -117,7 +117,9 @@ import shouldRenderFormState from './shouldRenderFormState';
 import shouldSubscribeByName from './shouldSubscribeByName';
 import skipValidation from './skipValidation';
 import unsetEmptyArray from './unsetEmptyArray';
-import updateFieldArrayRootError from './updateFieldArrayRootError';
+import updateFieldArrayRootError, {
+  getFieldArrayResolverError,
+} from './updateFieldArrayRootError';
 import validateField from './validateField';
 
 export const defaultOptions = {
@@ -918,28 +920,28 @@ export function createFormControl<
 
         const error: FieldError | undefined = get(errors, name);
         cancelDelayedErrorTree(name);
-        const isFieldArrayRootError =
-          _names.array.has(name) &&
-          isObject(error) &&
-          !Object.keys(error).some((key) => !Number.isNaN(Number(key)));
+        const isFieldArray = _names.array.has(name);
         const hasNestedFields =
           isObject(field) && Object.keys(field).some((key) => key !== '_f');
 
-        isFieldArrayRootError && set(_formState.errors, name, []);
-        isFieldArrayRootError
-          ? updateFieldArrayRootError(
-              _formState.errors,
-              { [name]: error } as Partial<Record<string, FieldError>>,
-              name,
-            )
-          : (error && (error.type || error.message)) ||
-              Array.isArray(error) ||
-              (isObject(error) &&
-                (hasNestedFields ||
-                  _names.array.has(name) ||
-                  isObject(get(_formValues, name))))
-            ? set(_formState.errors, name, error)
-            : unset(_formState.errors, name);
+        if (
+          error &&
+          (error.type ||
+            error.message ||
+            Array.isArray(error) ||
+            (isObject(error) &&
+              (hasNestedFields ||
+                isFieldArray ||
+                isObject(get(_formValues, name)))))
+        ) {
+          set(
+            _formState.errors,
+            name,
+            isFieldArray ? getFieldArrayResolverError(error) : error,
+          );
+        } else {
+          unset(_formState.errors, name);
+        }
       }
       _formState.errors = { ..._formState.errors };
     } else {
