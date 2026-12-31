@@ -2564,6 +2564,111 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep hidden fields when every row is edited to the next value', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([{ label: 'b' }, { label: 'c' }]);
+      });
+
+      expect(result.current.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'c', id: 2 },
+      ]);
+    });
+
+    it('should keep hidden fields when rows are edited and appended together', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([{ label: 'b' }, { label: 'c' }, { label: 'd' }]);
+      });
+
+      expect(result.current.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'c', id: 2 },
+        { name: 'd' },
+      ]);
+    });
+
+    it.each([
+      ['bad', [2, 1, 3]],
+      ['bcad', [2, 3, 1, undefined]],
+      ['bcd', [1, 2, 3]],
+      ['dab', [1, 2, 3]],
+      ['cba', [3, 2, 1]],
+      ['dabc', [undefined, 1, 2, 3]],
+      ['ca', [3, 1]],
+    ])('should match hidden fields when rows abc become %s', (names, ids) => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+              { name: 'c', id: 3 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([...names].map((label) => ({ label })));
+      });
+
+      expect(result.current.getValues('items').map(({ id }) => id)).toEqual(
+        ids,
+      );
+    });
+
+    it('should update useWatch when switching between reshaped selections', () => {
+      const { result, rerender } = renderHook(
+        ({ field }: { field: 'name' | 'email' }) => {
+          const { select } = useForm({
+            defaultValues: { items: [{ name: 'a', email: 'b' }] },
+          });
+
+          return useWatch({
+            control: select('items').select([{ label: field }]).control,
+          });
+        },
+        { initialProps: { field: 'name' } as { field: 'name' | 'email' } },
+      );
+
+      expect(result.current).toEqual([{ label: 'a' }]);
+
+      rerender({ field: 'email' });
+
+      expect(result.current).toEqual([{ label: 'b' }]);
+    });
+
     it('should clear a mapped field set to undefined in a reshaped array', () => {
       type Values = { items: { name?: string; id: number }[] };
 
@@ -3323,6 +3428,44 @@ describe('select', () => {
       );
 
       subscription.unsubscribe();
+      unsubscribe();
+    });
+
+    it('should not notify a named subscription for fields sharing a prefix', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: { user: { first: { name: '' }, firstName: '' } },
+        }),
+      );
+      const callback = jest.fn();
+
+      const unsubscribe = result.current.select('user').subscribe({
+        name: 'first',
+        formState: { values: true },
+        callback,
+      });
+
+      act(() => result.current.setValue('user.firstName', 'bill'));
+
+      expect(callback).not.toHaveBeenCalled();
+
+      act(() => result.current.setValue('user.first.name', 'bill'));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      act(() =>
+        result.current.setValue('user', {
+          first: { name: 'luo' },
+          firstName: '',
+        }),
+      );
+
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          values: { first: { name: 'luo' }, firstName: '' },
+        }),
+      );
+
       unsubscribe();
     });
   });

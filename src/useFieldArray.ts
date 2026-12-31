@@ -29,6 +29,7 @@ import unset from './utils/unset';
 import updateAt from './utils/update';
 import { ROOT_ERROR_TYPE, VALIDATION_MODE } from './constants';
 import type {
+  AnyControl,
   Field,
   FieldArray,
   FieldArrayMethodProps,
@@ -48,6 +49,15 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
+export function useFieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+  TKeyName extends string = 'id',
+  TTransformedValues = TFieldValues,
+>(
+  props: UseFieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues> &
+    AnyControl,
+): UseFieldArrayReturn<TFieldValues, TName, TKeyName>;
 /** Field array for an array selection, `name` is optional. */
 export function useFieldArray<T, TKeyName extends string = 'id'>(
   props: SelectionLeafFieldArrayProps<T, TKeyName>,
@@ -623,6 +633,7 @@ export function useFieldArray<
     };
 
     if (!disabled) {
+      control._state.fieldArrayOwners.set(name, owner);
       updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);
