@@ -684,6 +684,10 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         return methods.subscribe({
           ...props,
           name: names,
+          formState:
+            (path || entries) && props.formState?.isDirty
+              ? { ...props.formState, dirtyFields: true }
+              : props.formState,
           callback: (data) => {
             const scoped = scopeFormState(data, scope, control);
 

@@ -2178,6 +2178,48 @@ describe('select', () => {
       unsubscribe();
     });
 
+    it.each(['nested', 'mapped'])(
+      'should notify %s isDirty subscribers while the form stays dirty',
+      (kind) => {
+        const form = createFormControl({ defaultValues });
+        const callback = jest.fn();
+        const selection =
+          kind === 'nested'
+            ? form.select('user')
+            : form.select({ name: 'user.firstName' });
+        const unsubscribe = selection.subscribe({
+          formState: { isDirty: true },
+          callback: ({ isDirty }) => callback(isDirty),
+        });
+
+        form.setValue('title', 'changed', { shouldDirty: true });
+        expect(callback).not.toHaveBeenCalled();
+
+        form.setValue('user.firstName', 'kotaro', { shouldDirty: true });
+        form.setValue('user.firstName', defaultValues.user.firstName, {
+          shouldDirty: true,
+        });
+
+        expect(callback.mock.calls).toEqual([[true], [false]]);
+        unsubscribe();
+      },
+    );
+
+    it('should keep root isDirty subscriptions independent of dirtyFields', () => {
+      const form = createFormControl({ defaultValues });
+      const callback = jest.fn();
+      const unsubscribe = form.select().subscribe({
+        formState: { isDirty: true },
+        callback: ({ isDirty }) => callback(isDirty),
+      });
+
+      form.setValue('title', 'changed', { shouldDirty: true });
+      form.setValue('user.firstName', 'kotaro', { shouldDirty: true });
+
+      expect(callback.mock.calls).toEqual([[true]]);
+      unsubscribe();
+    });
+
     it('should report mapped values and names to subscribe', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
