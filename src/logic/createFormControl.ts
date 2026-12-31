@@ -2508,6 +2508,7 @@ export function createFormControl<
           const newField = {
             ...field._f,
           };
+          delete newField._c;
           if (radioOrCheckbox) {
             newField.refs = [
               ...refs.filter(live),

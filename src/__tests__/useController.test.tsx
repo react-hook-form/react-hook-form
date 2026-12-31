@@ -3009,4 +3009,94 @@ describe('useController', () => {
     await act(async () => {});
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
+
+  it('should show the value when a registered input replaces a Controller', () => {
+    const App = () => {
+      const [controlled, setControlled] = useState(true);
+      const { control, register } = useForm({
+        defaultValues: { test: 'default' },
+      });
+
+      return (
+        <>
+          {controlled ? (
+            <Controller
+              control={control}
+              name="test"
+              render={({ field }) => <input key="controlled" {...field} />}
+            />
+          ) : (
+            <input key="registered" {...register('test')} />
+          )}
+          <button onClick={() => setControlled(false)}>switch</button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'changed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+
+    expect(screen.getByRole('textbox')).toHaveValue('changed');
+  });
+
+  it.each([
+    ['swap', ['a', 'c', 'b']],
+    ['move', ['c', 'a', 'b']],
+    ['prepend', ['new', 'a', 'b', 'c']],
+    ['remove', ['b', 'c']],
+  ] as const)(
+    'should show the row values after %s when rows mix Controller and register',
+    (method, expected) => {
+      const App = () => {
+        const { control, register } = useForm({
+          defaultValues: {
+            list: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+          },
+        });
+        const { fields, swap, move, prepend, remove } = useFieldArray({
+          control,
+          name: 'list',
+        });
+        const actions = {
+          swap: () => swap(1, 2),
+          move: () => move(2, 0),
+          prepend: () => prepend({ name: 'new' }),
+          remove: () => remove(0),
+        };
+
+        return (
+          <>
+            {fields.map((item, index) => (
+              <div key={item.key}>
+                {index % 2 ? (
+                  <input {...register(`list.${index}.name`)} />
+                ) : (
+                  <Controller
+                    control={control}
+                    name={`list.${index}.name`}
+                    render={({ field }) => <input {...field} />}
+                  />
+                )}
+              </div>
+            ))}
+            <button onClick={actions[method]}>action</button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'action' }));
+
+      expect(
+        screen
+          .getAllByRole('textbox')
+          .map((input) => (input as HTMLInputElement).value),
+      ).toEqual(expected);
+    },
+  );
 });
