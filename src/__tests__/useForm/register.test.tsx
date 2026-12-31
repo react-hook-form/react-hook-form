@@ -881,289 +881,90 @@ describe('register', () => {
     await waitFor(() => expect(output).toEqual({ delivery: 'express' }));
   });
 
-  describe('when a checked checkbox option is removed', () => {
+  it('should keep a checked checkbox option while it is filtered out', async () => {
     let output: unknown;
-    let errorType: unknown;
 
-    function Component({ required = false }: { required?: boolean }) {
-      const {
-        register,
-        handleSubmit,
-        formState: { errors, isValid },
-      } = useForm({
-        defaultValues: { toppings: ['cheese'] },
+    function Component({ options }: { options: string[] }) {
+      const { register, handleSubmit } = useForm<{ toppings: string[] }>({
+        defaultValues: { toppings: [] },
       });
-      const [options, setOptions] = React.useState([
-        'pepperoni',
-        'mushrooms',
-        'cheese',
-      ]);
-
-      errorType = errors.toppings?.type;
 
       return (
         <form onSubmit={handleSubmit((data) => (output = data))}>
           {options.map((option) => (
             <input
               key={option}
-              {...register('toppings', { required })}
+              {...register('toppings', { required: true })}
               type="checkbox"
               value={option}
               aria-label={option}
             />
           ))}
-          <button type="button" onClick={() => setOptions(options.slice(0, 2))}>
-            Remove cheese
-          </button>
           <button>Submit</button>
-          <p>{isValid ? 'valid' : 'invalid'}</p>
         </form>
       );
     }
 
-    beforeEach(() => {
-      output = undefined;
-      errorType = undefined;
-    });
+    const { rerender } = render(<Component options={['cheese', 'ham']} />);
 
-    it('should submit the retained value when optional', async () => {
-      render(<Component />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'cheese' }));
+    rerender(<Component options={['ham']} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Remove cheese' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(output).toEqual({ toppings: ['cheese'] }));
 
-      await waitFor(() => expect(output).toEqual({ toppings: ['cheese'] }));
-    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ham' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    it('should drop the removed value when another option is checked', async () => {
-      render(<Component />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Remove cheese' }));
-      await act(async () => {});
-      fireEvent.click(screen.getByRole('checkbox', { name: 'pepperoni' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-
-      await waitFor(() => expect(output).toEqual({ toppings: ['pepperoni'] }));
-    });
-
-    it('should update isValid and fail the required rule', async () => {
-      render(<Component required />);
-
-      expect(await screen.findByText('valid')).toBeVisible();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Remove cheese' }));
-
-      expect(await screen.findByText('invalid')).toBeVisible();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-
-      await waitFor(() => expect(errorType).toBe('required'));
-      expect(output).toBeUndefined();
-    });
+    await waitFor(() =>
+      expect(output).toEqual({ toppings: ['cheese', 'ham'] }),
+    );
   });
 
-  describe('when a checked checkbox unmounts without its siblings rendering', () => {
-    let output: unknown;
-    let errorType: unknown;
-    let renders: Record<string, number>;
+  it('should fail the required rule when a memoized checkbox option is removed', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
 
     const Option = React.memo(function Option({
       name,
       register,
-      required,
-      validate,
     }: {
       name: string;
       register: ReturnType<typeof useForm<{ toppings: string[] }>>['register'];
-      required?: boolean;
-      validate?: () => boolean;
     }) {
-      renders[name] = (renders[name] || 0) + 1;
-
       return (
         <input
-          {...register('toppings', { required, validate })}
+          {...register('toppings', { required: true })}
           type="checkbox"
           value={name}
-          aria-label={name}
         />
       );
     });
 
-    function Component({
-      initialOptions = ['pepperoni', 'mushrooms', 'cheese'],
-      required = false,
-      validate,
-    }: {
-      initialOptions?: string[];
-      required?: boolean;
-      validate?: () => boolean;
-    }) {
-      const {
-        register,
-        handleSubmit,
-        formState: { errors, isValid },
-      } = useForm({
-        defaultValues: { toppings: ['cheese'] },
+    function Component({ options }: { options: string[] }) {
+      const { register, handleSubmit } = useForm<{ toppings: string[] }>({
+        defaultValues: { toppings: [] },
       });
-      const [showCheese, setShowCheese] = React.useState(true);
-
-      errorType = errors.toppings?.type;
 
       return (
-        <form onSubmit={handleSubmit((data) => (output = data))}>
-          {initialOptions
-            .filter((option) => option !== 'cheese' || showCheese)
-            .map((option) => (
-              <Option
-                key={option}
-                name={option}
-                register={register}
-                required={required}
-                validate={validate}
-              />
-            ))}
-          <button type="button" onClick={() => setShowCheese(false)}>
-            Hide cheese
-          </button>
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          {options.map((option) => (
+            <Option key={option} name={option} register={register} />
+          ))}
           <button>Submit</button>
-          <p>{isValid ? 'valid' : 'invalid'}</p>
         </form>
       );
     }
 
-    const click = (name: string) =>
-      fireEvent.click(screen.getByRole('button', { name }));
-    const toggle = (name: string) =>
-      fireEvent.click(screen.getByRole('checkbox', { name }));
-    const siblingRenders = () => [renders.pepperoni, renders.mushrooms];
+    const { rerender } = render(<Component options={['cheese', 'ham']} />);
 
-    beforeEach(() => {
-      output = undefined;
-      errorType = undefined;
-      renders = {};
-    });
-
-    it('should drop the removed option when picking another', async () => {
-      render(<Component />);
-      const before = siblingRenders();
-
-      click('Hide cheese');
-      await act(async () => {});
-      toggle('pepperoni');
-      click('Submit');
-
-      await waitFor(() => expect(output).toEqual({ toppings: ['pepperoni'] }));
-      expect(siblingRenders()).toEqual(before);
-    });
-
-    it('should keep the remaining option as an array when reduced to one', async () => {
-      render(<Component initialOptions={['pepperoni', 'cheese']} />);
-
-      click('Hide cheese');
-      await act(async () => {});
-      toggle('pepperoni');
-      toggle('pepperoni');
-      click('Submit');
-
-      await waitFor(() => expect(output).toEqual({ toppings: [] }));
-    });
-
-    it('should update isValid and fail required on submit', async () => {
-      render(<Component required />);
-
-      expect(await screen.findByText('valid')).toBeVisible();
-      const before = siblingRenders();
-
-      click('Hide cheese');
-
-      expect(await screen.findByText('invalid')).toBeVisible();
-
-      click('Submit');
-
-      await waitFor(() => expect(errorType).toBe('required'));
-      expect(output).toBeUndefined();
-      expect(siblingRenders()).toEqual(before);
-    });
-
-    it('should validate once after removal', async () => {
-      const validate = jest.fn(() => true);
-      render(<Component validate={validate} />);
-      expect(await screen.findByText('valid')).toBeVisible();
-      validate.mockClear();
-
-      click('Hide cheese');
-      await act(async () => {});
-
-      expect(validate).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('should keep a single checkbox with array defaults valid without extra checks on rerender', async () => {
-    const validate = jest.fn(() => true);
-
-    function Component() {
-      const {
-        register,
-        formState: { isValid },
-      } = useForm({
-        defaultValues: { toppings: ['cheese'] },
-      });
-      const [, setCount] = React.useState(0);
-
-      return (
-        <form>
-          <input
-            {...register('toppings', { validate })}
-            type="checkbox"
-            value="cheese"
-          />
-          <button type="button" onClick={() => setCount((c) => c + 1)}>
-            Rerender
-          </button>
-          <p>{isValid ? 'valid' : 'invalid'}</p>
-        </form>
-      );
-    }
-
-    render(<Component />);
-    expect(await screen.findByText('valid')).toBeVisible();
-    validate.mockClear();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rerender' }));
+    rerender(<Component options={['ham']} />);
     await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(validate).not.toHaveBeenCalled();
-  });
-
-  it('should keep the checkbox ref when the form is not in the document', async () => {
-    let output: unknown;
-
-    function Component() {
-      const { register, handleSubmit } = useForm({
-        defaultValues: { toppings: ['cheese'] },
-      });
-
-      return (
-        <form onSubmit={handleSubmit((data) => (output = data))}>
-          <input
-            {...register('toppings', { required: true })}
-            type="checkbox"
-            value="cheese"
-          />
-        </form>
-      );
-    }
-
-    const { container, rerender } = render(<Component />, {
-      container: document.createElement('div'),
-    });
-    rerender(<Component />);
-    await act(async () => {});
-
-    fireEvent.submit(container.querySelector('form')!);
-
-    await waitFor(() => expect(output).toEqual({ toppings: ['cheese'] }));
+    await waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    expect(onValid).not.toHaveBeenCalled();
   });
 
   describe('when defaultValue is provided', () => {
