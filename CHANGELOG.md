@@ -17,17 +17,12 @@
 
 - `useFieldArray` `keyName` prop removed: the row key is always `key`
 - `FieldArrayWithId` renamed to `FieldArrayWithKey`, and its `TKeyName` generic removed, along with the one on `UseFieldArrayReturn`
-- A key set to `undefined` is kept instead of dropped:
-  - `getValues` returns `undefined`, and the key stays in the values object
-  - `watch(name, fallback)`, `useWatch({ defaultValue })` and `useController`'s `field.value` show the default for `undefined`
-  - an `undefined` option, such as `resetField(name, { defaultValue: undefined })`, means "not provided"
-  - default values still fill in `undefined` when a field registers, and native inputs read their own value
-  - to clear a field, set `''` rather than `undefined`
+- `setValue` adds a missing key when it is set to `undefined`, so the key appears in `getValues` and in submitted values
 - `getValues` with `{ dirtyFields: true }` or `{ touchedFields: true }` returns `DeepPartial` values, and `undefined` for a single field
 - `valueAsDate` returns `null` for an empty input
 - `watch(callback)` removed: use `subscribe`
 - `Watch` `names` prop removed: use `name`
-- `NestedValue` removed
+- `NestedValue` and `WatchObserver` types removed
 - `FormStateSubscribe` and `FormStateSubscribeProps` removed: use `FormState` and `FormStateProps`
 - `Control` internals (properties starting with `_`) removed from the public type, so code reading `control._formState`, `control._subjects` and so on no longer compiles
 - `TContext` defaults to `unknown` instead of `any` across `useForm`, `Control`, `Resolver`, `FormProvider` and related types: type `context` where you read it
@@ -41,6 +36,13 @@
   - `watch` taken from `useFormContext()` or passed as a prop (`useForm().watch` works, because the compiler skips components that use it)
   - methods called through the whole `useForm()` object (`methods.getFieldState(...)`) or a copy of it (`{ ...methods }`), including when it is passed to a memoized child
   - `formState` read from a whole `useForm()` object passed as a prop (`<Child form={form} />`): use `useFormState({ control: form.control })` in the child, or pass `formState={form.formState}`
+- `useFieldArray` keeps a row's own `id` and `key` fields: the generated key is separate from the row's data in `{ key, value }`
+- `undefined` support as a field value:
+  - a missing key and a key set to `undefined` are equal in `isDirty` and `dirtyFields`
+  - as in v7, `watch(name, fallback)`, `useWatch({ defaultValue })` and `useController`'s `field.value` show the default for `undefined`
+  - as in v7, an `undefined` option, such as `resetField(name, { defaultValue: undefined })`, means "not provided"
+  - default values still fill in `undefined` when a field registers, and native inputs read their own value
+  - to clear a field, set `''` rather than `undefined`
 - `FormProvider` `form` prop: `<FormProvider form={methods}>`. Spreading (`{...methods}`) still works
 - `useFieldArray` support for arrays of primitives such as `string[]` and `number[]`, with `null` and `undefined` rows kept so indexes match the form values
 - `ResolverOptions.signal`: an `AbortSignal` passed to background `isValid` checks, aborted when a newer check starts or the form resets
@@ -48,6 +50,11 @@
 ### Changed
 
 - Improve performance of `onChange` handling, `isValid` checks and dirty checking
+
+### Fixed
+
+- `handleSubmit` including a `shouldUnregister` field that was unmounted by a child component
+- `register` skipping validation when its input replaces a `Controller` with the same name
 
 ## [7.95.0] - 2027-01-01
 
