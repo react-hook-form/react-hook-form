@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { getFieldArrayVersion } from './logic/createFormControl';
 import { mapItems, scopeRules } from './logic/createSelect';
 import generateId from './logic/generateId';
 import getFocusFieldName from './logic/getFocusFieldName';
@@ -474,12 +473,33 @@ export function useFieldArray<
         (control._formState.isSubmitted && reValidateModes.isOnChange))
     ) {
       const fieldArrayValues = get(control._formValues, name);
-      const fieldArrayVersion = getFieldArrayVersion(fieldArrayValues);
+      let fieldArrayVersion = control._state.fieldArrayVersion;
+      const isCurrentArray = () =>
+        fieldArrayValues === get(control._formValues, name) &&
+        control._state.fieldArrayOwners.get(name) === _owner.current;
       const isStale = () =>
-        fieldArrayValues !== get(control._formValues, name) ||
-        fieldArrayVersion !== getFieldArrayVersion(fieldArrayValues);
+        !isCurrentArray() ||
+        fieldArrayVersion !== control._state.fieldArrayVersion;
+      const validateLatest = async <T>(
+        validate: () => T,
+      ): Promise<Awaited<T>> => {
+        let result = await validate();
+
+        // A rule can read other arrays. Recheck once and still guard the new result.
+        if (
+          result &&
+          fieldArrayVersion !== control._state.fieldArrayVersion &&
+          isCurrentArray()
+        ) {
+          fieldArrayVersion = control._state.fieldArrayVersion;
+          result = await validate();
+        }
+
+        return result;
+      };
+
       if (control._options.resolver) {
-        control._runSchema([name]).then((result) => {
+        validateLatest(() => control._runSchema([name])).then((result) => {
           control._updateIsValidating([name]);
           if (isStale()) {
             return;
@@ -537,40 +557,45 @@ export function useFieldArray<
           }
         });
       } else {
-        const field: Field = get(control._fields, name);
-        if (field && field._f) {
-          validateField(
-            field,
-            control._names.disabled,
-            control._formValues,
-            control._options.criteriaMode === VALIDATION_MODE.all,
-            control._options.shouldUseNativeValidation,
-            true,
-          ).then((error) => {
-            if (isStale()) {
-              return;
-            }
-            if (!isEmptyObject(error)) {
-              updateFieldArrayRootError(control._formState.errors, error, name);
+        const validate = () => {
+          const field: Field = get(control._fields, name);
+
+          if (field && field._f) {
+            return validateField(
+              field,
+              control._names.disabled,
+              control._formValues,
+              control._options.criteriaMode === VALIDATION_MODE.all,
+              control._options.shouldUseNativeValidation,
+              true,
+            );
+          }
+          return undefined;
+        };
+        validateLatest(validate).then((error) => {
+          if (!error || isStale()) {
+            return;
+          }
+          if (!isEmptyObject(error)) {
+            updateFieldArrayRootError(control._formState.errors, error, name);
+            control._formState.errors = { ...control._formState.errors };
+            control._subjects.state.next({
+              errors: control._formState.errors,
+            });
+          } else {
+            const existingError:
+              | (FieldError & { root?: FieldError })
+              | undefined = get(control._formState.errors, name);
+
+            if (existingError && existingError[ROOT_ERROR_TYPE]) {
+              unset(control._formState.errors, `${name}.${ROOT_ERROR_TYPE}`);
               control._formState.errors = { ...control._formState.errors };
               control._subjects.state.next({
                 errors: control._formState.errors,
               });
-            } else {
-              const existingError:
-                | (FieldError & { root?: FieldError })
-                | undefined = get(control._formState.errors, name);
-
-              if (existingError && existingError[ROOT_ERROR_TYPE]) {
-                unset(control._formState.errors, `${name}.${ROOT_ERROR_TYPE}`);
-                control._formState.errors = { ...control._formState.errors };
-                control._subjects.state.next({
-                  errors: control._formState.errors,
-                });
-              }
             }
-          });
-        }
+          }
+        });
       }
     }
 

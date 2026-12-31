@@ -120,11 +120,6 @@ import unsetEmptyArray from './unsetEmptyArray';
 import updateFieldArrayRootError from './updateFieldArrayRootError';
 import validateField from './validateField';
 
-const fieldArrayVersions = new WeakMap<unknown[], number>();
-
-export const getFieldArrayVersion = (values: unknown) =>
-  Array.isArray(values) ? fieldArrayVersions.get(values) : undefined;
-
 export const defaultOptions = {
   mode: VALIDATION_MODE.onSubmit,
   reValidateMode: VALIDATION_MODE.onChange,
@@ -411,26 +406,6 @@ export function createFormControl<
     _formState.dirtyFields = _getNextDirtyFields();
   };
 
-  const _bumpFieldArrayVersion = (name: InternalFieldName) => {
-    if (!_names.array.size) {
-      return;
-    }
-
-    for (
-      let dot = name.indexOf('.');
-      dot > 0;
-      dot = name.indexOf('.', dot + 1)
-    ) {
-      const arrayName = name.slice(0, dot);
-      if (_names.array.has(arrayName)) {
-        const values = get(_formValues, arrayName);
-        if (Array.isArray(values)) {
-          fieldArrayVersions.set(values, ++_state.fieldArrayVersion);
-        }
-      }
-    }
-  };
-
   const _isPendingRow = (name: InternalFieldName) =>
     [..._state.fieldArrayTriggers.keys()].some((arrayName) =>
       name.startsWith(`${arrayName}.`),
@@ -524,7 +499,7 @@ export function createFormControl<
         isValid: _formState.isValid,
       });
     } else {
-      _bumpFieldArrayVersion(name);
+      _state.fieldArrayVersion++;
       set(_formValues, name, values);
     }
   };
@@ -1479,7 +1454,7 @@ export function createFormControl<
     }
 
     if (!isValueUnchanged) {
-      _bumpFieldArrayVersion(name);
+      _state.fieldArrayVersion++;
       set(_formValues, name, cloneValue);
     }
 
@@ -1653,6 +1628,7 @@ export function createFormControl<
       options.shouldDirty ||
       options.shouldTouch
     ) {
+      _state.fieldArrayVersion++;
       const updatedFormValues = cloneObject(nextFormValues);
       const previousFormValues = _formValues;
 
@@ -1761,7 +1737,7 @@ export function createFormControl<
         );
       const watched = isWatched(name, _names, isBlurEvent);
 
-      !isBlurEvent && _bumpFieldArrayVersion(name);
+      !isBlurEvent && _state.fieldArrayVersion++;
       set(_formValues, name, cloneObject(fieldValue));
 
       shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
