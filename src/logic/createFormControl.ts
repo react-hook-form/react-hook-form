@@ -120,6 +120,11 @@ import unsetEmptyArray from './unsetEmptyArray';
 import updateFieldArrayRootError from './updateFieldArrayRootError';
 import validateField from './validateField';
 
+const fieldArrayVersions = new WeakMap<unknown[], number>();
+
+export const getFieldArrayVersion = (values: unknown) =>
+  Array.isArray(values) ? fieldArrayVersions.get(values) : undefined;
+
 export const defaultOptions = {
   mode: VALIDATION_MODE.onSubmit,
   reValidateMode: VALIDATION_MODE.onChange,
@@ -407,10 +412,21 @@ export function createFormControl<
   };
 
   const _bumpFieldArrayVersion = (name: InternalFieldName) => {
-    for (const arrayName of _names.array) {
-      if (name.startsWith(`${arrayName}.`)) {
-        _state.fieldArrayVersion++;
-        return;
+    if (!_names.array.size) {
+      return;
+    }
+
+    for (
+      let dot = name.indexOf('.');
+      dot > 0;
+      dot = name.indexOf('.', dot + 1)
+    ) {
+      const arrayName = name.slice(0, dot);
+      if (_names.array.has(arrayName)) {
+        const values = get(_formValues, arrayName);
+        if (Array.isArray(values)) {
+          fieldArrayVersions.set(values, ++_state.fieldArrayVersion);
+        }
       }
     }
   };
@@ -508,6 +524,7 @@ export function createFormControl<
         isValid: _formState.isValid,
       });
     } else {
+      _bumpFieldArrayVersion(name);
       set(_formValues, name, values);
     }
   };

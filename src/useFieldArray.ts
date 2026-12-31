@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { getFieldArrayVersion } from './logic/createFormControl';
 import { mapItems, scopeRules } from './logic/createSelect';
 import generateId from './logic/generateId';
 import getFocusFieldName from './logic/getFocusFieldName';
@@ -473,10 +474,10 @@ export function useFieldArray<
         (control._formState.isSubmitted && reValidateModes.isOnChange))
     ) {
       const fieldArrayValues = get(control._formValues, name);
-      const fieldArrayVersion = control._state.fieldArrayVersion;
+      const fieldArrayVersion = getFieldArrayVersion(fieldArrayValues);
       const isStale = () =>
         fieldArrayValues !== get(control._formValues, name) ||
-        fieldArrayVersion !== control._state.fieldArrayVersion;
+        fieldArrayVersion !== getFieldArrayVersion(fieldArrayValues);
       if (control._options.resolver) {
         control._runSchema([name]).then((result) => {
           control._updateIsValidating([name]);
