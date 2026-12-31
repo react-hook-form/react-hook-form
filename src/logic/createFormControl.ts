@@ -1720,7 +1720,8 @@ export function createFormControl<
           !setValueAs &&
           !isString(currentValue) &&
           !isMultipleSelect(ref) &&
-          ref.value === String(currentValue ?? '')
+          (ref.value === String(currentValue ?? '') ||
+            (isFileInput(ref) && !ref.value))
         ) {
           fieldValue = currentValue;
         }
