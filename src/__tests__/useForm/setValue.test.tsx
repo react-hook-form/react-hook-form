@@ -1090,6 +1090,22 @@ describe('setValue', () => {
   });
 
   describe('with value transforms', () => {
+    it.each(['shouldDirty', 'shouldTouch'])(
+      'should call setValueAs once when %s is enabled',
+      (option) => {
+        const { result } = renderHook(() => useForm<{ name: string }>());
+        const setValueAs = jest.fn((value: string) => value.trim());
+        result.current.register('name', { setValueAs });
+
+        act(() =>
+          result.current.setValue('name', ' Alice ', { [option]: true }),
+        );
+
+        expect(setValueAs).toHaveBeenCalledTimes(1);
+        expect(result.current.getValues('name')).toBe('Alice');
+      },
+    );
+
     it('not mark field dirty when setValueAs output equals the default value', () => {
       const { result } = renderHook(() =>
         useForm<{ test: string }>({

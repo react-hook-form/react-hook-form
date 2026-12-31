@@ -582,6 +582,30 @@ describe('setValues', () => {
     expect(result.current.getValues().firstName).toBe('John');
   });
 
+  it('should reuse the transformed value when updating field state and validating', async () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { name: 'Alice' } }),
+    );
+    const setValueAs = jest.fn((value: string) => value.trim());
+    const validate = jest.fn(() => true);
+    result.current.register('name', { setValueAs, validate });
+
+    await act(async () => {
+      result.current.setValues(
+        { name: ' Alice ' },
+        { shouldDirty: true, shouldTouch: true, shouldValidate: true },
+      );
+    });
+
+    expect(setValueAs).toHaveBeenCalledTimes(1);
+    expect(result.current.getValues('name')).toBe('Alice');
+    expect(validate).toHaveBeenCalledWith('Alice', { name: 'Alice' });
+    expect(result.current.getFieldState('name')).toMatchObject({
+      isDirty: false,
+      isTouched: true,
+    });
+  });
+
   it('propagate shouldDirty and shouldTouch options', async () => {
     const { result } = renderHook(() =>
       useForm<{ firstName: string; lastName: string }>({

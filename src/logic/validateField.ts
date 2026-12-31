@@ -20,6 +20,7 @@ import isFileLike from '../utils/isFileLike';
 import isFileList from '../utils/isFileList';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
+import isMultipleSelect from '../utils/isMultipleSelect';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 import isObject from '../utils/isObject';
 import isRadioInput from '../utils/isRadioInput';
@@ -93,7 +94,11 @@ export default async <T extends FieldValues>(
     ((valueAsNumber || isFileInput(ref)) &&
       isUndefined(ref.value) &&
       isUndefined(inputValue)) ||
-    (isHTMLElement(ref) && ref.value === '' && !_c && !hasSetFiles) ||
+    (isHTMLElement(ref) &&
+      ref.value === '' &&
+      !_c &&
+      !hasSetFiles &&
+      (!isMultipleSelect(ref) || ref.selectedIndex === -1)) ||
     inputValue === '' ||
     ((Array.isArray(inputValue) || isFileList(inputValue)) &&
       !inputValue.length);
