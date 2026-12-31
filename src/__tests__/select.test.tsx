@@ -2449,6 +2449,38 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep hidden values with a selected object when replacing reversed fields', () => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            items: [
+              { details: { size: 'S' }, sku: 1 },
+              { details: { id: 'medium', size: 'M' }, sku: 2 },
+            ],
+          },
+        });
+        const items = form.select('items').select(['details']);
+
+        return {
+          form,
+          fieldArray: useFieldArray({
+            control: items.control,
+            disabled: false,
+          }),
+        };
+      });
+
+      act(() => {
+        const { fields, replace } = result.current.fieldArray;
+        replace([...fields].reverse());
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { details: { id: 'medium', size: 'M' }, sku: 2 },
+        { details: { size: 'S' }, sku: 1 },
+      ]);
+    });
+
     it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
       type Values = { items: { name: string; id?: number }[] };
 
