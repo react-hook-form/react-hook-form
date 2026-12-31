@@ -2297,6 +2297,42 @@ describe('select', () => {
       expect(result.current.formState.isValid).toBe(true);
     });
 
+    it('should preserve a manual error on a reshaped array selection', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return { items, formState: useFormState({ control: items.control }) };
+      });
+      const error = { type: 'manual', message: 'Invalid items' };
+
+      expect(result.current.formState.errors).toEqual({});
+      act(() => result.current.items.setError(error));
+
+      expect(result.current.items.getErrors()).toMatchObject(error);
+      expect(result.current.items.formState.errors).toMatchObject(error);
+      expect(result.current.formState.errors).toMatchObject(error);
+
+      act(() => result.current.items.clearErrors());
+
+      expect(result.current.items.getErrors()).toBeUndefined();
+      expect(result.current.formState.errors).toEqual({});
+    });
+
+    it('should reshape row errors alongside a manual array error', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      const error = { type: 'required', message: 'Name required' };
+
+      form.setError('items.0.name', error);
+      items.setError({ message: 'Invalid items' });
+
+      expect(items.getErrors()).toEqual({
+        0: { label: error },
+        message: 'Invalid items',
+      });
+    });
+
     it('should keep the field array root error under a reshaped array selection', async () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });

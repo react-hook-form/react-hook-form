@@ -213,8 +213,20 @@ export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
       ? names.map((name) => resolveName(scope, name))
       : resolveName(scope, names as string)) as T;
 
-export const pick = (scope: Scope, value: unknown) => {
+export const pick = (scope: Scope, value: unknown, isError = false) => {
   const scopedValue = scope.path ? get(value, scope.path) : value;
+
+  if (isError && scope.isItem && isObject(scopedValue)) {
+    const errors: Record<string, unknown> = { ...scopedValue };
+
+    for (const key of Object.keys(errors)) {
+      if (/^\d+$/.test(key)) {
+        errors[key] = move(errors[key], scope.entries!);
+      }
+    }
+
+    return errors;
+  }
 
   return scope.entries && !scope.isItem
     ? move(scopedValue, scope.entries)
@@ -326,7 +338,7 @@ export const scopeFormState = <T extends Record<string, any>>(
           case 'dirtyFields':
           case 'touchedFields':
           case 'validatingFields':
-            return pick(scope, formState[key]) || empty;
+            return pick(scope, formState[key], key === 'errors') || empty;
           case 'isDirty':
             formState.isDirty;
             formState.dirtyFields;
@@ -511,7 +523,11 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
             ? name.map((name) => selection[key](name, config))
             : isName(name)
               ? (methods[key] as Method)(resolve(name), config)
-              : pick(scope, (methods[key] as Method)(undefined, config));
+              : pick(
+                  scope,
+                  (methods[key] as Method)(undefined, config),
+                  key === 'getErrors',
+                );
 
     const selection = {
       name: path,
