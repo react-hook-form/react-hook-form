@@ -78,7 +78,29 @@ export const FormProvider = <
   const memoizedValue = React.useMemo(
     () => ({ ...form, formState }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form.control, formState, version],
+    [
+      formState,
+      version,
+      form.clearErrors,
+      form.control,
+      form.getErrors,
+      form.getFieldState,
+      form.getValues,
+      form.handleSubmit,
+      form.register,
+      form.reset,
+      form.resetDefaultValues,
+      form.resetField,
+      form.select,
+      form.setError,
+      form.setFocus,
+      form.setValue,
+      form.setValues,
+      form.subscribe,
+      form.trigger,
+      form.unregister,
+      form.watch,
+    ],
   );
 
   return (

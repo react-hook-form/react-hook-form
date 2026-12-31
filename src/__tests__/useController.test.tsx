@@ -3099,4 +3099,44 @@ describe('useController', () => {
       ).toEqual(expected);
     },
   );
+
+  it('should validate a registered input that replaces a Controller', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    const App = () => {
+      const [controlled, setControlled] = useState(true);
+      const { control, register, handleSubmit } = useForm({
+        defaultValues: { test: 'default' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          {controlled ? (
+            <Controller
+              control={control}
+              name="test"
+              rules={{ required: true }}
+              render={({ field }) => <input key="controlled" {...field} />}
+            />
+          ) : (
+            <input key="registered" {...register('test', { required: true })} />
+          )}
+          <button type="button" onClick={() => setControlled(false)}>
+            switch
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    expect(onValid).not.toHaveBeenCalled();
+  });
 });

@@ -324,7 +324,7 @@ export function useController<
     const updateMounted = (name: InternalFieldName, value: boolean) => {
       const field: Field = get(control._fields, name);
 
-      if (field && field._f) {
+      if (field && field._f && (value || field._f._c)) {
         field._f.mount = value;
         field._f._c = value;
       }

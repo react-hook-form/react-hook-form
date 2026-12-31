@@ -682,4 +682,31 @@ describe('FormProvider', () => {
 
     expect(screen.getByTestId('set-values').textContent).toBe('foo');
   });
+
+  it('should provide an overridden method after it changes', () => {
+    const Child = React.memo(() => {
+      const { getValues } = useFormContext();
+      return <p>{String(getValues())}</p>;
+    });
+    Child.displayName = 'Child';
+
+    const App = () => {
+      const [value, setValue] = useState('first');
+      const methods = useForm();
+      const getValues = React.useCallback(() => value, [value]);
+
+      return (
+        <FormProvider {...methods} getValues={getValues as never}>
+          <Child />
+          <button onClick={() => setValue('second')}>change</button>
+        </FormProvider>
+      );
+    };
+
+    render(<App />);
+    screen.getByText('first');
+
+    fireEvent.click(screen.getByRole('button', { name: 'change' }));
+    screen.getByText('second');
+  });
 });
