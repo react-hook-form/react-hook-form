@@ -1731,6 +1731,50 @@ describe('useFieldArray', () => {
   });
 
   describe('when component unMount', () => {
+    it('should unregister after shouldUnregister changes to true', async () => {
+      let output: unknown;
+
+      const Items = ({
+        control,
+        shouldUnregister,
+      }: {
+        control: Control<{ items: { name: string }[] }>;
+        shouldUnregister: boolean;
+      }) => {
+        useFieldArray({ control, name: 'items', shouldUnregister });
+        return null;
+      };
+
+      const App = ({
+        show = true,
+        shouldUnregister = true,
+      }: {
+        show?: boolean;
+        shouldUnregister?: boolean;
+      }) => {
+        const { control, handleSubmit } = useForm({
+          defaultValues: { items: [{ name: 'a' }] },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => (output = data))}>
+            {show && (
+              <Items control={control} shouldUnregister={shouldUnregister} />
+            )}
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App shouldUnregister={false} />);
+      rerender(<App />);
+      rerender(<App show={false} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(output).toEqual({}));
+    });
+
     it('keep field array values', async () => {
       let getValues: any;
       const Component = () => {
