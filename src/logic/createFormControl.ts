@@ -2414,6 +2414,11 @@ export function createFormControl<
             ) {
               fieldRef.checked = true;
             }
+            if (isRadioInput(fieldRef) && live(fieldRef) && !refs.every(live)) {
+              // A removed radio stays checked and would win over a new pick
+              field._f.refs = refs.filter(live);
+              _setValid();
+            }
             return;
           }
 
