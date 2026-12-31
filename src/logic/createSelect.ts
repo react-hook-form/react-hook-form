@@ -213,15 +213,44 @@ export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
       ? names.map((name) => resolveName(scope, name))
       : resolveName(scope, names as string)) as T;
 
+const moveError = (value: unknown, entries: Entries) => {
+  if (!isObject<Record<string, unknown>>(value)) {
+    return value;
+  }
+
+  const result = move(value, entries);
+
+  if (isString(value.type) || isString(value.message) || has(value, 'ref')) {
+    const error = { ...result };
+
+    for (const key of ['type', 'message', 'types', 'ref', 'root']) {
+      if (has(value, key)) {
+        error[key] = value[key];
+      }
+    }
+
+    return error;
+  }
+
+  return result;
+};
+
 export const pick = (scope: Scope, value: unknown, isError = false) => {
   const scopedValue = scope.path ? get(value, scope.path) : value;
 
-  if (isError && scope.isItem && isObject(scopedValue)) {
-    const errors: Record<string, unknown> = { ...scopedValue };
+  if (isError && scope.entries && !isUndefined(scopedValue)) {
+    if (!scope.isItem) {
+      return moveError(scopedValue, scope.entries);
+    }
+
+    const errors: Record<string, unknown> = Object.assign(
+      Array.isArray(scopedValue) ? new Array(scopedValue.length) : {},
+      scopedValue,
+    );
 
     for (const key of Object.keys(errors)) {
       if (/^\d+$/.test(key)) {
-        errors[key] = move(errors[key], scope.entries!);
+        errors[key] = moveError(errors[key], scope.entries);
       }
     }
 
