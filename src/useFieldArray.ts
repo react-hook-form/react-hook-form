@@ -40,6 +40,7 @@ import type {
   InternalFieldName,
   SelectionLeafFieldArrayProps,
   SelectionLeafFieldArrayReturn,
+  SelectionLeafGuard,
   UseFieldArrayProps,
   UseFieldArrayReturn,
 } from './types';
@@ -50,7 +51,7 @@ import { useScope } from './useScope';
 
 /** Field array for an array selection, `name` is optional. */
 export function useFieldArray<T, TKeyName extends string = 'id'>(
-  props: SelectionLeafFieldArrayProps<T, TKeyName>,
+  props: SelectionLeafFieldArrayProps<T, TKeyName> & SelectionLeafGuard<T>,
 ): SelectionLeafFieldArrayReturn<T, TKeyName>;
 /**
  * Hook for dynamic field arrays. Provides `fields` and mutation methods:
@@ -623,6 +624,7 @@ export function useFieldArray<
     };
 
     if (!disabled) {
+      control._state.fieldArrayOwners.set(name, owner);
       updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);

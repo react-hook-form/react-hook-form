@@ -10,6 +10,7 @@ import type {
   UseFormSelect,
 } from '../types';
 import cloneObject from '../utils/cloneObject';
+import convertToArrayPayload from '../utils/convertToArrayPayload';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import has from '../utils/has';
@@ -151,9 +152,13 @@ export const mapItems = (
     found < 0 || (matches[index] = claim(found));
   });
 
+  const isEdited =
+    rows.length === value.length &&
+    matches.some((row, index) => !row && !rows[index]);
+
   return Object.assign(
     value.map((item, index) => {
-      const row = matches[index] || claim(index);
+      const row = isEdited ? base[index] : matches[index] || claim(index);
 
       return isUndefined(item) && !row
         ? item
@@ -205,6 +210,12 @@ const getScopeNames = ({ path, entries, isItem }: Scope) =>
 
 const matchesScope = (names: Names, name?: string, relative?: string) =>
   !isUndefined(relative) || shouldSubscribeByName(names, name, true);
+
+const matchesNames = (names: Names, name = '') =>
+  shouldSubscribeByName(names, name, true) ||
+  convertToArrayPayload(names).some(
+    (fieldName) => !isUndefined(stripName(fieldName as string, name)),
+  );
 
 export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
   (isUndefined(names)
@@ -646,7 +657,9 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           callback: (data) => {
             const scoped = scopeFormState(data, scope, control);
 
-            matchesScope(names, data.name, scoped.name) &&
+            (props.name
+              ? matchesNames(names, data.name)
+              : matchesScope(names, data.name, scoped.name)) &&
               props.callback(scoped);
           },
         });

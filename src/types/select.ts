@@ -61,6 +61,8 @@ export type SelectionValues<T> =
     ? SelectionLeafValues<T>
     : Extract<NonNullable<T>, FieldValues>;
 
+export type SelectionLeafGuard<T> = unknown extends T ? never : unknown;
+
 export type SelectionLeafName<T> = Extract<
   '',
   FieldPath<SelectionLeafValues<T>>

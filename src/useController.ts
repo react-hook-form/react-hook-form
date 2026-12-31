@@ -25,6 +25,7 @@ import type {
   Ref,
   SelectionLeafControllerProps,
   SelectionLeafControllerReturn,
+  SelectionLeafGuard,
   UseControllerProps,
   UseControllerReturn,
 } from './types';
@@ -36,7 +37,7 @@ import { useWatch } from './useWatch';
 
 /** Controller for a leaf selection, `name` is optional. */
 export function useController<T>(
-  props: SelectionLeafControllerProps<T>,
+  props: SelectionLeafControllerProps<T> & SelectionLeafGuard<T>,
 ): SelectionLeafControllerReturn<T>;
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.

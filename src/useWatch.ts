@@ -13,6 +13,7 @@ import type {
   FieldValues,
   InternalFieldName,
   SelectionLeafControl,
+  SelectionLeafGuard,
   UseWatchProps,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
@@ -21,23 +22,27 @@ import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
 /** Subscribe to the value of a leaf selection. */
-export function useWatch<T>(props: {
-  control: SelectionLeafControl<T>;
-  name?: '';
-  defaultValue?: T;
-  disabled?: boolean;
-  exact?: boolean;
-  compute?: undefined;
-}): T;
+export function useWatch<T>(
+  props: {
+    control: SelectionLeafControl<T>;
+    name?: '';
+    defaultValue?: T;
+    disabled?: boolean;
+    exact?: boolean;
+    compute?: undefined;
+  } & SelectionLeafGuard<T>,
+): T;
 /** Subscribe to the computed value of a leaf selection. */
-export function useWatch<T, TComputeValue>(props: {
-  control: SelectionLeafControl<T>;
-  name?: '';
-  defaultValue?: T;
-  disabled?: boolean;
-  exact?: boolean;
-  compute: (value: T) => TComputeValue;
-}): TComputeValue;
+export function useWatch<T, TComputeValue>(
+  props: {
+    control: SelectionLeafControl<T>;
+    name?: '';
+    defaultValue?: T;
+    disabled?: boolean;
+    exact?: boolean;
+    compute: (value: T) => TComputeValue;
+  } & SelectionLeafGuard<T>,
+): TComputeValue;
 /** Watches the entire form; re-renders when any value changes. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
@@ -168,6 +173,7 @@ export function useWatch<TFieldValues extends FieldValues>(
 
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
+  const _prevScope = React.useRef(scope);
 
   _compute.current =
     scope &&
@@ -253,10 +259,12 @@ export function useWatch<TFieldValues extends FieldValues>(
   useIsomorphicLayoutEffect(() => {
     if (
       _prevControl.current !== control ||
+      _prevScope.current !== scope ||
       !deepEqual(_prevName.current, name)
     ) {
       _prevControl.current = control;
       _prevName.current = name;
+      _prevScope.current = scope;
       _refreshValue.current();
     } else {
       resyncIfNeeded(
@@ -289,7 +297,7 @@ export function useWatch<TFieldValues extends FieldValues>(
           : _getCurrentOutput.current(),
       );
     };
-  }, [control, exact, name, disabled, resyncIfNeeded, snapshot]);
+  }, [control, exact, name, disabled, scope, resyncIfNeeded, snapshot]);
 
   React.useEffect(() => control._removeUnmounted());
 
@@ -298,7 +306,8 @@ export function useWatch<TFieldValues extends FieldValues>(
   // immediately on the same render.
 
   // Optimize: Check control reference first before expensive deepEqual
-  const controlChanged = _prevControl.current !== control;
+  const controlChanged =
+    _prevControl.current !== control || _prevScope.current !== scope;
   const prevName = _prevName.current;
   const nameChanged = React.useMemo(
     () => !controlChanged && !deepEqual(prevName, name),

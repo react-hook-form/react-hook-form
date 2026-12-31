@@ -10,7 +10,11 @@ import type {
   FieldValues,
   UseFormReturn,
 } from '../types';
+import { useController } from '../useController';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
+import { useFormState } from '../useFormState';
+import { useWatch } from '../useWatch';
 
 import type { Equal, Expect } from './__fixtures__';
 
@@ -105,5 +109,28 @@ type PreviousFieldArray = <
 
     rest.getValues;
     select;
+  }
+}
+
+/** {@link SelectionLeafGuard} */ {
+  /** it should not match the leaf overloads when control or props is any */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const control: any = {};
+    const props: any = {};
+
+    useFormState({ control }).errors.test;
+    useFormState(props).errors.test;
+    useWatch({ control }).test;
+    useWatch({ control, compute: (values) => values.test });
+    useController(props).field.value.test;
+    useController(props).formState.errors.test;
+    useFieldArray(props).append({ test: '' });
+    React.createElement(Controller, {
+      ...props,
+      render: ({ field, formState }) => {
+        formState.errors.test;
+        return React.createElement('input', field);
+      },
+    });
   }
 }

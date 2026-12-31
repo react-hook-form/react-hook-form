@@ -5,12 +5,13 @@ import type {
   FieldPath,
   FieldValues,
   SelectionLeafControllerRenderProps,
+  SelectionLeafGuard,
 } from './types';
 import { useController } from './useController';
 
 /** Controller for a leaf selection, `name` is optional. */
 export function Controller<T>(
-  props: SelectionLeafControllerRenderProps<T>,
+  props: SelectionLeafControllerRenderProps<T> & SelectionLeafGuard<T>,
 ): React.ReactElement;
 /**
  * Component wrapper around `useController` for controlled inputs.

@@ -8,6 +8,7 @@ import type {
   FormState,
   SelectionLeafControl,
   SelectionLeafFormState,
+  SelectionLeafGuard,
   UseFormStateProps,
   UseFormStateReturn,
 } from './types';
@@ -17,12 +18,14 @@ import { cloneFormState, useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
 /** Form state of a leaf selection. */
-export function useFormState<T>(props: {
-  control: SelectionLeafControl<T>;
-  name?: '';
-  disabled?: boolean;
-  exact?: boolean;
-}): SelectionLeafFormState<T>;
+export function useFormState<T>(
+  props: {
+    control: SelectionLeafControl<T>;
+    name?: '';
+    disabled?: boolean;
+    exact?: boolean;
+  } & SelectionLeafGuard<T>,
+): SelectionLeafFormState<T>;
 /**
  * Subscribes to form state with re-renders isolated to this hook.
  * Optionally scope to specific field names to minimize re-render surface.

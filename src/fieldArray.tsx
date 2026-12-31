@@ -6,6 +6,7 @@ import type {
   FieldArrayProps,
   FieldValues,
   SelectionLeafFieldArrayRenderProps,
+  SelectionLeafGuard,
 } from './types';
 import { useFieldArray } from './useFieldArray';
 
@@ -17,7 +18,8 @@ type FieldArray<
 
 /** Field array for an array selection, `name` is optional. */
 function FieldArray<T, TKeyName extends string = 'id'>(
-  props: SelectionLeafFieldArrayRenderProps<T, TKeyName>,
+  props: SelectionLeafFieldArrayRenderProps<T, TKeyName> &
+    SelectionLeafGuard<T>,
 ): React.ReactElement;
 /**
  * Component based on `useFieldArray` hook to work with controlled component.
