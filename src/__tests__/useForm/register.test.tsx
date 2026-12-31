@@ -106,6 +106,29 @@ describe('register', () => {
     );
   });
 
+  it('accept a required multiple select when the first selected option has an empty value', async () => {
+    let methods: UseFormReturn<{ choices: string[] }>;
+    const Component = () => {
+      methods = useForm({ defaultValues: { choices: [] as string[] } });
+      return (
+        <select multiple {...methods.register('choices', { required: true })}>
+          <option value="">Unassigned</option>
+          <option value="team">Team</option>
+        </select>
+      );
+    };
+
+    render(<Component />);
+    const select = screen.getByRole('listbox') as HTMLSelectElement;
+    for (const option of select.options) option.selected = true;
+    fireEvent.change(select);
+
+    expect(methods!.getValues('choices')).toEqual(['', 'team']);
+    await act(async () => {
+      expect(await methods.trigger('choices')).toBe(true);
+    });
+  });
+
   it('fail required validation when only disabled multiple-select options remain selected', async () => {
     let methods: UseFormReturn<{ choices: string[] }>;
     const Component = () => {
