@@ -137,8 +137,13 @@ export const mapItems = (
     rows[index] = undefined;
     return row;
   };
+  const selectedValue = (item: unknown, path: string) =>
+    path ? get(Array.isArray(item) ? { ...item } : item, path) : item;
   const isMatch = (row: unknown, item: unknown) =>
-    !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
+    !isUndefined(row) &&
+    scope.entries!.every(([key, target]) =>
+      deepEqual(selectedValue(row, target), selectedValue(item, key)),
+    );
   const matches = value.map((item, index) =>
     isMatch(rows[index], item) ? claim(index) : undefined,
   );
