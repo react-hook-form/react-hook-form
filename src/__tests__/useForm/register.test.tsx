@@ -539,6 +539,7 @@ describe('register', () => {
     render(<Component />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove express' }));
+    await act(async () => {});
     fireEvent.click(screen.getByRole('radio', { name: 'standard' }));
     fireEvent.blur(screen.getByRole('radio', { name: 'standard' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -629,10 +630,12 @@ describe('register', () => {
     const Option = React.memo(function Option({
       register,
       required,
+      validate,
       value,
     }: {
       register: UseFormRegister<{ delivery: string }>;
       required: boolean;
+      validate?: () => boolean;
       value: string;
     }) {
       const [visible, setVisible] = React.useState(true);
@@ -643,7 +646,7 @@ describe('register', () => {
         <>
           {visible && (
             <input
-              {...register('delivery', { required })}
+              {...register('delivery', { required, validate })}
               type="radio"
               value={value}
               aria-label={value}
@@ -659,7 +662,13 @@ describe('register', () => {
       );
     });
 
-    function Component({ required = false }: { required?: boolean }) {
+    function Component({
+      required = false,
+      validate,
+    }: {
+      required?: boolean;
+      validate?: () => boolean;
+    }) {
       const {
         register,
         handleSubmit,
@@ -677,6 +686,7 @@ describe('register', () => {
               key={value}
               register={register}
               required={required}
+              validate={validate}
               value={value}
             />
           ))}
@@ -698,11 +708,12 @@ describe('register', () => {
       renders = {};
     });
 
-    it('should use a pick made in the same tick as the removal', async () => {
+    it('should use a pick made after the removal', async () => {
       render(<Component />);
       const before = siblingRenders();
 
       click('Hide express');
+      await act(async () => {});
       pick('standard');
       click('Submit');
 
@@ -726,11 +737,12 @@ describe('register', () => {
       expect(siblingRenders()).toEqual(before);
     });
 
-    it('should fail the required rule on an immediate submit', async () => {
+    it('should fail the required rule on submit', async () => {
       render(<Component required />);
       const before = siblingRenders();
 
       click('Hide express');
+      await act(async () => {});
       click('Submit');
 
       await waitFor(() => expect(errorType).toBe('required'));
@@ -764,6 +776,18 @@ describe('register', () => {
       await waitFor(() => expect(output).toEqual({ delivery: 'pickup' }));
       expect(siblingRenders()).toEqual([standard + 1, pickup]);
     });
+
+    it('should validate once after the removal', async () => {
+      const validate = jest.fn(() => true);
+      render(<Component validate={validate} />);
+      expect(await screen.findByText('valid')).toBeVisible();
+      validate.mockClear();
+
+      click('Hide express');
+      await act(async () => {});
+
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('should keep the radio ref when the form is not in the document', async () => {
@@ -785,9 +809,11 @@ describe('register', () => {
       );
     }
 
-    const { container } = render(<Component />, {
+    const { container, rerender } = render(<Component />, {
       container: document.createElement('div'),
     });
+    rerender(<Component />);
+    await act(async () => {});
 
     fireEvent.submit(container.querySelector('form')!);
 

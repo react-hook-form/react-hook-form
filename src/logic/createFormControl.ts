@@ -1076,8 +1076,6 @@ export function createFormControl<
             _updateIsValidating([_f.name], true);
           }
 
-          _dropRemovedRadios(_f);
-
           const fieldError = await validateField(
             _isPendingRow(_f.name)
               ? { _f: { ..._f, _c: true } }
@@ -1144,22 +1142,6 @@ export function createFormControl<
     }
 
     return context.valid;
-  };
-
-  const _dropRemovedRadios = (_f?: Field['_f']) => {
-    if (
-      _f &&
-      _f.refs &&
-      isRadioInput(_f.ref) &&
-      _f.refs.some(live) &&
-      !_f.refs.every(live)
-    ) {
-      // A removed radio stays checked and would win over a new pick. Its
-      // ref(null) also marked the whole group as unmounted
-      _f.refs = _f.refs.filter(live);
-      _f.mount = true;
-      Promise.resolve().then(() => _setValid());
-    }
   };
 
   const _removeUnmounted = () => {
@@ -1662,7 +1644,6 @@ export function createFormControl<
     };
 
     if (field) {
-      _dropRemovedRadios(field._f);
       _state.keepIsValid = false;
       let error;
       let isValid;
@@ -2462,12 +2443,24 @@ export function createFormControl<
           field = get<FieldRefs, Field>(_fields, name, {});
 
           if (field._f) {
-            // The radio is still connected here, so check after the commit
+            // A removed radio stays checked and would win over a new pick. It is
+            // still connected here, so drop it after the commit
             field._f.mount &&
               isRadioInput(field._f.ref) &&
-              Promise.resolve().then(() =>
-                _dropRemovedRadios(get<FieldRefs, Field>(_fields, name, {})._f),
-              );
+              Promise.resolve().then(() => {
+                const { _f } = get<FieldRefs, Field>(_fields, name, {});
+
+                if (
+                  _f &&
+                  _f.refs &&
+                  _f.refs.some(live) &&
+                  !_f.refs.every(live)
+                ) {
+                  _f.refs = _f.refs.filter(live);
+                  _f.mount = true;
+                  _setValid();
+                }
+              });
             field._f.mount = false;
           }
 
