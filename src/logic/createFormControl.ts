@@ -1252,13 +1252,16 @@ export function createFormControl<
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
+    let storedValue: unknown = value;
 
     if (field) {
       const fieldReference = field._f;
 
       if (fieldReference) {
-        !fieldReference.disabled &&
-          set(_formValues, name, getFieldValueAs(value, fieldReference));
+        if (!fieldReference.disabled) {
+          storedValue = getFieldValueAs(value, fieldReference);
+          set(_formValues, name, storedValue);
+        }
 
         _options.shouldUseNativeValidation &&
           !options.shouldValidate &&
@@ -1324,14 +1327,7 @@ export function createFormControl<
     (options.shouldDirty || options.shouldTouch) &&
       updateTouchAndDirty(
         name,
-        field &&
-          field._f &&
-          !field._f.disabled &&
-          (field._f.valueAsNumber ||
-            field._f.valueAsDate ||
-            field._f.setValueAs)
-          ? getFieldValueAs(value, field._f)
-          : value,
+        storedValue,
         options.shouldTouch,
         options.shouldDirty,
         !skipRender,
