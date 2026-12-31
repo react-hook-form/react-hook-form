@@ -16,8 +16,8 @@ import isCheckBoxInput from '../utils/isCheckBoxInput';
 import isDateObject from '../utils/isDateObject';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
-import isFileLike from '../utils/isFileLike';
 import isFileList from '../utils/isFileList';
+import isFileValue from '../utils/isFileValue';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
 import isMultipleSelect from '../utils/isMultipleSelect';
@@ -85,11 +85,7 @@ export default async <T extends FieldValues>(
   const isCheckBox = !_c && isCheckBoxInput(ref);
   const isRadioOrCheckbox = isRadio || isCheckBox;
   // `setValue` can't fill a file input, so its own value stays empty
-  const hasSetFiles =
-    isFileInput(ref) &&
-    (Array.isArray(inputValue) ||
-      isFileList(inputValue) ||
-      isFileLike(inputValue));
+  const hasSetFiles = isFileInput(ref) && isFileValue(inputValue);
   const isEmpty =
     ((valueAsNumber || isFileInput(ref)) &&
       isUndefined(ref.value) &&

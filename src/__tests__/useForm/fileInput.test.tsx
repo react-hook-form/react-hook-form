@@ -26,6 +26,7 @@ describe('file input with files from setValue', () => {
 
   const App = ({ defaultValue }: { defaultValue?: unknown }) => {
     methods = useForm<FormValues>({ defaultValues: { files: defaultValue } });
+    methods.formState.isValid;
 
     return (
       <form
@@ -90,6 +91,10 @@ describe('file input with files from setValue', () => {
     ['an empty FileList', createFileList()],
     ['an empty array', []],
     ['an object without files', {}],
+    ['an array with null', [null]],
+    ['an array with an object', [{}]],
+    ['an array with a file name', ['a.txt']],
+    ['an array with a file and null', [file, null]],
   ])('should fail the required rule with %s', async (_, value) => {
     render(<App defaultValue={value} />);
 
@@ -97,6 +102,37 @@ describe('file input with files from setValue', () => {
 
     expect(onValid).not.toHaveBeenCalled();
     expect(onInvalid.mock.calls[0][0].files.type).toBe('required');
+  });
+
+  it.each([
+    ['an array of files', [file], true],
+    ['an array with null', [null], false],
+    ['an array with an object', [{}], false],
+    ['an array with a file and null', [file, null], false],
+  ])('should set isValid for %s from setValue', async (_, value, expected) => {
+    render(<App />);
+
+    await act(async () =>
+      methods.setValue('files', value, { shouldValidate: true }),
+    );
+
+    expect(methods.formState.isValid).toBe(expected);
+  });
+
+  it.each([
+    ['an object', {}],
+    ['a number', 1],
+    ['an array with an object', [{}]],
+    ['an array with a file and an object', [file, {}]],
+  ])('should not keep %s when the input is blurred', async (_, value) => {
+    render(<App />);
+
+    act(() => methods.setValue('files', value));
+    await act(async () => {
+      fireEvent.blur(screen.getByLabelText('files'));
+    });
+
+    expect(methods.getValues('files')).not.toEqual(value);
   });
 
   it('should fail the required rule after the files are removed', async () => {
