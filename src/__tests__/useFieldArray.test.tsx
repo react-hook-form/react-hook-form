@@ -7,6 +7,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import { Controller } from '../controller';
@@ -14,9 +15,11 @@ import type {
   Control,
   FieldValues,
   KeepStateOptions,
+  ResolverOptions,
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
+  UseFieldArrayReturn,
   UseFormRegister,
   UseFormReturn,
 } from '../types';
@@ -25,6 +28,7 @@ import { useFieldArray } from '../useFieldArray';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+import get from '../utils/get';
 import noop from '../utils/noop';
 
 let mockId = 0;
@@ -275,6 +279,30 @@ describe('useFieldArray', () => {
         { key: '0', value: { test: '1' } },
         { key: '1', value: { test: '2' } },
       ]);
+    });
+
+    it('only generates initial ids once across unrelated renders', () => {
+      const { result, rerender } = renderHook(() => {
+        const { control } = useForm({
+          defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+        });
+        return useFieldArray({ control, name: 'test' });
+      });
+
+      const fields = result.current.fields;
+      rerender();
+
+      expect(result.current.fields).toBe(fields);
+      expect(mockId).toBe(2);
+
+      act(() => result.current.append({ value: 'c' }));
+
+      expect(result.current.fields.map(({ key }) => key)).toEqual([
+        '0',
+        '1',
+        '2',
+      ]);
+      expect(mockId).toBe(3);
     });
 
     it('populate values into fields instead of defaultValues', () => {
@@ -1259,6 +1287,130 @@ describe('useFieldArray', () => {
       );
     });
 
+    it.each(['append', 'remove'] as const)(
+      'keep the root error under root after %s when a row also has an error',
+      async (action) => {
+        type FormValues = {
+          test: { value: string }[];
+        };
+
+        let resolverFields: ResolverOptions<FormValues>['fields'] = {};
+        let resolverNames: ResolverOptions<FormValues>['names'] = [];
+
+        const { result } = renderHook(() => {
+          const { control, register, handleSubmit, formState } =
+            useForm<FormValues>({
+              defaultValues: { test: [{ value: '' }, { value: '' }] },
+              resolver: async (data, _context, { names = [], fields }) => {
+                resolverFields = fields;
+                resolverNames = names;
+                const rowErrors = Object.fromEntries(
+                  data.test.map((_, index) => [
+                    index,
+                    { value: { type: 'min', message: 'Too short' } },
+                  ]),
+                );
+                const rootError = { type: 'min', message: 'Not enough items' };
+
+                return {
+                  values: {},
+                  errors: {
+                    test: names.some((name) => name.startsWith('test.'))
+                      ? { ...rowErrors, root: rootError }
+                      : { ...rowErrors, ...rootError },
+                  } as ResolverResult<FormValues>['errors'],
+                };
+              },
+            });
+          const { fields, append, remove } = useFieldArray({
+            control,
+            name: 'test',
+          });
+          fields.forEach((_, index) => register(`test.${index}.value`));
+
+          return { append, remove, handleSubmit, errors: formState.errors };
+        });
+
+        await act(async () => {
+          await result.current.handleSubmit(noop)();
+        });
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+
+        await act(async () => {
+          action === 'append'
+            ? result.current.append({ value: '' })
+            : result.current.remove(0);
+        });
+
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+        expect(result.current.errors.test?.[0]?.value?.message).toBe(
+          'Too short',
+        );
+        expect(get(resolverFields, 'test.0.value')?.name).toBe('test.0.value');
+        expect(resolverNames).toEqual(
+          action === 'append'
+            ? ['test', 'test.0.value', 'test.1.value', 'test.2.value']
+            : ['test', 'test.0.value'],
+        );
+      },
+    );
+
+    it('clear resolver row errors after remove when only a root error remains', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const { control, register, handleSubmit, formState } =
+          useForm<FormValues>({
+            defaultValues: { test: [{ value: 'a' }, { value: 'a' }] },
+            resolver: async (data) => {
+              if (data.test.length < 2) {
+                return {
+                  values: {},
+                  errors: {
+                    test: { type: 'min', message: 'Add at least 2' },
+                  },
+                };
+              }
+
+              return {
+                values: {},
+                errors: {
+                  test: data.test.map(() => ({
+                    value: { type: 'validate', message: 'Duplicate' },
+                  })),
+                },
+              };
+            },
+          });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'test',
+        });
+        fields.forEach((_, index) => register(`test.${index}.value`));
+
+        return { remove, handleSubmit, errors: formState.errors };
+      });
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+      });
+      expect(result.current.errors.test?.[0]?.value?.message).toBe('Duplicate');
+      expect(result.current.errors.test?.[1]?.value?.message).toBe('Duplicate');
+
+      await act(async () => {
+        result.current.remove(0);
+      });
+
+      expect(result.current.errors.test?.root?.message).toBe('Add at least 2');
+      expect(result.current.errors.test?.[0]).toBeUndefined();
+    });
+
     describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];
@@ -1592,7 +1744,7 @@ describe('useFieldArray', () => {
           return (
             <form>
               {fields.map((item, i) => (
-                <div key={item.id}>
+                <div key={item.key}>
                   <input {...register(`test.${i}.value` as const)} />
                   {errors.test?.[i]?.value && (
                     <span>{errors.test[i]?.value?.message}</span>
@@ -1686,7 +1838,7 @@ describe('useFieldArray', () => {
         return (
           <form>
             {fields.map((item, i) => (
-              <div key={item.id}>
+              <div key={item.key}>
                 <input {...register(`test.${i}.value` as const)} />
                 {errors.test?.[i]?.value && (
                   <span>{errors.test[i]?.value?.message}</span>
@@ -1787,6 +1939,50 @@ describe('useFieldArray', () => {
   });
 
   describe('when component unMount', () => {
+    it('should unregister after shouldUnregister changes to true', async () => {
+      let output: unknown;
+
+      const Items = ({
+        control,
+        shouldUnregister,
+      }: {
+        control: Control<{ items: { name: string }[] }>;
+        shouldUnregister: boolean;
+      }) => {
+        useFieldArray({ control, name: 'items', shouldUnregister });
+        return null;
+      };
+
+      const App = ({
+        show = true,
+        shouldUnregister = true,
+      }: {
+        show?: boolean;
+        shouldUnregister?: boolean;
+      }) => {
+        const { control, handleSubmit } = useForm({
+          defaultValues: { items: [{ name: 'a' }] },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => (output = data))}>
+            {show && (
+              <Items control={control} shouldUnregister={shouldUnregister} />
+            )}
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App shouldUnregister={false} />);
+      rerender(<App />);
+      rerender(<App show={false} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(output).toEqual({}));
+    });
+
     it('keep field array values', async () => {
       let getValues: any;
       const Component = () => {
@@ -1876,7 +2072,7 @@ describe('useFieldArray', () => {
 
       expect(fieldsTemp).toEqual([
         { key: '0', value: { value: 'default' } },
-        { key: '2', value: { value: 'test' } },
+        { key: '1', value: { value: 'test' } },
       ]);
 
       unmount();
@@ -1884,7 +2080,7 @@ describe('useFieldArray', () => {
       expect(controlTemp._names.array).toEqual(new Set(['test']));
       expect(fieldsTemp).toEqual([
         { key: '0', value: { value: 'default' } },
-        { key: '2', value: { value: 'test' } },
+        { key: '1', value: { value: 'test' } },
       ]);
     });
 
@@ -2517,7 +2713,7 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-      expect(fieldsTemp).toEqual([{ key: '5', value: { value: 'default' } }]);
+      expect(fieldsTemp).toEqual([{ key: '2', value: { value: 'default' } }]);
     });
 
     it('only notify a useWatch subscriber once when reset is called', () => {
@@ -2591,7 +2787,7 @@ describe('useFieldArray', () => {
       });
 
       expect(result.current.fields).toEqual([
-        { key: '5', value: { value: 'default' } },
+        { key: '2', value: { value: 'default' } },
       ]);
 
       act(() => {
@@ -2601,7 +2797,7 @@ describe('useFieldArray', () => {
       });
 
       expect(result.current.fields).toEqual([
-        { key: '7', value: { value: 'data' } },
+        { key: '3', value: { value: 'data' } },
       ]);
     });
 
@@ -2743,6 +2939,223 @@ describe('useFieldArray', () => {
         expect(result.current.fields[0].key).not.toBe(oldKey);
       },
     );
+
+    it.each([
+      ['setValue', 'null'],
+      ['setValue', 'an object without the array'],
+      ['setValues', 'null'],
+    ])(
+      'clear the displayed rows when %s sets the parent of a field array to %s',
+      async (method, parent) => {
+        let methods: UseFormReturn<{
+          group: { title: string; items?: { name: string }[] } | null;
+        }>;
+
+        const App = () => {
+          methods = useForm<{
+            group: { title: string; items?: { name: string }[] } | null;
+          }>({
+            defaultValues: {
+              group: { title: 'title', items: [{ name: 'old' }] },
+            },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+
+          return (
+            <form>
+              <input {...methods.register('group.title')} />
+              {fields.map((field, index) => (
+                <input
+                  key={field.key}
+                  {...methods.register(`group.items.${index}.name`)}
+                />
+              ))}
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        expect(screen.getByDisplayValue('old')).toBeVisible();
+
+        const group = parent === 'null' ? null : { title: 'new title' };
+
+        act(() => {
+          if (method === 'setValue') {
+            methods.setValue('group', group);
+          } else {
+            methods.setValues({ group });
+          }
+        });
+
+        expect(methods.getValues('group.items')).toBeUndefined();
+        await waitFor(() =>
+          expect(screen.queryByDisplayValue('old')).not.toBeInTheDocument(),
+        );
+      },
+    );
+
+    it('clear the rows of a nested field array that setValue drops from a row', async () => {
+      type FormValues = {
+        group: { items: { name: string; tags?: { value: string }[] }[] };
+      };
+      let methods: UseFormReturn<FormValues>;
+
+      const Tags = () => {
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items.0.tags',
+        });
+
+        return <p>tags: {fields.length}</p>;
+      };
+
+      const App = () => {
+        methods = useForm<FormValues>({
+          defaultValues: {
+            group: { items: [{ name: 'item', tags: [{ value: 'tag' }] }] },
+          },
+        });
+
+        return <Tags />;
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('tags: 1')).toBeVisible();
+
+      act(() => methods.setValue('group', { items: [{ name: 'item' }] }));
+
+      expect(await screen.findByText('tags: 0')).toBeVisible();
+    });
+
+    it.each(['setValue', 'setValues'])(
+      'clear the rows of a nested field array when %s replaces the rows of its registered parent',
+      (method) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            items: { name: string; tags?: { value: string }[] }[];
+          }>({
+            defaultValues: {
+              items: [{ name: 'old', tags: [{ value: 'tag' }] }],
+            },
+          });
+          const { control } = methods;
+          const items = useFieldArray({ control, name: 'items' });
+          const tags = useFieldArray({ control, name: 'items.0.tags' });
+
+          return { ...methods, items, tags };
+        });
+
+        expect(result.current.tags.fields).toHaveLength(1);
+
+        act(() => {
+          if (method === 'setValue') {
+            result.current.setValue('items', [{ name: 'new' }]);
+          } else {
+            result.current.setValues({ items: [{ name: 'new' }] });
+          }
+        });
+
+        expect(result.current.items.fields).toEqual([
+          { key: expect.any(String), value: { name: 'new' } },
+        ]);
+        expect(result.current.tags.fields).toEqual([]);
+      },
+    );
+
+    it('not notify a field array that was already absent when setValues updates another field', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          group: { items?: { name: string }[] };
+        }>({
+          defaultValues: { title: '', group: {} },
+        });
+        const { fields } = useFieldArray({
+          control: methods.control,
+          name: 'group.items',
+        });
+
+        return { ...methods, fields };
+      });
+
+      act(() => result.current.setValue('group', {}));
+
+      expect(result.current.getValues('group.items')).toBeUndefined();
+
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValues({ title: 'new', group: {} }));
+
+      expect(result.current.getValues('title')).toBe('new');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it.each([null, undefined])(
+      'notify a field array once when setValue sets it to %s through its parent',
+      (items) => {
+        const { result } = renderHook(() => {
+          const methods = useForm<{
+            group: { items?: { name: string }[] | null };
+          }>({
+            defaultValues: { group: { items: [{ name: 'old' }] } },
+          });
+          const { fields } = useFieldArray({
+            control: methods.control,
+            name: 'group.items',
+          });
+          methods.register('group.items.0.name');
+
+          return { ...methods, fields };
+        });
+        const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+        act(() => result.current.setValue('group', { items }));
+
+        expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+          'group.items',
+        ]);
+        expect(result.current.fields).toEqual([]);
+      },
+    );
+
+    it('only notify the field arrays that setValue removes', () => {
+      const { result } = renderHook(() => {
+        const methods = useForm<{
+          title: string;
+          first: { items: { name: string }[] } | null;
+          second: { items: { name: string }[] };
+        }>({
+          defaultValues: {
+            title: '',
+            first: { items: [{ name: 'a' }] },
+            second: { items: [{ name: 'b' }] },
+          },
+        });
+        const { control } = methods;
+        const first = useFieldArray({ control, name: 'first.items' });
+        const second = useFieldArray({ control, name: 'second.items' });
+
+        return { ...methods, first, second };
+      });
+      const next = jest.spyOn(result.current.control._subjects.array, 'next');
+
+      act(() => result.current.setValue('title', 'new'));
+
+      expect(next).not.toHaveBeenCalled();
+
+      act(() => result.current.setValue('first', null));
+
+      expect(next.mock.calls.map(([{ name }]) => name)).toEqual([
+        'first.items',
+      ]);
+      expect(result.current.first.fields).toEqual([]);
+      expect(result.current.second.fields).toHaveLength(1);
+    });
 
     it.each(['isDirty', 'dirtyFields'])(
       'should set name to dirtyFieldRef if array field values are different with default value when formState.%s is defined',
@@ -7220,6 +7633,91 @@ describe('useFieldArray', () => {
 });
 
 describe('useFieldArray with checkbox', () => {
+  it('keeps the value of a checkbox group with one option as an array in an appended row', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [{ tags: [] as string[] }] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.key}
+              type="checkbox"
+              value="a"
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: [] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    const checkboxes = screen.getAllByRole('checkbox');
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }, { tags: ['a'] }] });
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }, { tags: [] }] });
+  });
+
+  it('keeps the array of an appended row when its only checkbox has defaultChecked', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [] as { tags: string[] }[] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.key}
+              type="checkbox"
+              value="a"
+              defaultChecked
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: ['a'] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+  });
+
   it('correctly duplicate checkbox items with their values', async () => {
     const App = () => {
       const methods = useForm<{
@@ -7927,6 +8425,91 @@ it('propagate disabled to field objects when disabled is set', () => {
   expect(result.current.fieldArray.fields[1].value.value).toBe('b');
 });
 
+describe('useFieldArray with radio', () => {
+  type FormValues = {
+    test: { name: string; choice: string }[];
+  };
+
+  let methods: UseFieldArrayReturn<FormValues, 'test'>;
+  let getValues: UseFormReturn<FormValues>['getValues'];
+
+  const App = ({ onSubmit = noop }: { onSubmit?: () => void }) => {
+    const { register, control, handleSubmit, ...form } = useForm<FormValues>({
+      defaultValues: {
+        test: [
+          { name: 'first', choice: 'yes' },
+          { name: 'second', choice: 'no' },
+          { name: 'third', choice: 'yes' },
+        ],
+      },
+    });
+    methods = useFieldArray({ control, name: 'test' });
+    getValues = form.getValues;
+
+    return (
+      <form onSubmit={handleSubmit(onSubmit)}>
+        {methods.fields.map((field, index) => (
+          <fieldset key={field.key} aria-label={field.value.name}>
+            {['yes', 'no'].map((value) => (
+              <input
+                key={value}
+                type="radio"
+                value={value}
+                {...register(`test.${index}.choice`, { required: true })}
+              />
+            ))}
+          </fieldset>
+        ))}
+        <button>submit</button>
+      </form>
+    );
+  };
+
+  const getCheckedRadios = () =>
+    screen.getAllByRole('group').map((group) => ({
+      name: group.getAttribute('aria-label'),
+      choice: within(group)
+        .getAllByRole<HTMLInputElement>('radio')
+        .find((radio) => radio.checked)?.value,
+    }));
+
+  it.each<[string, () => void]>([
+    ['swap', () => methods.swap(0, 1)],
+    ['move', () => methods.move(0, 2)],
+    ['prepend', () => methods.prepend({ name: 'new', choice: 'no' })],
+    ['insert', () => methods.insert(1, { name: 'new', choice: 'no' })],
+  ])('should keep the radio of every row checked after %s', (_, action) => {
+    render(<App />);
+
+    act(action);
+
+    expect(getCheckedRadios()).toEqual(getValues('test'));
+  });
+
+  it('should submit the radio values of swapped rows', async () => {
+    const onSubmit = jest.fn();
+
+    render(<App onSubmit={onSubmit} />);
+
+    act(() => methods.swap(0, 1));
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        {
+          test: [
+            { name: 'second', choice: 'no' },
+            { name: 'first', choice: 'yes' },
+            { name: 'third', choice: 'yes' },
+          ],
+        },
+        expect.anything(),
+      ),
+    );
+  });
+});
+
 describe('useFieldArray with Activity', () => {
   type FormValues = { test: { value: string }[] };
 
@@ -8152,4 +8735,161 @@ it('should not add an array row when a frozen controlled row re-renders after re
   fireEvent.click(screen.getByText('append'));
 
   expect(screen.getAllByRole('textbox')).toHaveLength(1);
+});
+
+describe('nested field array with shouldUnregister when the parent rows are replaced', () => {
+  type FormValues = {
+    orders: { items: { id: number; sku: string }[] }[];
+  };
+
+  let methods: UseFormReturn<FormValues>;
+  let isDirty: boolean;
+
+  function Items({ index }: { index: number }) {
+    const { fields } = useFieldArray({
+      control: methods.control,
+      name: `orders.${index}.items`,
+    });
+
+    return fields.map((field, itemIndex) => (
+      <input
+        key={field.key}
+        {...methods.register(`orders.${index}.items.${itemIndex}.sku`)}
+      />
+    ));
+  }
+
+  function App() {
+    methods = useForm<FormValues>({
+      shouldUnregister: true,
+      defaultValues: { orders: [{ items: [{ id: 1, sku: 'a' }] }] },
+    });
+    isDirty = methods.formState.isDirty;
+    const { fields } = useFieldArray({
+      control: methods.control,
+      name: 'orders',
+    });
+
+    return fields.map((field, index) => (
+      <Items key={field.key} index={index} />
+    ));
+  }
+
+  it('should keep the values set with setValue', () => {
+    render(<App />);
+
+    const orders = [
+      {
+        items: [
+          { id: 2, sku: 'b' },
+          { id: 3, sku: 'c' },
+        ],
+      },
+    ];
+
+    act(() => methods.setValue('orders', orders));
+
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('textbox')
+        .map(({ value }) => value),
+    ).toEqual(['b', 'c']);
+    expect(methods.getValues()).toEqual({ orders });
+  });
+
+  it('should not be dirty after resetField', () => {
+    render(<App />);
+
+    act(() => methods.resetField('orders'));
+
+    expect(isDirty).toBe(false);
+    expect(methods.getValues()).toEqual({
+      orders: [{ items: [{ id: 1, sku: 'a' }] }],
+    });
+  });
+
+  it('should still unregister the nested field array of a removed row', () => {
+    render(<App />);
+
+    act(() => methods.setValue('orders', []));
+
+    expect(methods.getValues()).toEqual({ orders: [] });
+    expect(methods.control._names.array.has('orders.0.items')).toBe(false);
+  });
+
+  it('should not change the default values when typing in a row with rules and shouldUnregister', async () => {
+    const App = () => {
+      const {
+        control,
+        register,
+        reset,
+        formState: { isDirty },
+      } = useForm({
+        defaultValues: { items: [{ name: 'a' }] },
+        shouldUnregister: true,
+      });
+      const { fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { maxLength: 5 },
+      });
+
+      return (
+        <>
+          {fields.map((field, index) => (
+            <input key={field.key} {...register(`items.${index}.name`)} />
+          ))}
+          <p>{isDirty ? 'dirty' : 'pristine'}</p>
+          <button onClick={() => reset()}>reset</button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'b' } });
+
+    expect(await screen.findByText('dirty')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('pristine')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('a');
+  });
+
+  it('should render the default rows when mounted after the form with shouldUnregister', () => {
+    let form: UseFormReturn<{ items: { name: string }[] }>;
+
+    const Items = () => {
+      const { fields } = useFieldArray({
+        control: form.control,
+        name: 'items',
+      });
+
+      return (
+        <>
+          {fields.map((field, index) => (
+            <input key={field.key} {...form.register(`items.${index}.name`)} />
+          ))}
+        </>
+      );
+    };
+    const App = ({ show }: { show: boolean }) => {
+      form = useForm({
+        shouldUnregister: true,
+        defaultValues: { items: [{ name: 'a' }, { name: 'b' }] },
+      });
+
+      return show ? <Items /> : null;
+    };
+
+    const { rerender } = render(<App show={false} />);
+    rerender(<App show />);
+
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('textbox')
+        .map(({ value }) => value),
+    ).toEqual(['a', 'b']);
+  });
 });

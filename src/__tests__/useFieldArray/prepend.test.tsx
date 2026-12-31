@@ -71,16 +71,16 @@ describe('prepend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'prepend' }));
 
     expect(currentFields).toEqual([
-      { key: '2', value: { test: 'test' } },
+      { key: '1', value: { test: 'test' } },
       { key: '0', value: { test: 'test' } },
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'prependBatch' }));
 
     expect(currentFields).toEqual([
-      { key: '5', value: { test: 'test-batch' } },
-      { key: '6', value: { test: 'test-batch1' } },
-      { key: '2', value: { test: 'test' } },
+      { key: '2', value: { test: 'test-batch' } },
+      { key: '3', value: { test: 'test-batch1' } },
+      { key: '1', value: { test: 'test' } },
       { key: '0', value: { test: 'test' } },
     ]);
   });

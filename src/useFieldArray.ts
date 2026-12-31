@@ -29,6 +29,7 @@ import unset from './utils/unset';
 import updateAt from './utils/update';
 import { ROOT_ERROR_TYPE, VALIDATION_MODE } from './constants';
 import type {
+  AnyControl,
   Field,
   FieldArray,
   FieldArrayMethodProps,
@@ -47,6 +48,14 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
+export function useFieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: UseFieldArrayProps<TFieldValues, TName, TTransformedValues> &
+    AnyControl,
+): UseFieldArrayReturn<TFieldValues, TName>;
 /** Field array for an array selection, `name` is optional. */
 export function useFieldArray<T>(
   props: SelectionLeafFieldArrayProps<T>,
@@ -106,9 +115,11 @@ export function useFieldArray<
   const getCurrentFieldArray = () => control._getFieldArray(name);
 
   const [fields, setFields] = React.useState(getCurrentFieldArray);
-  const ids = React.useRef<string[]>(
-    control._getFieldArray(name).map(generateId),
-  );
+  const ids = React.useRef<string[]>(null!);
+
+  if (ids.current === null) {
+    ids.current = fields.map(generateId);
+  }
 
   const _actioned = React.useRef(false);
   const _addedIds = React.useRef(new Set<string>());
@@ -122,6 +133,7 @@ export function useFieldArray<
     useResyncOnReconnect(getCurrentFieldArray);
   const _prevControl = React.useRef(control);
   const _prevName = React.useRef(name);
+  const _owner = React.useRef({});
   const _rules = React.useRef({ control, name, rules });
 
   if (!disabled) {
@@ -149,6 +161,8 @@ export function useFieldArray<
     if (disabled) {
       return;
     }
+
+    control._state.fieldArrayOwners.set(name, _owner.current);
 
     if (_prevControl.current === control && _prevName.current === name) {
       resyncIfNeeded(true, getCurrentFieldArray, (fieldValues) => {
@@ -291,32 +305,37 @@ export function useFieldArray<
     }
     value = mapItems(scope, value, true);
 
+    const values = control._getFieldArray(name);
+    const insertIndex =
+      index < 0
+        ? Math.max(0, values.length + index)
+        : Math.min(index, values.length);
     const insertValue = convertToArrayPayload(cloneObject(value));
-    const updatedFieldArrayValues = insertAt(
-      control._getFieldArray(name),
-      index,
-      insertValue,
-    );
-    control._names.focus = getFocusFieldName(name, index, options);
+    const updatedFieldArrayValues = insertAt(values, insertIndex, insertValue);
+    control._names.focus = getFocusFieldName(name, insertIndex, options);
     ids.current = insertAt(
       ids.current,
-      index,
+      insertIndex,
       insertValue.map(generateAddedId),
     );
     updateValues(updatedFieldArrayValues);
     setFields(updatedFieldArrayValues);
     control._setFieldArray(name, updatedFieldArrayValues, insertAt, {
-      argA: index,
+      argA: insertIndex,
       argB: fillEmptyArray(value),
     });
   };
 
   const swap = (indexA: number, indexB: number) => {
-    if (disabled) {
+    const updatedFieldArrayValues = control._getFieldArray(name);
+    if (
+      disabled ||
+      Math.min(indexA, indexB) < 0 ||
+      Math.max(indexA, indexB) >= updatedFieldArrayValues.length
+    ) {
       return;
     }
 
-    const updatedFieldArrayValues = control._getFieldArray(name);
     swapArrayAt(updatedFieldArrayValues, indexA, indexB);
     swapArrayAt(ids.current, indexA, indexB);
     updateValues(updatedFieldArrayValues);
@@ -339,6 +358,14 @@ export function useFieldArray<
     }
 
     const updatedFieldArrayValues = control._getFieldArray(name);
+    const length = updatedFieldArrayValues.length;
+    from = from < 0 ? Math.max(0, length + from) : from;
+    to = to < 0 ? Math.max(0, length - 1 + to) : to;
+
+    if (Math.max(from, to) >= length) {
+      return;
+    }
+
     moveArrayAt(updatedFieldArrayValues, from, to);
     moveArrayAt(ids.current, from, to);
     updateValues(updatedFieldArrayValues);
@@ -359,7 +386,7 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    if (disabled) {
+    if (disabled || index < 0) {
       return;
     }
     value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
@@ -377,7 +404,7 @@ export function useFieldArray<
     setFields([...updatedFieldArrayValues]);
     control._setFieldArray(name, updatedFieldArrayValues, updateAt, {
       argA: index,
-      argB: fillEmptyArray(value),
+      argB: undefined,
     });
   };
 
@@ -472,16 +499,21 @@ export function useFieldArray<
             resultError && Object.keys(resultError).length
               ? (resultError as FieldError)
               : undefined;
-          if (!deepEqual(existingError, error, true)) {
+          if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
-              isObject(error) &&
-              !Object.keys(error).some((key) => !Number.isNaN(+key))
-                ? updateFieldArrayRootError(
-                    control._formState.errors,
-                    { [name]: error } as Partial<Record<string, FieldError>>,
-                    name,
-                  )
-                : set(control._formState.errors, name, error);
+              if (
+                isObject(error) &&
+                !Object.keys(error).some((key) => !Number.isNaN(+key))
+              ) {
+                set(control._formState.errors, name, []);
+                updateFieldArrayRootError(
+                  control._formState.errors,
+                  { [name]: error } as Partial<Record<string, FieldError>>,
+                  name,
+                );
+              } else {
+                set(control._formState.errors, name, error);
+              }
             } else {
               unset(control._formState.errors, name);
             }
@@ -538,11 +570,15 @@ export function useFieldArray<
         values: cloneObject(control._formValues) as TFieldValues,
       });
 
-    control._names.focus &&
+    const focusName = control._names.focus;
+
+    if (focusName) {
+      const focusPrefix = focusName.endsWith('.') ? focusName : focusName + '.';
+
       iterateFieldsByAction(control._fields, (ref, key: string) => {
         if (
-          control._names.focus &&
-          key.startsWith(control._names.focus) &&
+          (key === focusName || key.startsWith(focusPrefix)) &&
+          !control._names.disabled.has(key) &&
           isFocusable(ref)
         ) {
           ref.focus();
@@ -550,14 +586,23 @@ export function useFieldArray<
         }
         return;
       });
+    }
 
     control._names.focus = '';
+
+    const validate = control._state.fieldArrayTriggers.get(name);
+
+    if (validate) {
+      control._state.fieldArrayTriggers.delete(name);
+      validate();
+    }
 
     control._setValid();
     _actioned.current = false;
   }, [fields, name, control, disabled]);
 
   React.useEffect(() => {
+    const owner = _owner.current;
     const updateMounted = (name: InternalFieldName, value: boolean) => {
       const field: Field = get(control._fields, name);
       if (field && field._f) {
@@ -566,6 +611,7 @@ export function useFieldArray<
     };
 
     if (!disabled) {
+      control._state.fieldArrayOwners.set(name, owner);
       updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);
@@ -579,6 +625,13 @@ export function useFieldArray<
         return;
       }
 
+      const isOwner = control._state.fieldArrayOwners.get(name) === owner;
+
+      if (isOwner) {
+        control._state.fieldArrayOwners.delete(name);
+        control._state.fieldArrayTriggers.delete(name);
+      }
+
       const shouldKeepFieldArrayValues = !(
         control._options.shouldUnregister || shouldUnregister
       );
@@ -588,6 +641,10 @@ export function useFieldArray<
           name,
           values: cloneObject(control._formValues) as TFieldValues,
         });
+      }
+
+      if (!shouldKeepFieldArrayValues && !isOwner) {
+        return;
       }
 
       if (

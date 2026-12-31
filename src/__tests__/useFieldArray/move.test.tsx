@@ -64,6 +64,41 @@ describe('move', () => {
     },
   );
 
+  it.each([
+    { from: -1, to: 0, order: ['c', 'a', 'b'] },
+    { from: 0, to: -1, order: ['b', 'a', 'c'] },
+  ])(
+    'keep sparse row state aligned after move($from, $to)',
+    ({ from, to, order }) => {
+      const { result } = renderHook(() => {
+        const form = useForm({
+          defaultValues: {
+            test: [{ value: 'a' }, { value: 'b' }, { value: 'c' }],
+          },
+        });
+        const { move } = useFieldArray({ control: form.control, name: 'test' });
+        return { form, move };
+      });
+      const { form, move } = result.current;
+
+      act(() => {
+        form.setValue('test.0.value', 'a', { shouldTouch: true });
+        form.setError('test.0.value', { type: 'server' });
+      });
+      act(() => move(from, to));
+
+      expect(form.getValues('test').map((row) => row.value)).toEqual(order);
+      expect(form.getFieldState('test.1.value')).toMatchObject({
+        error: { type: 'server' },
+        isTouched: true,
+      });
+      expect(form.getFieldState('test.0.value')).toMatchObject({
+        invalid: false,
+        isTouched: false,
+      });
+    },
+  );
+
   it('move errors', async () => {
     let errors: any;
     const Component = () => {

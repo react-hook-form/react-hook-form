@@ -71,14 +71,19 @@ function DevToolUI({
   const position = drag || settings.position;
   const showRef = React.useRef<HTMLButtonElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
-  const previousOpen = React.useRef(open);
+  const focusToggleRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (previousOpen.current !== open) {
-      previousOpen.current = open;
+    if (focusToggleRef.current) {
+      focusToggleRef.current = false;
       (open ? closeRef : showRef).current?.focus();
     }
   }, [open]);
+
+  const toggle = (nextOpen: boolean) => {
+    focusToggleRef.current = true;
+    update({ open: nextOpen });
+  };
 
   return (
     <div
@@ -101,8 +106,8 @@ function DevToolUI({
           title="Show dev panel"
           style={{
             ...(position && {
-              top: clamp(position.y, window.innerHeight - 40),
-              left: clamp(position.x, window.innerWidth - 40),
+              top: `clamp(0px, ${position.y}px, 100% - 40px)`,
+              left: `clamp(0px, ${position.x}px, 100% - 40px)`,
               right: 'auto',
               bottom: 'auto',
             }),
@@ -122,8 +127,10 @@ function DevToolUI({
           onPointerMove={(event) => {
             const start = dragRef.current;
 
+            // opening the context menu ends the press without a click event
             if (
               !start ||
+              event.buttons === 0 ||
               (!start.moved &&
                 Math.hypot(event.clientX - start.x, event.clientY - start.y) <
                   4)
@@ -152,7 +159,7 @@ function DevToolUI({
             dragRef.current = null;
 
             if (!moved) {
-              update({ open: true });
+              toggle(true);
             }
           }}
         >
@@ -165,7 +172,7 @@ function DevToolUI({
         expanded={expanded}
         style={styles?.panel}
         closeRef={closeRef}
-        onClose={() => update({ open: false })}
+        onClose={() => toggle(false)}
         onExpand={() => update({ expanded: !expanded })}
       />
     </div>
@@ -185,5 +192,11 @@ export const DevTool = <T extends FieldValues>({
     );
   }
 
-  return <DevToolUI control={formControl as unknown as Control} {...props} />;
+  return (
+    <DevToolUI
+      key={props.id}
+      control={formControl as unknown as Control}
+      {...props}
+    />
+  );
 };

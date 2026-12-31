@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { DevTool } from '../devtools';
+import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 
@@ -59,6 +60,15 @@ describe('DevTool', () => {
 
     expect(await screen.findByText('Required')).toBeVisible();
     expect(screen.getByText('required')).toBeVisible();
+  });
+
+  it('should keep the filter out of the surrounding form', () => {
+    render(<App />);
+    open();
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter fields' }),
+    ).toHaveProperty('form', null);
   });
 
   it('should filter fields by name', async () => {
@@ -138,6 +148,98 @@ describe('DevTool', () => {
     );
   });
 
+  it('should show the names of selected files', async () => {
+    const Component = () => {
+      const { register, control } = useForm();
+
+      return (
+        <form>
+          <input type="file" data-testid="file" {...register('file')} />
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    open();
+
+    const files = Object.assign(Object.create(FileList.prototype), {
+      0: new File(['a'], 'a.png'),
+      1: new File(['b'], 'b.png'),
+    });
+    Object.defineProperty(files, 'length', { value: 2 });
+
+    fireEvent.change(screen.getByTestId('file'), { target: { files } });
+
+    expect(await screen.findByText(/"a\.png",\s+"b\.png"/)).toBeVisible();
+  });
+
+  it.each(['radio', 'checkbox'])(
+    'should scroll a %s group into view',
+    async (type) => {
+      const scrollIntoView = jest.fn();
+
+      const Component = () => {
+        const { register, control } = useForm();
+
+        return (
+          <form>
+            <input type={type} value="a" {...register('choice')} />
+            <input type={type} value="b" {...register('choice')} />
+            <DevTool control={control} />
+          </form>
+        );
+      };
+
+      render(<Component />);
+      const [first] = screen.getAllByRole(type);
+      first.scrollIntoView = scrollIntoView;
+      open();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Scroll into view' }),
+      );
+
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    },
+  );
+
+  it('should scroll to a mounted option when the first one is unmounted', async () => {
+    const scrollIntoView = jest.fn();
+
+    const Component = () => {
+      const { register, control } = useForm();
+      const [showFirst, setShowFirst] = React.useState(true);
+
+      return (
+        <form>
+          {showFirst && (
+            <input type="radio" value="a" {...register('choice')} />
+          )}
+          <input type="radio" value="b" {...register('choice')} />
+          <button type="button" onClick={() => setShowFirst(false)}>
+            hide
+          </button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    render(<Component />);
+    screen.getAllByRole('radio')[1].scrollIntoView = scrollIntoView;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Scroll into view' }),
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it('should throw a helpful error without control or provider', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -146,21 +248,54 @@ describe('DevTool', () => {
     );
   });
 
+  it('should not move focus when restoring an open panel', () => {
+    localStorage.setItem(
+      '__REACT_HOOK_FORM_DEVTOOLS__',
+      JSON.stringify({ open: true }),
+    );
+
+    const onBlur = jest.fn();
+
+    const Form = () => {
+      const { control } = useForm();
+
+      return (
+        <>
+          <input aria-label="name" autoFocus onBlur={onBlur} />
+          <DevTool control={control} />
+        </>
+      );
+    };
+
+    render(<Form />);
+
+    expect(
+      screen.getByRole('button', { name: 'Close dev panel' }),
+    ).toBeVisible();
+    expect(document.activeElement).toBe(screen.getByLabelText('name'));
+    expect(onBlur).not.toHaveBeenCalled();
+  });
+
   it('should scope persisted settings by id', () => {
     const Form = ({ id }: { id: string }) => {
       const { control } = useForm();
       return <DevTool id={id} control={control} />;
     };
 
-    const { unmount } = render(<Form id="a" />);
+    const { rerender } = render(<Form id="a" />);
     open();
-    unmount();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
 
-    render(<Form id="b" />);
+    rerender(<Form id="b" />);
 
     expect(
       screen.getByRole('button', { name: 'Show dev panel' }),
     ).toBeVisible();
+    open();
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeVisible();
+
+    rerender(<Form id="a" />);
+    expect(screen.getByRole('button', { name: 'Expand all' })).toBeVisible();
   });
 
   it('should reset drag state on pointer cancel', () => {
@@ -187,5 +322,94 @@ describe('DevTool', () => {
     open();
 
     expect(await screen.findByText('"updated"')).toBeVisible();
+  });
+
+  describe('field array errors', () => {
+    const FieldArrayApp = () => {
+      const { control, handleSubmit, register, setError } = useForm<{
+        items: { value: string }[];
+      }>({ defaultValues: { items: [] } });
+      const { append, fields } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { required: 'Add at least one item' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(() => {})}>
+          {fields.map((field, index) => (
+            <input
+              key={field.key}
+              {...register(`items.${index}.value`, {
+                required: 'Value is required',
+              })}
+            />
+          ))}
+          <button type="button" onClick={() => append({ value: '' })}>
+            append
+          </button>
+          <button
+            type="button"
+            onClick={() => setError('items', { message: 'Set on the array' })}
+          >
+            setError
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setError('items', { types: { server: 'Invalid items' } })
+            }
+          >
+            setError types
+          </button>
+          <button>submit</button>
+          <DevTool control={control} />
+        </form>
+      );
+    };
+
+    it('should show the root error of a field array', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Add at least one item')).toBeVisible();
+      expect(screen.getByText('required')).toBeVisible();
+    });
+
+    it('should show the error set on the field array name', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError' }));
+
+      expect(await screen.findByText('Set on the array')).toBeVisible();
+    });
+
+    it('should mark a field array as invalid when its error only has types', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'setError types' }));
+
+      await waitFor(() =>
+        expect(screen.getByText('items').closest('details')).toHaveAttribute(
+          'data-error',
+        ),
+      );
+    });
+
+    it('should not mark a field array as invalid when only a row has an error', async () => {
+      render(<FieldArrayApp />);
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'append' }));
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+      expect(await screen.findByText('Value is required')).toBeVisible();
+      expect(
+        screen.getByText('items.0.value').closest('details'),
+      ).toHaveAttribute('data-error');
+      expect(screen.getByText('items').closest('details')).not.toHaveAttribute(
+        'data-error',
+      );
+    });
   });
 });

@@ -44,7 +44,7 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '2', value: { value: '2' } },
+      { key: '1', value: { value: '2' } },
       { key: '0', value: { value: '1' } },
     ]);
   });
@@ -71,9 +71,28 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { key: '2', value: { value: '2' } },
+      { key: '1', value: { value: '2' } },
       { key: '0', value: { value: '1' } },
     ]);
+  });
+
+  it('keeps the edited row when the swap target index is negative', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+      });
+      return {
+        form,
+        ...useFieldArray({ control: form.control, name: 'test' }),
+      };
+    });
+    const { form, fields, swap } = result.current;
+
+    act(() => form.setValue('test.0.value', 'edited'));
+    act(() => swap(0, -1));
+
+    expect(form.getValues('test.0.value')).toBe('edited');
+    expect(result.current.fields[0].key).toBe(fields[0].key);
   });
 
   it.each(['isDirty', 'dirtyFields'])(

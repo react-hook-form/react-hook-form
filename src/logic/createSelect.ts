@@ -10,17 +10,22 @@ import type {
   UseFormSelect,
 } from '../types';
 import cloneObject from '../utils/cloneObject';
+import convertToArrayPayload from '../utils/convertToArrayPayload';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
+import has from '../utils/has';
+import isAsyncFunction from '../utils/isAsyncFunction';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
 import set from '../utils/set';
+import stringToPath from '../utils/stringToPath';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
+import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
 
@@ -100,25 +105,71 @@ const move = (
     const [from, to] = isReverse ? [key, target] : [target, key];
     const item = from ? get(source, from) : value;
 
-    isUndefined(item) || (to ? set(result, to, item) : (result = item));
+    (isUndefined(item) && !base && to) ||
+      (to ? set(result, to, item) : (result = item));
   }
 
   return result;
 };
+
+export const mapEntries = (scope: Scope, values: unknown[]) =>
+  move(
+    values,
+    scope.entries!.map(([key], index) => [key, String(index)]),
+  );
 
 export const mapItems = (
   scope: Scope | undefined,
   value: any,
   isReverse?: boolean,
   base?: any,
-): any =>
-  !scope || !scope.isItem || isUndefined(value)
-    ? value
-    : Array.isArray(value)
-      ? value.map((item, index) =>
-          mapItems(scope, item, isReverse, base && base[index]),
-        )
-      : move(value, scope.entries!, isReverse, base);
+): any => {
+  if (!scope || !scope.isItem || isUndefined(value)) {
+    return value;
+  }
+
+  if (!Array.isArray(value)) {
+    return move(value, scope.entries!, isReverse, base);
+  }
+
+  const rows = Array.isArray(base) ? base : [];
+  const isMatch = (row: unknown, item: unknown) =>
+    !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
+  const sources: number[] = value.map((item, index) =>
+    isMatch(rows[index], item) ? index : -1,
+  );
+  const claimed = new Set(sources);
+
+  value.forEach((item, index) => {
+    if (sources[index] < 0) {
+      sources[index] = rows.findIndex(
+        (row, rowIndex) => !claimed.has(rowIndex) && isMatch(row, item),
+      );
+      claimed.add(sources[index]);
+    }
+  });
+
+  if (rows.some((row, index) => !isUndefined(row) && !claimed.has(index))) {
+    sources.forEach((source, index) => {
+      while (source < 0 && index >= 0) {
+        const holder = sources.indexOf(index);
+        sources[index] = index;
+        index = holder;
+      }
+    });
+  }
+
+  return Object.assign(
+    value.map((item, index) => {
+      const row = rows[sources[index]];
+
+      return isUndefined(item) && !row
+        ? item
+        : move(item, scope.entries!, isReverse, row);
+    }),
+    'root' in value && { root: value.root },
+  );
+};
 
 const resolveName = (
   { path, entries, isItem }: Scope,
@@ -160,6 +211,15 @@ const getScopeNames = ({ path, entries, isItem }: Scope) =>
     ? entries.map(([, name]) => joinName(path, name))
     : path || undefined;
 
+const matchesScope = (names: Names, name?: string, relative?: string) =>
+  !isUndefined(relative) || shouldSubscribeByName(names, name, true);
+
+const matchesNames = (names: Names, name = '') =>
+  shouldSubscribeByName(names, name, true) ||
+  convertToArrayPayload(names).some(
+    (fieldName) => !isUndefined(stripName(fieldName as string, name)),
+  );
+
 export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
   (isUndefined(names)
     ? getScopeNames(scope)
@@ -185,11 +245,17 @@ export const scopeRules = <T>(
   }
 
   const { deps, validate } = rules as RegisterOptions;
-  const wrap = (fn: Method) => (value: unknown, values: unknown) =>
-    fn(
-      isLeaf ? mapItems(scope, value) : value,
-      isLeaf ? { '': pick(scope, values) } : pick(scope, values),
-    );
+  const wrap = (fn: Method) => {
+    const scoped = (value: unknown, values: unknown) =>
+      fn(
+        isLeaf ? mapItems(scope, value) : value,
+        isLeaf ? { '': pick(scope, values) } : pick(scope, values),
+      );
+
+    return isAsyncFunction(fn)
+      ? async (value: unknown, values: unknown) => scoped(value, values)
+      : scoped;
+  };
 
   return {
     ...rules,
@@ -245,6 +311,14 @@ export const scopeDefaultValue = (
         )
       : defaultValue;
 
+const getValidatingFlags = (flags: any, path: string) =>
+  stringToPath(path).reduce(
+    (value, key) => (value === true ? true : has(value, key) && value[key]),
+    flags,
+  );
+
+const hasValidation = (flags: unknown) => !!flags && !isEmptyObject(flags);
+
 export const scopeFormState = <T extends Record<string, any>>(
   formState: T,
   scope: Scope | undefined,
@@ -280,8 +354,23 @@ export const scopeFormState = <T extends Record<string, any>>(
               pick(scope, control._defaultValues),
             );
           case 'isValidating': {
-            const validating = pick(scope, formState.validatingFields);
-            return !!validating && !isEmptyObject(validating);
+            const flags = getValidatingFlags(
+              formState.validatingFields,
+              scope.path,
+            );
+            const { entries } = scope;
+            if (!entries) {
+              return hasValidation(flags);
+            }
+
+            const matches = (item: unknown) =>
+              entries.some(([, name]) =>
+                hasValidation(getValidatingFlags(item, name)),
+              );
+
+            return scope.isItem && Array.isArray(flags)
+              ? flags.some(matches)
+              : matches(flags);
           }
           case 'defaultValues':
           case 'values':
@@ -467,7 +556,25 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           resolve(name),
           isObject(name) ? (name as TriggerConfig) : options,
         ),
-      resetField: withOptionalName(methods.resetField),
+      resetField: withOptionalName((name: string, options) => {
+        const value = options && options.defaultValue;
+
+        if (isItem && entries && !isUndefined(value)) {
+          const base = get(control._defaultValues, name);
+
+          if (name === path && Array.isArray(value)) {
+            options = {
+              ...options,
+              defaultValue: mapItems(scope, value, true, base),
+            };
+          } else if (name !== path && isItemIndex(stripName(path, name))) {
+            const item = move(value, entries, true, base);
+            options = { ...options, defaultValue: item };
+          }
+        }
+
+        methods.resetField(name, options);
+      }),
       setFocus: withOptionalName(methods.setFocus),
       setValue: (name: string, value: unknown, options?: SetValueConfig) =>
         isItemIndex(name)
@@ -486,10 +593,12 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         }
 
         for (const [name, value] of entries && !isItem
-          ? entries.map(([key, target]) => [
-              joinName(path, target),
-              key ? get(merged, key) : merged,
-            ])
+          ? entries
+              .filter(([key]) => !key || has(next, key))
+              .map(([key, target]) => [
+                joinName(path, target),
+                key ? get(merged, key) : merged,
+              ])
           : [[path, mapItems(scope, merged, true, methods.getValues(path))]]) {
           if (
             !deepEqual(methods.getValues(name), value) ||
@@ -526,13 +635,26 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           ? pick(scope, methods.getValues())
           : value;
       },
-      subscribe: (props: Parameters<UseFormReturn['subscribe']>[0]) =>
-        methods.subscribe({
+      subscribe: (props: Parameters<UseFormReturn['subscribe']>[0]) => {
+        const names = scopeNames(scope, props.name);
+
+        return methods.subscribe({
           ...props,
-          name: scopeNames(scope, props.name),
-          callback: (data) =>
-            props.callback(scopeFormState(data, scope, control) as typeof data),
-        }),
+          name: names,
+          formState:
+            (path || entries) && props.formState?.isDirty
+              ? { ...props.formState, dirtyFields: true }
+              : props.formState,
+          callback: (data) => {
+            const scoped = scopeFormState(data, scope, control);
+
+            (props.name
+              ? matchesNames(names, data.name)
+              : matchesScope(names, data.name, scoped.name)) &&
+              props.callback(scoped);
+          },
+        });
+      },
       map: <T, R>(
         fields: T[],
         callback: (

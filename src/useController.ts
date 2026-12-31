@@ -2,15 +2,18 @@ import React from 'react';
 
 import { mapItems, scopeFormState, scopeRules } from './logic/createSelect';
 import getEventValue from './logic/getEventValue';
+import getFieldArrayItemNames from './logic/getFieldArrayItemNames';
 import getNullAncestorValue from './logic/getNullAncestorValue';
 import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
 import isUndefined from './utils/isUndefined';
+import live from './utils/live';
 import set from './utils/set';
 import { EVENTS } from './constants';
 import type {
+  AnyControl,
   ControllerFieldState,
   Field,
   FieldPath,
@@ -26,9 +29,18 @@ import type {
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: UseControllerProps<TFieldValues, TName, TTransformedValues> &
+    AnyControl,
+): UseControllerReturn<TFieldValues, TName>;
 /** Controller for a leaf selection, `name` is optional. */
 export function useController<T>(
   props: SelectionLeafControllerProps<T>,
@@ -131,7 +143,7 @@ export function useController<
   );
 
   _registeredName.current = name;
-  _props.current = { ...props, rules, defaultValue };
+  _props.current = { ...props, control, rules, defaultValue };
 
   const fieldState = React.useMemo(
     () =>
@@ -254,9 +266,7 @@ export function useController<
     if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
+          control._defaultValues,
           name,
           get(
             control._options.defaultValues,
@@ -265,7 +275,14 @@ export function useController<
           ),
         ),
       );
-      set(control._defaultValues, name, value);
+      const isAddedRow = getFieldArrayItemNames(
+        control._names.array,
+        name,
+      ).some((rowName) => isUndefined(get(control._defaultValues, rowName)));
+
+      if (!isAddedRow) {
+        set(control._defaultValues, name, value);
+      }
       if (isUndefined(get(control._formValues, name))) {
         set(control._formValues, name, value);
         control._subjects.state.next({ isDirty: control._getDirty() });
@@ -287,6 +304,14 @@ export function useController<
       });
     }
   }, [control, name, isArrayField, shouldUnregister]);
+
+  useIsomorphicLayoutEffect(() => {
+    const field: Field | undefined = get(control._fields, name);
+
+    if (isArrayField && field && field._f) {
+      field._f._owner = _registerProps;
+    }
+  }, [name, control, isArrayField]);
 
   React.useEffect(() => {
     _registerProps.current = control.register(name, {
@@ -323,8 +348,20 @@ export function useController<
     }
 
     return () => {
+      const field: Field | undefined = get(control._fields, name);
+      const owner = isArrayField && field && field._f && field._f._owner;
+
+      if (owner && owner !== _registerProps) {
+        return;
+      }
+
       const shouldUnregisterField =
-        control._options.shouldUnregister || _shouldUnregister.current;
+        (control._options.shouldUnregister || _shouldUnregister.current) &&
+        !(
+          _props.current.control === control &&
+          _registeredName.current === name &&
+          live(_proxyRef.current as Ref)
+        );
 
       (
         isArrayField

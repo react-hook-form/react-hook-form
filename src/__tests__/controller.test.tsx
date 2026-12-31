@@ -858,6 +858,43 @@ describe('Controller', () => {
     expect(await screen.findByText('Input is invalid.')).toBeVisible();
   });
 
+  it('store every selected option of a native multiple select', () => {
+    let getValuesMethod = noop;
+    const Component = () => {
+      const { control, getValues } = useForm<{ colors: string[] }>({
+        defaultValues: { colors: [] },
+      });
+      getValuesMethod = getValues;
+
+      return (
+        <Controller
+          name="colors"
+          control={control}
+          render={({ field }) => (
+            <select multiple {...field}>
+              <option value="red">Red</option>
+              <option value="green">Green</option>
+              <option value="blue">Blue</option>
+            </select>
+          )}
+        />
+      );
+    };
+
+    render(<Component />);
+
+    const select = screen.getByRole('listbox') as HTMLSelectElement;
+    select.options[0].selected = true;
+    select.options[2].selected = true;
+    fireEvent.change(select);
+
+    expect(getValuesMethod()).toEqual({ colors: ['red', 'blue'] });
+    expect(Array.from(select.selectedOptions, ({ value }) => value)).toEqual([
+      'red',
+      'blue',
+    ]);
+  });
+
   it('show input has been touched.', async () => {
     const Component = () => {
       const { control } = useForm();
@@ -1903,5 +1940,66 @@ describe('Controller', () => {
     await waitFor(() =>
       expect(onValid).toHaveBeenCalledWith({ test: '' }, expect.anything()),
     );
+  });
+
+  it('should show nested resolver errors on change for an object value', async () => {
+    type FormValues = {
+      price: { min: number; max: number };
+    };
+
+    const App = () => {
+      const { control } = useForm<FormValues>({
+        mode: 'onChange',
+        defaultValues: { price: { min: 1, max: 5 } },
+        resolver: async (values) =>
+          values.price.max < values.price.min
+            ? {
+                values: {},
+                errors: {
+                  price: { max: { type: 'custom', message: 'max too low' } },
+                },
+              }
+            : { values, errors: {} },
+      });
+
+      return (
+        <Controller
+          control={control}
+          name="price"
+          render={({ field, fieldState }) => (
+            <>
+              <input
+                value={field.value.max}
+                onChange={(e) =>
+                  field.onChange({
+                    ...field.value,
+                    max: Number(e.target.value),
+                  })
+                }
+              />
+              <p>{fieldState.invalid ? 'invalid' : 'valid'}</p>
+            </>
+          )}
+        />
+      );
+    };
+
+    render(<App />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: '0' } });
+
+    expect(await screen.findByText('invalid')).toBeVisible();
+
+    await actComponent(async () => {
+      fireEvent.change(input, { target: { value: '-1' } });
+    });
+
+    expect(screen.getByText('invalid')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: '2' } });
+
+    expect(await screen.findByText('valid')).toBeVisible();
   });
 });

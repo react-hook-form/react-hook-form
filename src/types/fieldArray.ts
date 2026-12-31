@@ -305,8 +305,9 @@ export type FieldArrayProps<
   TFieldValues extends FieldValues = FieldValues,
   TFieldArrayName extends FieldArrayPath<TFieldValues> =
     FieldArrayPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
 > = {
   render: (
     fieldArray: UseFieldArrayReturn<TFieldValues, TFieldArrayName>,
   ) => React.ReactElement;
-} & UseFieldArrayProps<TFieldValues, TFieldArrayName>;
+} & UseFieldArrayProps<TFieldValues, TFieldArrayName, TTransformedValues>;

@@ -11,6 +11,7 @@ import {
 import type { Control } from '../../types';
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
+import { useWatch } from '../../useWatch';
 import noop from '../../utils/noop';
 
 describe('unregister', () => {
@@ -84,6 +85,29 @@ describe('unregister', () => {
     });
 
     expect(result.current.getValues()).toEqual({});
+  });
+
+  it('clear native validation messages only for unregistered fields', async () => {
+    const { result } = renderHook(() =>
+      useForm({ shouldUseNativeValidation: true }),
+    );
+    const first = document.createElement('input');
+    const last = document.createElement('input');
+
+    result.current.register('first', { required: 'first required' }).ref(first);
+    result.current.register('last', { required: 'last required' }).ref(last);
+
+    await act(async () => {
+      await result.current.trigger('first');
+      await result.current.trigger('last');
+    });
+
+    expect(first.validationMessage).toBe('first required');
+
+    act(() => result.current.unregister('first'));
+
+    expect(first.checkValidity()).toBe(true);
+    expect(last.validationMessage).toBe('last required');
   });
 
   it('unregister all inputs', async () => {
@@ -1078,5 +1102,39 @@ describe('unregister', () => {
         owner: expect.objectContaining({ message: 'name is taken' }),
       });
     });
+  });
+
+  it('keep the watched value of a mounted field unregistered with keepValue', async () => {
+    const callback = jest.fn();
+
+    const App = () => {
+      const { control, register, subscribe, unregister } = useForm({
+        defaultValues: { user: { name: 'bill' } },
+      });
+      const user = useWatch({ control, name: 'user' });
+
+      React.useEffect(
+        () => subscribe({ formState: { values: true }, callback }),
+        [subscribe],
+      );
+
+      return (
+        <>
+          <input {...register('user.name')} />
+          <p>{user.name}</p>
+          <button onClick={() => unregister('user.name', { keepValue: true })}>
+            unregister
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByText('bill')).toBeVisible();
+    expect(callback).toHaveBeenCalledTimes(1);
   });
 });

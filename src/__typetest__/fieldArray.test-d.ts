@@ -1,4 +1,12 @@
-import { FieldArray, type FieldArrayWithKey, useFieldArray } from '../index';
+import React from 'react';
+
+import type { UseFieldArrayReturn } from '../index';
+import {
+  FieldArray,
+  type FieldArrayWithKey,
+  useFieldArray,
+  useForm,
+} from '../index';
 import type { FieldArray as FieldArrayRow, FieldValues } from '../types';
 
 import type { Equal, Expect, NotEqual } from './__fixtures__';
@@ -66,4 +74,25 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
       { key: string; value: { a: string; key?: string; value?: number } }
     >
   >;
+}
+
+/** {@link FieldArray} */ {
+  /** it should accept the control of a form whose resolver transforms the values */ {
+    type FormValues = { items: { quantity: string }[] };
+    type TransformedValues = { items: { quantity: number }[] };
+
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<FormValues, unknown, TransformedValues>();
+
+    FieldArray({
+      control,
+      name: 'items',
+      render: (fieldArray) => {
+        type _t1 = Expect<
+          Equal<typeof fieldArray, UseFieldArrayReturn<FormValues, 'items'>>
+        >;
+        return React.createElement('div');
+      },
+    });
+  }
 }

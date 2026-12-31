@@ -109,6 +109,7 @@ export default function getDirtyFields<T>(
       deepEqualIgnoreUndefined(
         value,
         isNullOrUndefined(formValues) ? undefined : formValues[key],
+        { loose: true },
       )
     ) {
       clearDirtyField(dirtyFieldsFromValues, key);

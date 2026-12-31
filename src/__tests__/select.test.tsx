@@ -10,10 +10,11 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../controller';
+import { ErrorMessage } from '../errorMessage';
 import { FieldArray } from '../fieldArray';
 import { createFormControl } from '../logic/createFormControl';
 import { scopeFormState } from '../logic/createSelect';
-import type { Control, FormSelection, FormState } from '../types';
+import type { Control, FieldPath, FormSelection, FormState } from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
 import { useFormState } from '../useFormState';
@@ -727,6 +728,45 @@ describe('select', () => {
       fireEvent.change(input, { target: { value: 'kotaro' } });
 
       expect(screen.getByText('kotaro')).toBeVisible();
+    });
+
+    it('should work with ErrorMessage and a leaf control', async () => {
+      const App = () => {
+        const form = useForm<FormValues>({
+          defaultValues: { ...defaultValues, title: '' },
+        });
+        const title = form.select('title');
+
+        return (
+          <form onSubmit={form.handleSubmit(() => {})}>
+            <input {...title.register({ required: 'title is required' })} />
+            <p>
+              error: <ErrorMessage control={title.control} name="" />
+            </p>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      expect(screen.getByText('error:')).toBeVisible();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+
+      expect(screen.getByText('error: title is required')).toBeVisible();
+
+      fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'title' },
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+
+      expect(screen.getByText('error:')).toBeVisible();
     });
 
     it('should work with useWatch', () => {
@@ -1764,6 +1804,36 @@ describe('select', () => {
       expect(result.current.person).toEqual({ name: 'name' });
     });
 
+    it('should keep the useWatch defaultValue of unset fields in a reshaped selection', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<Partial<FormValues>>({
+          defaultValues: { user: { lastName: 'luo' } },
+        });
+        const { control } = form.select({
+          first: 'user.firstName',
+          last: 'user.lastName',
+        });
+
+        return {
+          setValue: form.setValue,
+          person: useWatch({
+            control,
+            defaultValue: { first: 'bill', last: 'bob' },
+          }),
+        };
+      });
+
+      expect(result.current.person).toEqual({ first: 'bill', last: 'luo' });
+
+      act(() => result.current.setValue('user.lastName', 'lee'));
+
+      expect(result.current.person).toEqual({ first: 'bill', last: 'lee' });
+
+      act(() => result.current.setValue('user.firstName', 'jane'));
+
+      expect(result.current.person).toEqual({ first: 'jane', last: 'lee' });
+    });
+
     it('should resolve mapped array item names before and after array operations', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
@@ -1899,6 +1969,12 @@ describe('select', () => {
       });
 
       expect(aliases.getValues('alias')).toBe('kotaro');
+
+      act(() => {
+        aliases.setValues({ first: 'jane' });
+      });
+
+      expect(aliases.getValues('alias')).toBe('jane');
 
       act(() => {
         aliases.setValues({ first: 'first', alias: 'alias' });
@@ -2038,7 +2114,7 @@ describe('select', () => {
       });
     });
 
-    it('should only touch selected fields when setValues uses shouldTouch', () => {
+    it('should only touch supplied fields when setValues uses shouldTouch', () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
 
@@ -2052,7 +2128,7 @@ describe('select', () => {
 
       act(() => {
         result.current.form
-          .select({ first: 'user.firstName' })
+          .select({ first: 'user.firstName', last: 'user.lastName' })
           .setValues({ first: 'kotaro' }, { shouldTouch: true });
       });
 
@@ -2116,6 +2192,48 @@ describe('select', () => {
         user: { firstName: true, lastName: true },
       });
 
+      unsubscribe();
+    });
+
+    it.each(['nested', 'mapped'])(
+      'should notify %s isDirty subscribers while the form stays dirty',
+      (kind) => {
+        const form = createFormControl({ defaultValues });
+        const callback = jest.fn();
+        const selection =
+          kind === 'nested'
+            ? form.select('user')
+            : form.select({ name: 'user.firstName' });
+        const unsubscribe = selection.subscribe({
+          formState: { isDirty: true },
+          callback: ({ isDirty }) => callback(isDirty),
+        });
+
+        form.setValue('title', 'changed', { shouldDirty: true });
+        expect(callback).not.toHaveBeenCalled();
+
+        form.setValue('user.firstName', 'kotaro', { shouldDirty: true });
+        form.setValue('user.firstName', defaultValues.user.firstName, {
+          shouldDirty: true,
+        });
+
+        expect(callback.mock.calls).toEqual([[true], [false]]);
+        unsubscribe();
+      },
+    );
+
+    it('should keep root isDirty subscriptions independent of dirtyFields', () => {
+      const form = createFormControl({ defaultValues });
+      const callback = jest.fn();
+      const unsubscribe = form.select().subscribe({
+        formState: { isDirty: true },
+        callback: ({ isDirty }) => callback(isDirty),
+      });
+
+      form.setValue('title', 'changed', { shouldDirty: true });
+      form.setValue('user.firstName', 'kotaro', { shouldDirty: true });
+
+      expect(callback.mock.calls).toEqual([[true]]);
       unsubscribe();
     });
 
@@ -2238,6 +2356,369 @@ describe('select', () => {
       expect(result.current.formState.isValid).toBe(true);
     });
 
+    it('should keep the field array root error under a reshaped array selection', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        form.formState.errors;
+
+        return {
+          form,
+          items,
+          fieldArray: useFieldArray({
+            control: items.control,
+            rules: { maxLength: { value: 1, message: 'too many' } },
+          }),
+          formState: useFormState({ control: items.control }),
+        };
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.form.formState.errors.items?.root).toMatchObject({
+        type: 'maxLength',
+        message: 'too many',
+      });
+      expect(result.current.items.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.formState.errors.root).toMatchObject({
+        message: 'too many',
+      });
+      expect(result.current.items.getErrors()?.root).toMatchObject({
+        message: 'too many',
+      });
+
+      act(() => {
+        result.current.fieldArray.remove(1);
+      });
+
+      await act(async () => {
+        await result.current.form.handleSubmit(() => {})();
+      });
+
+      expect(result.current.items.formState.errors.root).toBeUndefined();
+    });
+
+    it('should keep hidden fields with their rows when writing a reshaped array', () => {
+      type Values = { items: { name: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return {
+          form,
+          items,
+          controller: useController({ control: items.control }),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }, { label: 'a' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'b', id: 2 },
+        { name: 'a', id: 1 },
+      ]);
+
+      act(() => {
+        result.current.controller.field.onChange([{ label: 'a' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'a', id: 1 },
+      ]);
+    });
+
+    it('should not reuse hidden fields when inserting a row into a reshaped array', () => {
+      type Values = { items: { name: string; id?: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([
+          { label: 'x' },
+          { label: 'a' },
+          { label: 'b' },
+        ]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'x' },
+        { name: 'a', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
+    it('should match rows when resetting a reshaped array default value', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select([{ label: 'name' }])
+          .resetField({ defaultValue: [{ label: 'b' }] }),
+      );
+
+      expect(getValues('items')).toEqual([{ name: 'b', id: 2 }]);
+    });
+
+    it('should write array-valued items of a reshaped array as values', () => {
+      type Values = { items: { tags: string[]; qty: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ tags: ['a'], qty: 1 }] },
+        });
+        const tags = form.select('items').select(['tags']);
+
+        return {
+          form,
+          controller: useController({ control: tags.control }),
+        };
+      });
+
+      expect(result.current.controller.field.value).toEqual([['a']]);
+
+      act(() => {
+        result.current.controller.field.onChange([['c', 'd']]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+      ]);
+    });
+
+    it('should keep a row when clearing its value in a string-template array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+
+        return {
+          form,
+          controller: useController({
+            control: form.select('items').select(['name']).control,
+          }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([undefined]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: undefined, id: 1 },
+      ]);
+      expect(result.current.controller.field.value).toEqual([undefined]);
+    });
+
+    it('should keep hidden fields when a row is edited to match another row', () => {
+      type Values = { items: { name: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        });
+
+        return {
+          form,
+          items: form.select('items').select([{ label: 'name' }]),
+        };
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }, { label: 'b' }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'b', id: 2 },
+      ]);
+    });
+
+    it('should keep hidden fields when every row is edited to the next value', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([{ label: 'b' }, { label: 'c' }]);
+      });
+
+      expect(result.current.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'c', id: 2 },
+      ]);
+    });
+
+    it('should keep hidden fields when rows are edited and appended together', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([{ label: 'b' }, { label: 'c' }, { label: 'd' }]);
+      });
+
+      expect(result.current.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'c', id: 2 },
+        { name: 'd' },
+      ]);
+    });
+
+    it.each([
+      ['bad', [2, 1, 3]],
+      ['bcad', [2, 3, 1, undefined]],
+      ['bcd', [1, 2, 3]],
+      ['dab', [1, 2, 3]],
+      ['cba', [3, 2, 1]],
+      ['dabc', [undefined, 1, 2, 3]],
+      ['ca', [3, 1]],
+    ])('should match hidden fields when rows abc become %s', (names, ids) => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+              { name: 'c', id: 3 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([...names].map((label) => ({ label })));
+      });
+
+      expect(result.current.getValues('items').map(({ id }) => id)).toEqual(
+        ids,
+      );
+    });
+
+    it('should update useWatch when switching between reshaped selections', () => {
+      const { result, rerender } = renderHook(
+        ({ field }: { field: 'name' | 'email' }) => {
+          const { select } = useForm({
+            defaultValues: { items: [{ name: 'a', email: 'b' }] },
+          });
+
+          return useWatch({
+            control: select('items').select([{ label: field }]).control,
+          });
+        },
+        { initialProps: { field: 'name' } as { field: 'name' | 'email' } },
+      );
+
+      expect(result.current).toEqual([{ label: 'a' }]);
+
+      rerender({ field: 'email' });
+
+      expect(result.current).toEqual([{ label: 'b' }]);
+    });
+
+    it('should clear a mapped field set to undefined in a reshaped array', () => {
+      type Values = { items: { name?: string; id: number }[] };
+
+      const { result } = renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { items: [{ name: 'a', id: 1 }] },
+        });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return {
+          form,
+          items,
+          controller: useController({ control: items.control }),
+        };
+      });
+
+      act(() => {
+        result.current.controller.field.onChange([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+
+      act(() => {
+        result.current.items.setValues([{ label: 'b' }]);
+      });
+
+      act(() => {
+        result.current.items.setValues([{ label: undefined }]);
+      });
+
+      expect(result.current.form.getValues('items')).toEqual([{ id: 1 }]);
+    });
+
     it('should return the same selection from type helpers', () => {
       const { result } = renderHook(() =>
         useForm<FormValues>({ defaultValues }),
@@ -2299,6 +2780,215 @@ describe('select', () => {
       await act(() => result.current.trigger('title'));
 
       expect(leafValidate).toHaveBeenCalledWith('title', { '': 'title' });
+    });
+
+    it.each([
+      ['a function', (validate: () => Promise<boolean>) => validate],
+      ['an object', (validate: () => Promise<boolean>) => ({ validate })],
+    ])(
+      'should track isValidating when async validate is %s',
+      async (_, getValidate) => {
+        let resolveValidation: (value: boolean) => void = () => {};
+        const { result } = renderHook(() => {
+          const form = useForm<FormValues>({ defaultValues });
+          const user = form.select('user');
+
+          user.register('firstName', {
+            validate: getValidate(
+              async () =>
+                await new Promise<boolean>((resolve) => {
+                  resolveValidation = resolve;
+                }),
+            ),
+          });
+
+          return {
+            form,
+            user,
+            formState: useFormState({ control: user.control }),
+          };
+        });
+
+        result.current.formState.isValidating;
+        result.current.formState.validatingFields;
+
+        let validation: Promise<boolean>;
+
+        await act(async () => {
+          validation = result.current.form.trigger();
+        });
+
+        expect(result.current.formState.isValidating).toBe(true);
+        expect(result.current.formState.validatingFields).toEqual({
+          firstName: true,
+        });
+
+        await act(async () => {
+          resolveValidation(true);
+          expect(await validation).toBe(true);
+        });
+
+        expect(result.current.formState.isValidating).toBe(false);
+        expect(result.current.formState.validatingFields).toEqual({});
+      },
+    );
+
+    it.each([
+      ['a function', (validate: () => boolean) => validate],
+      ['an object', (validate: () => boolean) => ({ validate })],
+    ])(
+      'should not trigger isValidating when sync validate is %s',
+      async (_, getValidate) => {
+        const validate = jest.fn(() => true);
+        const callback = jest.fn();
+        const { result } = renderHook(() => {
+          const form = useForm<FormValues>({ defaultValues });
+          form
+            .select('user')
+            .register('firstName', { validate: getValidate(validate) });
+          return form;
+        });
+
+        const unsubscribe = result.current.subscribe({
+          formState: { isValidating: true, validatingFields: true },
+          callback: ({ isValidating }) => callback(isValidating),
+        });
+
+        await act(async () => {
+          expect(await result.current.trigger()).toBe(true);
+        });
+
+        expect(validate).toHaveBeenCalled();
+        expect(callback).not.toHaveBeenCalledWith(true);
+
+        unsubscribe();
+      },
+    );
+
+    it('should only track validation of selected fields in a reshaped array', async () => {
+      const form = createFormControl<{
+        rows: { name: string; price: number }[];
+      }>();
+      const rows = form.select('rows').select([{ label: 'name' }]);
+      const names = form.select('rows').select(['name']);
+
+      form.register('rows.1.name', { validate: async () => true });
+      form.register('rows.1.price', { validate: async () => true });
+
+      expect(rows.formState.isValidating).toBe(false);
+
+      const priceValidation = form.trigger('rows.1.price');
+      expect(rows.formState.isValidating).toBe(false);
+      expect(names.formState.isValidating).toBe(false);
+      await priceValidation;
+
+      const nameValidation = form.trigger('rows.1.name');
+      expect(rows.formState.isValidating).toBe(true);
+      expect(names.formState.isValidating).toBe(true);
+      await nameValidation;
+
+      expect(rows.formState.isValidating).toBe(false);
+      expect(names.formState.isValidating).toBe(false);
+    });
+
+    it('should ignore inherited properties of the validation flags', () => {
+      const form = createFormControl<{ toString: string }>();
+      expect(form.select('toString').formState.isValidating).toBe(false);
+    });
+
+    it('should track validation of a whole row in a reshaped array', async () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      form.register('items.1', { validate: async () => true });
+
+      expect(items.formState.isValidating).toBe(false);
+      const validation = form.trigger('items.1');
+      expect(items.formState.isValidating).toBe(true);
+      await validation;
+      expect(items.formState.isValidating).toBe(false);
+    });
+
+    it('should track validation of the entire reshaped array', async () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      items.register({ validate: async () => true });
+
+      expect(items.formState.isValidating).toBe(false);
+      const validation = items.trigger();
+      expect(items.formState.isValidating).toBe(true);
+      await validation;
+      expect(items.formState.isValidating).toBe(false);
+    });
+
+    describe('when validating a path related to the selection', () => {
+      type Values = {
+        rows: { name: string; details: { name: string; price: number } }[];
+      };
+      type Form = ReturnType<typeof createFormControl<Values>>;
+
+      const expectValidating = async (
+        select: (form: Form) => { formState: { isValidating: boolean } },
+        name: FieldPath<Values>,
+        expected: boolean,
+      ) => {
+        const form = createFormControl<Values>();
+        const selection = select(form);
+
+        form.register(name, { validate: async () => true });
+        expect(selection.formState.isValidating).toBe(false);
+
+        const validation = form.trigger(name);
+        expect(selection.formState.isValidating).toBe(expected);
+        await validation;
+
+        expect(selection.formState.isValidating).toBe(false);
+      };
+
+      it.each<[FieldPath<Values>]>([
+        ['rows'],
+        ['rows.1'],
+        ['rows.1.name'],
+        ['rows.1.details.name'],
+      ])('should track %s with whole items selected', async (name) => {
+        await expectValidating(
+          (form) => form.select('rows').select(['']),
+          name,
+          true,
+        );
+        await expectValidating(
+          (form) => form.select('rows').select([{ item: '' }]),
+          name,
+          true,
+        );
+      });
+
+      it.each<[FieldPath<Values>, boolean]>([
+        ['rows', true],
+        ['rows.1', true],
+        ['rows.1.details', true],
+        ['rows.1.details.name', true],
+        ['rows.1.details.price', false],
+        ['rows.1.name', false],
+      ])(
+        'should track %s as %s with a nested field selected',
+        async (name, expected) => {
+          await expectValidating(
+            (form) => form.select('rows').select([{ label: 'details.name' }]),
+            name,
+            expected,
+          );
+          await expectValidating(
+            (form) => form.select('rows.1').select({ label: 'details.name' }),
+            name,
+            expected,
+          );
+          await expectValidating(
+            (form) => form.select('rows.1.details.name'),
+            name,
+            expected,
+          );
+        },
+      );
     });
 
     it('should scope validate values in Controller rules', async () => {
@@ -2423,6 +3113,107 @@ describe('select', () => {
 
       expect(validate).toHaveBeenCalledWith(defaultValues.items, {
         '': defaultValues.items,
+      });
+    });
+
+    it('should store a reshaped resetField defaultValue in the form shape', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', qty: 1 },
+              { name: 'b', qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select, resetField, formState } =
+        result.current;
+      const items = select('items').select([{ label: 'name' }]);
+
+      formState.dirtyFields;
+      register('items.0.name');
+      register('items.0.qty');
+      register('items.1.name');
+
+      act(() => items.resetField('0', { defaultValue: { label: 'c' } }));
+
+      expect(getValues('items')).toEqual([
+        { name: 'c', qty: 1 },
+        { name: 'b', qty: 2 },
+      ]);
+      expect(items.getValues()).toEqual([{ label: 'c' }, { label: 'b' }]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { name: 'c', qty: 1 },
+          { name: 'b', qty: 2 },
+        ],
+      });
+
+      act(() => items.resetField('1.label', { defaultValue: 'd' }));
+
+      expect(getValues('items.1')).toEqual({ name: 'd', qty: 2 });
+
+      act(() => resetField('items', { defaultValue: [] }));
+
+      expect(getValues('items')).toEqual([]);
+    });
+
+    it('should store a reshaped resetField defaultValue on a leaf array', () => {
+      const { result } = renderHook(() =>
+        useForm({ defaultValues: { items: [{ name: 'a', qty: 1 }] } }),
+      );
+      const { register, getValues, select } = result.current;
+
+      register('items');
+
+      act(() =>
+        select('items')
+          .select(['name'])
+          .resetField({ defaultValue: ['b', 'c'] }),
+      );
+
+      expect(getValues('items')).toEqual([
+        { name: 'b', qty: 1 },
+        { name: 'c' },
+      ]);
+    });
+
+    it('should store a reshaped resetField defaultValue of array-valued fields', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { tags: ['a'], qty: 1 },
+              { tags: ['b'], qty: 2 },
+            ],
+          },
+        }),
+      );
+      const { register, getValues, select } = result.current;
+      const tags = select('items').select(['tags']);
+
+      register('items.0.tags');
+      register('items.1.tags');
+
+      act(() => tags.resetField('0', { defaultValue: ['c', 'd'] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['c', 'd'], qty: 1 },
+        { tags: ['b'], qty: 2 },
+      ]);
+
+      act(() => tags.resetField({ defaultValue: [['e', 'f'], ['g']] }));
+
+      expect(getValues('items')).toEqual([
+        { tags: ['e', 'f'], qty: 1 },
+        { tags: ['g'], qty: 2 },
+      ]);
+      expect(result.current.formState.defaultValues).toEqual({
+        items: [
+          { tags: ['e', 'f'], qty: 1 },
+          { tags: ['g'], qty: 2 },
+        ],
       });
     });
 
@@ -2616,6 +3407,75 @@ describe('select', () => {
       expect(result.current.watched).toEqual(expected);
       expect(result.current.items.watch(['0', '1'])).toEqual(expected);
       expect(result.current.items.getValues(['0', '1'])).toEqual(expected);
+    });
+
+    it('should not notify subscribe callbacks for fields sharing a prefix', () => {
+      type Values = { user: { name: string }; username: string };
+      const { result } = renderHook(() =>
+        useForm<Values>({
+          defaultValues: { user: { name: 'bill' }, username: 'bill' },
+        }),
+      );
+      const user = result.current.select('user');
+      const onValues = jest.fn();
+      const unsubscribe = user.subscribe({
+        formState: { values: true },
+        callback: onValues,
+      });
+
+      act(() => {
+        result.current.setValue('username', 'kotaro');
+      });
+
+      expect(onValues).not.toHaveBeenCalled();
+
+      act(() => {
+        result.current.setValue('user', { name: 'kotaro' });
+      });
+
+      expect(onValues).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '', values: { name: 'kotaro' } }),
+      );
+
+      unsubscribe();
+    });
+
+    it('should not notify a named subscription for fields sharing a prefix', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: { user: { first: { name: '' }, firstName: '' } },
+        }),
+      );
+      const callback = jest.fn();
+
+      const unsubscribe = result.current.select('user').subscribe({
+        name: 'first',
+        formState: { values: true },
+        callback,
+      });
+
+      act(() => result.current.setValue('user.firstName', 'bill'));
+
+      expect(callback).not.toHaveBeenCalled();
+
+      act(() => result.current.setValue('user.first.name', 'bill'));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      act(() =>
+        result.current.setValue('user', {
+          first: { name: 'luo' },
+          firstName: '',
+        }),
+      );
+
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          values: { first: { name: 'luo' }, firstName: '' },
+        }),
+      );
+
+      unsubscribe();
     });
   });
 });

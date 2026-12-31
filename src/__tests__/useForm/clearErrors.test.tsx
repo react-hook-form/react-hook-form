@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 
 import type { Control } from '../../types';
+import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 
@@ -288,6 +289,42 @@ describe('clearErrors', () => {
     };
 
     render(<App />);
+  });
+
+  it('clear the root error of a field array without clearing its row errors', async () => {
+    type FormValues = { items: { name: string }[] };
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { items: [{ name: '' }] },
+      });
+      useFieldArray({
+        control: form.control,
+        name: 'items',
+        rules: { minLength: { value: 2, message: 'add another item' } },
+      });
+      form.register('items.0.name', { required: 'name is required' });
+      return form;
+    });
+
+    await act(async () => {
+      await result.current.trigger();
+    });
+
+    expect(result.current.getErrors('items.root')?.message).toBe(
+      'add another item',
+    );
+    expect(result.current.getErrors('items.0.name')?.message).toBe(
+      'name is required',
+    );
+
+    act(() => {
+      result.current.clearErrors('items.root');
+    });
+
+    expect(result.current.getErrors('items.root')).toBeUndefined();
+    expect(result.current.getErrors('items.0.name')?.message).toBe(
+      'name is required',
+    );
   });
 
   it('only notify subscribers for the cleared field when using exact: true', async () => {

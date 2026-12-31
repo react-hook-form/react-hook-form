@@ -6,9 +6,10 @@ import isRadioInput from '../utils/isRadioInput';
 
 import getCheckboxValue from './getCheckboxValue';
 import getFieldValueAs from './getFieldValueAs';
+import getMultipleSelectValue from './getMultipleSelectValue';
 import getRadioValue from './getRadioValue';
 
-export default function getFieldValue(_f: Field['_f']) {
+export default function getFieldValue(_f: Field['_f'], currentValue?: unknown) {
   const ref = _f.ref;
 
   if (isFileInput(ref)) {
@@ -20,15 +21,11 @@ export default function getFieldValue(_f: Field['_f']) {
   }
 
   if (isMultipleSelect(ref)) {
-    return [...ref.selectedOptions]
-      .filter(
-        (option) => !option.disabled && !option.closest?.('optgroup[disabled]'),
-      )
-      .map(({ value }) => value);
+    return getMultipleSelectValue(ref);
   }
 
   if (isCheckBox(ref)) {
-    return getCheckboxValue(_f.refs).value;
+    return getCheckboxValue(_f.refs, Array.isArray(currentValue)).value;
   }
 
   return getFieldValueAs(ref.value as NativeFieldValue, _f);

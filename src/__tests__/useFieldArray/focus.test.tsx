@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { Controller } from '../../controller';
 import type { Control } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
@@ -218,6 +219,90 @@ describe('useFieldArray focus', () => {
     fireEvent.click(screen.getByRole('button', { name: /insert/i }));
 
     expect(document.activeElement).toEqual(screen.getAllByRole('textbox')[0]);
+  });
+
+  it('should not focus a field that only shares a name prefix with focusName', () => {
+    const Component = () => {
+      const { register, control } = useForm<{
+        test: { emailLabel: string; email: string }[];
+      }>();
+      const { fields, append } = useFieldArray({
+        name: 'test',
+        control,
+      });
+
+      return (
+        <form>
+          {fields.map((field, i) => (
+            <div key={field.key}>
+              <input
+                {...register(`test.${i}.emailLabel`)}
+                aria-label={`label ${i}`}
+              />
+              <input
+                {...register(`test.${i}.email`)}
+                aria-label={`email ${i}`}
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              append(
+                { emailLabel: '', email: '' },
+                { focusName: `test.${fields.length}.email` },
+              )
+            }
+          >
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: /append/i }));
+
+    expect(screen.getByLabelText('email 0')).toHaveFocus();
+  });
+
+  it('skips a disabled Controller when focusing an appended row', () => {
+    const Component = () => {
+      const { control } = useForm<{
+        items: { sku: string; description: string }[];
+      }>();
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      return (
+        <>
+          {fields.map((item, index) => (
+            <div key={item.key}>
+              <Controller
+                control={control}
+                name={`items.${index}.sku`}
+                disabled
+                render={({ field }) => <input {...field} />}
+              />
+              <Controller
+                control={control}
+                name={`items.${index}.description`}
+                render={({ field }) => <input {...field} />}
+              />
+            </div>
+          ))}
+          <button onClick={() => append({ sku: 'A1', description: '' })}>
+            append
+          </button>
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+
+    expect(screen.getAllByRole('textbox')[1]).toHaveFocus();
   });
 
   it('focus on a checkbox input of the appended field', () => {

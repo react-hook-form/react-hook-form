@@ -23,6 +23,7 @@ import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import { FormProvider } from '../../useFormContext';
 import { useFormState } from '../../useFormState';
+import get from '../../utils/get';
 import noop from '../../utils/noop';
 
 describe('trigger', () => {
@@ -218,6 +219,31 @@ describe('trigger', () => {
       });
 
       expect(result.current.formState.errors).toEqual({});
+    });
+
+    it('keeps a schema-only error when a sibling field group is removed during validation', async () => {
+      const { result } = renderHook(() =>
+        useForm<{ profile: { email: string }; code: string }>({
+          resolver: async () => ({
+            values: {},
+            errors: {
+              profile: { type: 'required' },
+              code: { type: 'validate' },
+            },
+          }),
+        }),
+      );
+      result.current.register('profile.email');
+
+      await act(async () => {
+        const pending = result.current.trigger(['profile', 'code']);
+        result.current.unregister('profile.email');
+        expect(await pending).toBe(false);
+      });
+
+      expect(result.current.getErrors()).toEqual({
+        code: { type: 'validate' },
+      });
     });
 
     it('support array of fields for schema validation', async () => {
@@ -750,6 +776,36 @@ describe('trigger', () => {
     expect(result.current.formState.touchedFields.test2).toEqual(true);
     expect(result.current.formState.touchedFields.test3).toBeUndefined();
   });
+
+  it.each(['resetField', 'unregister'] as const)(
+    'keeps a field untouched after %s during a pending trigger with shouldTouch',
+    async (clearField) => {
+      let finishValidation!: (valid: boolean) => void;
+      const validation = new Promise<boolean>((resolve) => {
+        finishValidation = resolve;
+      });
+      const validate = jest.fn(() => validation);
+      const { result } = renderHook(() =>
+        useForm({ defaultValues: { first: 'a', second: 'b' } }),
+      );
+
+      result.current.register('first', { validate });
+      result.current.register('second');
+      expect(result.current.formState.touchedFields).toEqual({});
+
+      await act(async () => {
+        const pending = result.current.trigger(['first', 'second'], {
+          shouldTouch: true,
+        });
+        expect(validate).toHaveBeenCalledTimes(1);
+        result.current[clearField]('first');
+        finishValidation(true);
+        await pending;
+      });
+
+      expect(result.current.formState.touchedFields).toEqual({ second: true });
+    },
+  );
 
   it('mark the nested fields as touched when shouldTouch is true with a parent name', async () => {
     const { result } = renderHook(() =>
@@ -1366,6 +1422,120 @@ describe('trigger', () => {
     expect(result.current.errors.items?.root?.message).toBe('at_least_2_items');
   });
 
+  it('put resolver field-array root errors under root next to item errors', async () => {
+    type FormValues = {
+      title: string;
+      items: { name: string }[];
+      itemsNote: string;
+    };
+    const resolver = jest.fn<
+      ReturnType<Resolver<FormValues>>,
+      Parameters<Resolver<FormValues>>
+    >(async (_values, _context, { names = [] }) => {
+      const itemErrors = { 0: { name: { type: 'min', message: 'name' } } };
+      const rootError = { type: 'min', message: 'at_least_2_items' };
+
+      return {
+        values: {},
+        errors: {
+          items: names.some((name) => name.startsWith('items.'))
+            ? { ...itemErrors, root: rootError }
+            : { ...itemErrors, ...rootError },
+        } as FieldErrors<FormValues>,
+      };
+    });
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { title: '', items: [{ name: '' }], itemsNote: '' },
+        resolver,
+      });
+      useFieldArray({ control: form.control, name: 'items' });
+      form.register('title');
+      form.register('items', { minLength: 2 });
+      form.register('items.0.name');
+      form.register('itemsNote');
+      return { ...form, errors: form.formState.errors };
+    });
+
+    const expectBothErrors = () => {
+      expect(
+        get(resolver.mock.lastCall?.[2].fields, 'items.0.name')?.name,
+      ).toBe('items.0.name');
+      expect(resolver.mock.lastCall?.[2].names).toEqual([
+        'items',
+        'items.0.name',
+      ]);
+      expect(result.current.errors.items?.root?.message).toBe(
+        'at_least_2_items',
+      );
+      expect(result.current.errors.items?.[0]?.name?.message).toBe('name');
+    };
+
+    await act(async () => {
+      await result.current.trigger('items');
+    });
+    expectBothErrors();
+
+    await act(async () => {
+      await result.current.trigger(['items', 'items.0.name']);
+    });
+    expectBothErrors();
+
+    await act(async () => {
+      await result.current.trigger(['items.0.name', 'items']);
+    });
+    expectBothErrors();
+
+    await act(async () => {
+      await result.current.trigger('title');
+    });
+    expect(resolver.mock.lastCall?.[2].names).toEqual(['title']);
+  });
+
+  it('clear resolver field-array row errors when only a root error remains', async () => {
+    type FormValues = { items: { share: number }[] };
+
+    const resolver: Resolver<FormValues> = async ({ items }) => ({
+      values: {},
+      errors: {
+        items: items.some(({ share }) => Number.isNaN(share))
+          ? items.map(({ share }) =>
+              Number.isNaN(share)
+                ? { share: { type: 'type', message: 'Enter a number' } }
+                : undefined,
+            )
+          : { root: { type: 'custom', message: 'Must add up to 100' } },
+      },
+    });
+
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { items: [{ share: 50 }, { share: NaN }] },
+        resolver,
+      });
+      useFieldArray({ control: form.control, name: 'items' });
+      form.register('items.0.share');
+      form.register('items.1.share');
+      return { ...form, errors: form.formState.errors };
+    });
+
+    await act(async () => {
+      await result.current.trigger('items');
+    });
+    expect(result.current.errors.items?.[1]?.share?.message).toBe(
+      'Enter a number',
+    );
+
+    await act(async () => {
+      result.current.setValue('items.1.share', 30);
+      await result.current.trigger('items');
+    });
+    expect(result.current.errors.items?.root?.message).toBe(
+      'Must add up to 100',
+    );
+    expect(result.current.errors.items?.[1]).toBeUndefined();
+  });
+
   it('preserve resolver nested field-array item errors on trigger', async () => {
     type FormValues = { items: { name: string }[] };
 
@@ -1630,5 +1800,58 @@ describe('trigger', () => {
     expect(screen.getByText(/^error:/).textContent).toEqual('error:none');
 
     jest.useRealTimers();
+  });
+
+  it('should set nested resolver errors when trigger targets an object value', async () => {
+    type FormValues = {
+      price: { max: number };
+    };
+
+    const { result } = renderHook(() => {
+      const form = useForm<FormValues>({
+        defaultValues: { price: { max: 0 } },
+        resolver: async () => ({
+          values: {},
+          errors: {
+            price: { max: { type: 'custom', message: 'max too low' } },
+          },
+        }),
+      });
+      form.formState.errors;
+      useController({ control: form.control, name: 'price' });
+      return form;
+    });
+
+    await act(async () => {
+      expect(await result.current.trigger('price')).toBe(false);
+    });
+
+    expect(result.current.formState.errors.price?.max?.message).toBe(
+      'max too low',
+    );
+  });
+
+  it('should set a nested resolver error when the parent value is null', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ user: { name: string } | null }>({
+        defaultValues: { user: { name: 'bill' } },
+        resolver: async () => ({
+          values: {},
+          errors: { user: { name: { type: 'required', message: 'required' } } },
+        }),
+      }),
+    );
+
+    result.current.formState.errors;
+    result.current.register('user.name');
+
+    await act(async () => {
+      result.current.setValue('user', null);
+      await result.current.trigger('user');
+    });
+
+    expect(result.current.formState.errors.user).toEqual({
+      name: { type: 'required', message: 'required' },
+    });
   });
 });

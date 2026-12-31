@@ -2446,28 +2446,34 @@ describe('useForm', () => {
     });
   });
 
-  it('keeps a reset and subsequent edits when async default values arrive late', async () => {
-    const saved = { name: 'Jane' };
-    let resolveDefaults!: (values: typeof saved) => void;
-    const { result } = renderHook(() =>
-      useForm({
-        defaultValues: () =>
-          new Promise<typeof saved>((resolve) => {
-            resolveDefaults = resolve;
-          }),
-      }),
-    );
+  it.each(['reset', 'resetDefaultValues'] as const)(
+    'keeps %s and subsequent edits when async default values arrive late',
+    async (method) => {
+      const saved = { name: 'Jane' };
+      let resolveDefaults!: (values: typeof saved) => void;
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: () =>
+            new Promise<typeof saved>((resolve) => {
+              resolveDefaults = resolve;
+            }),
+        }),
+      );
 
-    expect(result.current.formState.isLoading).toBe(true);
-    act(() => result.current.reset(saved));
-    act(() => result.current.setValue('name', 'Janet'));
+      expect(result.current.formState.isLoading).toBe(true);
+      act(() => result.current[method](saved));
+      act(() => result.current.setValue('name', 'Janet'));
 
-    await act(async () => resolveDefaults({ name: 'Bill' }));
+      await act(async () => resolveDefaults({ name: 'Bill' }));
 
-    expect(result.current.formState.isLoading).toBe(false);
-    expect(result.current.getValues()).toEqual({ name: 'Janet' });
-    expect(result.current.formState.defaultValues).toEqual(saved);
-  });
+      expect(result.current.formState.isLoading).toBe(false);
+      expect(result.current.getValues()).toEqual({ name: 'Janet' });
+      expect(result.current.formState.defaultValues).toEqual(saved);
+
+      act(() => result.current.reset());
+      expect(result.current.getValues()).toEqual(saved);
+    },
+  );
 
   it('loads async default values after a state-only reset', async () => {
     const values = { name: 'Bill' };
@@ -2525,6 +2531,184 @@ describe('useForm', () => {
     expect(result.current.formState.isLoading).toBe(false);
     expect(result.current.getValues()).toEqual({ name: 'Janet' });
     expect(result.current.formState.defaultValues).toEqual(saved);
+  });
+
+  it.each([
+    ['a reset without values', undefined, {}],
+    ['a reset with keepValues', undefined, { keepValues: true }],
+    [
+      'a reset with keepDefaultValues',
+      { name: 'Jane' },
+      { keepDefaultValues: true },
+    ],
+  ])(
+    'loads async default values after %s',
+    async (_, resetValues, resetOptions) => {
+      const values = { name: 'Bill' };
+      let resolveDefaults!: (data: typeof values) => void;
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: () =>
+            new Promise<typeof values>((resolve) => {
+              resolveDefaults = resolve;
+            }),
+        }),
+      );
+
+      expect(result.current.formState.isLoading).toBe(true);
+      act(() => result.current.reset(resetValues, resetOptions));
+
+      await act(async () => resolveDefaults(values));
+
+      expect(result.current.formState.isLoading).toBe(false);
+      expect(result.current.getValues()).toEqual(values);
+      expect(result.current.formState.defaultValues).toEqual(values);
+      expect(result.current.formState.isDirty).toBe(false);
+    },
+  );
+
+  describe('when values is provided with async default values', () => {
+    type FormValues = { name: string };
+
+    it('does not load the default values when values is an equal new object', async () => {
+      const defaultValues = jest.fn(
+        () => new Promise<FormValues>(() => undefined),
+      );
+      const { result, rerender } = renderHook(() =>
+        useForm<FormValues>({ defaultValues, values: { name: 'Jane' } }),
+      );
+
+      act(() => result.current.setValue('name', 'Janet'));
+      rerender();
+      await act(async () => undefined);
+
+      expect(defaultValues).not.toHaveBeenCalled();
+      expect(result.current.getValues()).toEqual({ name: 'Janet' });
+      expect(result.current.formState.defaultValues).toEqual({ name: 'Jane' });
+    });
+
+    it('keeps the edits when values arrives after the default values', async () => {
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const App = ({ name }: { name?: string }) => {
+        const { register } = useForm<FormValues>({
+          defaultValues,
+          values: name ? { name } : undefined,
+        });
+
+        return <input {...register('name')} />;
+      };
+      const { rerender } = render(<App />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      await waitFor(() => expect(input.value).toBe('Bill'));
+      // Later calls stay pending so that a regression fails instead of looping
+      defaultValues.mockImplementation(() => new Promise(() => undefined));
+
+      rerender(<App name="Jane" />);
+      expect(input.value).toBe('Jane');
+
+      fireEvent.change(input, { target: { value: 'Janet' } });
+      rerender(<App name="Jane" />);
+      await act(async () => undefined);
+
+      expect(input.value).toBe('Janet');
+      expect(defaultValues).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps values in StrictMode', async () => {
+      const values = { name: 'Jane' };
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const { result } = renderHook(
+        () => useForm<FormValues>({ defaultValues, values }),
+        { wrapper: React.StrictMode },
+      );
+
+      await act(async () => undefined);
+
+      expect(defaultValues).not.toHaveBeenCalled();
+      expect(result.current.getValues()).toEqual(values);
+    });
+
+    it('renders a Controller with values from the first render', () => {
+      const rendered: unknown[] = [];
+      const App = () => {
+        const { control } = useForm<{ tags: string[] }>({
+          defaultValues: () => new Promise(() => undefined),
+          values: { tags: ['a'] },
+        });
+
+        return (
+          <Controller
+            control={control}
+            name="tags"
+            render={({ field }) => {
+              rendered.push(field.value);
+              return <p>{field.value.join()}</p>;
+            }}
+          />
+        );
+      };
+
+      render(<App />);
+
+      expect(rendered[0]).toEqual(['a']);
+      screen.getByText('a');
+    });
+
+    it.each([false, true])(
+      'stops loading once values is applied with an external formControl=%s',
+      (isExternal) => {
+        const defaultValues = () => new Promise<FormValues>(() => undefined);
+        const formControl = isExternal
+          ? createFormControl<FormValues>({ defaultValues }).formControl
+          : undefined;
+        const { result } = renderHook(() => {
+          const { control, formState } = useForm<FormValues>({
+            ...(formControl ? { formControl } : { defaultValues }),
+            values: { name: 'Jane' },
+          });
+
+          return [formState.isLoading, useFormState({ control }).isLoading];
+        });
+
+        expect(result.current).toEqual([false, false]);
+      },
+    );
+
+    it('applies the same values to a new formControl', async () => {
+      const values = { name: 'Jane' };
+      const createControl = (name: string) =>
+        createFormControl<FormValues>({ defaultValues: async () => ({ name }) })
+          .formControl;
+      const { result, rerender } = renderHook(
+        ({ formControl }) => useForm<FormValues>({ formControl, values }),
+        { initialProps: { formControl: createControl('Bill') } },
+      );
+
+      rerender({ formControl: createControl('Bob') });
+      await act(async () => undefined);
+
+      expect(result.current.getValues()).toEqual(values);
+    });
+
+    it('loads the default values once values is removed', async () => {
+      const defaultValues = jest.fn(async () => ({ name: 'Bill' }));
+      const { result, rerender } = renderHook(
+        ({ values }: { values?: FormValues }) =>
+          useForm<FormValues>({ defaultValues, values }),
+        {
+          initialProps: { values: { name: 'Jane' } } as { values?: FormValues },
+        },
+      );
+
+      expect(result.current.getValues()).toEqual({ name: 'Jane' });
+
+      rerender({ values: undefined });
+      await act(async () => undefined);
+
+      expect(defaultValues).toHaveBeenCalledTimes(1);
+      expect(result.current.getValues()).toEqual({ name: 'Bill' });
+    });
   });
 
   it('update async default values for controlled components', async () => {
@@ -3168,6 +3352,82 @@ describe('useForm', () => {
         .forEach((radio) => expect(radio).toBeDisabled());
     });
   });
+
+  it('should sync validation and submission when inputs do not re-render', async () => {
+    const { result, rerender } = renderHook(
+      (disabled) =>
+        useForm({ disabled, defaultValues: { text: '', locked: 'locked' } }),
+      { initialProps: false },
+    );
+    const { register, handleSubmit, getFieldState } = result.current;
+    const onSubmit = jest.fn();
+    const submit = handleSubmit(onSubmit);
+
+    render(
+      <>
+        <input {...register('text', { required: true })} />
+        <input {...register('locked', { disabled: true })} />
+      </>,
+    );
+    const [text, locked] = screen.getAllByRole('textbox');
+
+    rerender(true);
+    expect(text).toBeDisabled();
+    expect(locked).toBeDisabled();
+    await act(() => submit());
+    expect(onSubmit).toHaveBeenCalledWith({}, undefined);
+
+    rerender(false);
+    expect(text).toBeEnabled();
+    expect(locked).toBeDisabled();
+    await act(() => submit());
+    expect(getFieldState('text').error?.type).toBe('required');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(text, { target: { value: 'bill' } });
+    await act(() => submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ text: 'bill' }, undefined);
+  });
+
+  it.each(['register', 'Controller'])(
+    'should not submit a %s field with disabled false while the form is disabled',
+    async (type) => {
+      const onSubmit = jest.fn();
+
+      function App({ show }: { show: boolean }) {
+        const { register, control, handleSubmit } = useForm({
+          disabled: true,
+          defaultValues: { text: 'bill' },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+            {show &&
+              (type === 'register' ? (
+                <input {...register('text', { disabled: false })} />
+              ) : (
+                <Controller
+                  control={control}
+                  name="text"
+                  disabled={false}
+                  render={({ field }) => <input {...field} />}
+                />
+              ))}
+            <button>submit</button>
+          </form>
+        );
+      }
+
+      const { rerender } = render(<App show={false} />);
+      rerender(<App show />);
+
+      expect(screen.getByRole('textbox')).toBeDisabled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button'));
+      });
+      expect(onSubmit).toHaveBeenCalledWith({});
+    },
+  );
 
   it('allow submitting a form with disabled form fields', async () => {
     function App() {
@@ -4785,6 +5045,22 @@ describe('useForm', () => {
     });
   });
 
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should update the values prop from $initial to $next when numeric keys match',
+    ({ initial, next }) => {
+      const { result, rerender } = renderHook((values) => useForm({ values }), {
+        initialProps: { answer: initial },
+      });
+
+      rerender({ answer: next });
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
+
   it('reset the form when the values prop is re-added after being removed', () => {
     const App = ({ values }: { values?: { firstName: string } }) => {
       const { register } = useForm({ values });
@@ -4804,5 +5080,126 @@ describe('useForm', () => {
 
     rerender(<App values={{ firstName: 'foo' }} />);
     expect(screen.getByLabelText('firstName')).toHaveValue('foo');
+  });
+
+  it('fill untouched fields when the user types while async defaultValues load', async () => {
+    let resolve: (values: { a: string; b: string }) => void = noop;
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        formState: { dirtyFields },
+      } = useForm({
+        defaultValues: () =>
+          new Promise<{ a: string; b: string }>((done) => {
+            resolve = done;
+          }),
+        resetOptions: { keepDirtyValues: true },
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          <input aria-label="a" {...register('a')} />
+          <input aria-label="b" {...register('b')} />
+          <p>{Object.keys(dirtyFields).join()}</p>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('a'), {
+      target: { value: 'typed' },
+    });
+
+    expect(screen.getByText('a')).toBeVisible();
+
+    await act(async () => resolve({ a: 'server a', b: 'server b' }));
+
+    expect(screen.getByLabelText('b')).toHaveValue('server b');
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ a: 'typed', b: 'server b' }),
+    );
+  });
+
+  it.each([
+    ['no defaultValues', undefined],
+    ['defaultValues for some fields', { a: '' }],
+  ])(
+    'fill untouched fields when the user types before values arrive with %s',
+    (_, defaultValues) => {
+      const App = ({ values }: { values?: { a: string; b: string } }) => {
+        const {
+          register,
+          formState: { dirtyFields },
+        } = useForm<{ a: string; b: string }>({
+          defaultValues,
+          values,
+          resetOptions: { keepDirtyValues: true },
+        });
+
+        return (
+          <form>
+            <input aria-label="a" {...register('a')} />
+            <input aria-label="b" {...register('b')} />
+            <p>{Object.keys(dirtyFields).join()}</p>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App />);
+
+      fireEvent.change(screen.getByLabelText('a'), {
+        target: { value: 'typed' },
+      });
+
+      expect(screen.getByText('a')).toBeVisible();
+
+      rerender(<App values={{ a: 'server a', b: 'server b' }} />);
+
+      expect(screen.getByLabelText('a')).toHaveValue('typed');
+      expect(screen.getByLabelText('b')).toHaveValue('server b');
+    },
+  );
+
+  it('fill an untouched field without a default value after another field is typed in and cleared', () => {
+    const App = ({ values }: { values?: { a: string; b: string } }) => {
+      const {
+        register,
+        formState: { dirtyFields },
+      } = useForm<{ a: string; b: string }>({
+        defaultValues: { a: '' },
+        values,
+        resetOptions: { keepDirtyValues: true },
+      });
+
+      return (
+        <form>
+          <input aria-label="a" {...register('a')} />
+          <input aria-label="b" {...register('b')} />
+          <p>dirty: {Object.keys(dirtyFields).join()}</p>
+        </form>
+      );
+    };
+
+    const { rerender } = render(<App />);
+    const input = screen.getByLabelText('a');
+
+    fireEvent.change(input, { target: { value: 'typed' } });
+    expect(screen.getByText('dirty: a')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByText('dirty:')).toBeVisible();
+
+    rerender(<App values={{ a: 'server a', b: 'server b' }} />);
+
+    expect(input).toHaveValue('server a');
+    expect(screen.getByLabelText('b')).toHaveValue('server b');
   });
 });

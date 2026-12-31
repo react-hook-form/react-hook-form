@@ -1,6 +1,7 @@
 import type React from 'react';
 
 import type {
+  AnyControl,
   FieldArray as FieldArrayType,
   FieldArrayPath,
   FieldArrayProps,
@@ -15,6 +16,13 @@ type FieldArray<
     FieldArrayPath<TFieldValues>,
 > = FieldArrayType<TFieldValues, TFieldArrayName>;
 
+function FieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: FieldArrayProps<TFieldValues, TName, TTransformedValues> & AnyControl,
+): React.ReactElement;
 /** Field array for an array selection, `name` is optional. */
 function FieldArray<T>(
   props: SelectionLeafFieldArrayRenderProps<T>,
@@ -42,7 +50,7 @@ function FieldArray<T>(
  *         name="test"
  *         render={({ fields }) =>
  *           fields.map((field, index) => (
- *             <input key={field.id} {...register(`test.${index}.value`)} />
+ *             <input key={field.key} {...register(`test.${index}.value`)} />
  *           ))
  *         }
  *       />
@@ -54,18 +62,22 @@ function FieldArray<T>(
 function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
->(props: FieldArrayProps<TFieldValues, TName>): React.ReactElement;
+  TTransformedValues = TFieldValues,
+>(
+  props: FieldArrayProps<TFieldValues, TName, TTransformedValues>,
+): React.ReactElement;
 function FieldArray<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
 >(
   props:
-    | FieldArrayProps<TFieldValues, TName>
+    | FieldArrayProps<TFieldValues, TName, TTransformedValues>
     | SelectionLeafFieldArrayRenderProps<any>,
 ) {
   return props.render(
-    useFieldArray<TFieldValues, TName>(
-      props as FieldArrayProps<TFieldValues, TName>,
+    useFieldArray<TFieldValues, TName, TTransformedValues>(
+      props as FieldArrayProps<TFieldValues, TName, TTransformedValues>,
     ) as never,
   );
 }

@@ -1,6 +1,10 @@
 import React from 'react';
-import type { Control, FieldError } from 'react-hook-form';
+import type { Control, FieldError, FieldErrors } from 'react-hook-form';
 import { get, useFormState, useWatch } from 'react-hook-form';
+
+import hasOwnError from '../logic/hasOwnError';
+import isFileList from '../utils/isFileList';
+import live from '../utils/live';
 
 import { Logo } from './logo';
 
@@ -25,14 +29,33 @@ const FORM_STATE = [
   'submitCount',
 ] as const;
 
+// JSON turns a file into `{}`, so files are shown by name
+const showFileNames = (_: string, value: unknown) =>
+  isFileList(value)
+    ? Array.from(value)
+    : typeof File !== 'undefined' && value instanceof File
+      ? value.name
+      : value;
+
 const stringify = (value: unknown) => {
   try {
     return typeof value === 'object' || typeof value === 'string'
-      ? JSON.stringify(value, null, 2)
+      ? JSON.stringify(value, showFileNames, 2)
       : String(value);
   } catch {
     return String(value);
   }
+};
+
+const getFieldError = (control: Control, errors: FieldErrors, name: string) => {
+  const error: (FieldError & { root?: FieldError }) | undefined = get(
+    errors,
+    name,
+  );
+
+  return error && control._names.array.has(name) && !hasOwnError(error)
+    ? error.root
+    : error;
 };
 
 const Row = ({
@@ -75,7 +98,10 @@ function Field({
   dirty: boolean;
   expanded: boolean;
 }) {
-  const ref: any = get(control._fields, `${name}._f.ref`);
+  const field: any = get(control._fields, `${name}._f`);
+  const ref = field?.ref;
+  // radio buttons and checkboxes keep their elements in `refs`
+  const element = field?.refs?.find(live) ?? ref;
 
   return (
     <details
@@ -99,12 +125,12 @@ function Field({
       <div className="rhf-dt-chips">
         <Chip on={touched}>touched</Chip>
         <Chip on={dirty}>dirty</Chip>
-        {typeof ref?.scrollIntoView === 'function' && (
+        {typeof element?.scrollIntoView === 'function' && (
           <button
             type="button"
             className="rhf-dt-link"
             onClick={() =>
-              ref.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }
           >
             Scroll into view
@@ -165,6 +191,7 @@ export function Panel({
       <div className="rhf-dt-toolbar">
         <input
           type="search"
+          form=""
           className="rhf-dt-search"
           placeholder="Filter fields…"
           aria-label="Filter fields"
@@ -200,7 +227,7 @@ export function Panel({
             name={name}
             control={control}
             value={get(values, name)}
-            error={get(formState.errors, name)}
+            error={getFieldError(control, formState.errors, name)}
             touched={!!get(formState.touchedFields, name)}
             dirty={!!get(formState.dirtyFields, name)}
             expanded={expanded}

@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 
 import { VALIDATION_MODE } from '../../constants';
-import type { Control } from '../../types';
+import type { Control, FormState } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
@@ -353,7 +353,7 @@ describe('update', () => {
       ],
       [
         {
-          key: '2',
+          key: '1',
           value: {
             value: {
               firstName: 'firstName',
@@ -479,8 +479,8 @@ describe('update', () => {
     ).toEqual('test4');
 
     expect(fieldArrayValues).toEqual([
-      { key: '4', value: { firstName: 'test1', lastName: 'test2' } },
-      { key: '5', value: { firstName: 'test3', lastName: 'test4' } },
+      { key: '2', value: { firstName: 'test1', lastName: 'test2' } },
+      { key: '3', value: { firstName: 'test3', lastName: 'test4' } },
     ]);
   });
 
@@ -872,5 +872,112 @@ describe('update', () => {
     fireEvent.click(screen.getByRole('button', { name: 'update' }));
 
     expect(await screen.findByText('untouched')).toBeVisible();
+  });
+
+  describe('array rows', () => {
+    type State = FormState<{ test: string[][] }>;
+    let errors: State['errors'];
+    let touchedFields: State['touchedFields'];
+
+    const App = ({ value = ['updated'], otherError = false }) => {
+      const { control, setError, setValue, formState } = useForm({
+        defaultValues: { test: [[''], ['']] },
+      });
+      const { update } = useFieldArray({ control, name: 'test' });
+
+      errors = formState.errors;
+      touchedFields = formState.touchedFields;
+
+      React.useEffect(() => {
+        setValue('test.0.0', '', { shouldTouch: true });
+        setError('test.0.0', { type: 'required' });
+        if (otherError) {
+          setError('test.1.0', { type: 'required' });
+        }
+      }, [otherError, setError, setValue]);
+
+      return (
+        <button type="button" onClick={() => update(0, value)}>
+          update
+        </button>
+      );
+    };
+
+    it.each([{ value: ['updated'] }, { value: [] }])(
+      'clear the last error when updating a row with $value',
+      ({ value }) => {
+        render(<App value={value} />);
+
+        expect(errors.test?.[0]?.[0]?.type).toBe('required');
+
+        fireEvent.click(screen.getByRole('button'));
+
+        expect(errors).toStrictEqual({});
+      },
+    );
+
+    it('clear only the updated row error', () => {
+      render(<App otherError />);
+
+      expect(errors.test?.[0]?.[0]?.type).toBe('required');
+      expect(errors.test?.[1]?.[0]?.type).toBe('required');
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(errors.test?.[0]).toBeUndefined();
+      expect(errors.test?.[1]?.[0]?.type).toBe('required');
+    });
+
+    it('clear the touched state of the updated row', () => {
+      render(<App />);
+
+      expect(touchedFields.test?.[0]).toEqual([true]);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(touchedFields.test?.[0]).toBeUndefined();
+    });
+
+    it('clear errors and touched state when an updated row remounts', async () => {
+      const Form = () => {
+        const { control, register, trigger, formState } = useForm({
+          defaultValues: { test: [['']] },
+        });
+        const { fields, update } = useFieldArray({ control, name: 'test' });
+
+        errors = formState.errors;
+        touchedFields = formState.touchedFields;
+
+        return (
+          <>
+            {fields.map((field, i) => (
+              <input
+                key={field.key}
+                {...register(`test.${i}.0` as const, { required: true })}
+              />
+            ))}
+            <button type="button" onClick={() => trigger()}>
+              validate
+            </button>
+            <button type="button" onClick={() => update(0, ['updated'])}>
+              update
+            </button>
+          </>
+        );
+      };
+
+      render(<Form />);
+
+      fireEvent.blur(screen.getByRole('textbox'));
+      fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+      await waitFor(() => expect(errors.test?.[0]?.[0]?.type).toBe('required'));
+      expect(touchedFields.test?.[0]).toEqual([true]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByRole('textbox')).toHaveValue('updated');
+      expect(errors).toStrictEqual({});
+      expect(touchedFields.test?.[0]).toBeUndefined();
+    });
   });
 });

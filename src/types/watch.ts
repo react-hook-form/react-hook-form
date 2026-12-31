@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { FieldValues } from './fields';
 import type { Control } from './form';
 import type { FieldPath, FieldPathValue, FieldPathValues } from './path';
-import type { DeepPartialSkipArrayKey } from './utils';
+import type { DeepPartialSkipArrayKey, IsAny } from './utils';
 
 export type UseWatchProps<TFieldValues extends FieldValues = FieldValues> = {
   defaultValue?: unknown;
@@ -44,9 +44,12 @@ export type WatchRenderValue<
   TFieldName,
   TFieldValues extends FieldValues,
   TComputeValue,
-> = TComputeValue extends undefined
-  ? WatchValue<TFieldName, TFieldValues>
-  : TComputeValue;
+> =
+  IsAny<TComputeValue> extends true
+    ? TComputeValue
+    : [TComputeValue] extends [undefined]
+      ? WatchValue<TFieldName, TFieldValues>
+      : TComputeValue;
 
 export type WatchProps<
   TFieldName extends WatchName<TFieldValues>,

@@ -944,6 +944,144 @@ describe('useFieldArray dirtyFields isolation', () => {
     });
   });
 
+  it('fill an untouched field without a default value after a row is appended', () => {
+    let dirtyResult = {};
+    const Component = () => {
+      const {
+        register,
+        control,
+        reset,
+        formState: { dirtyFields },
+      } = useForm<{ name?: string; items: { value: string }[] }>({
+        defaultValues: { items: [] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      dirtyResult = dirtyFields;
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name')} />
+          {fields.map((field, index) => (
+            <input key={field.key} {...register(`items.${index}.value`)} />
+          ))}
+          <button type="button" onClick={() => append({ value: 'a' })}>
+            append
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              reset({ name: 'server', items: [] }, { keepDirtyValues: true })
+            }
+          >
+            reset
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    expect(dirtyResult).toEqual({ items: [{ value: true }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+    expect(screen.getByLabelText('name')).toHaveValue('server');
+  });
+
+  it('keep a field array with rules and no default value dirty after a row is appended', () => {
+    const { result } = renderHook(() => {
+      const { control, formState } = useForm<{ items: { value: string }[] }>();
+      const { append } = useFieldArray({
+        control,
+        name: 'items',
+        rules: { minLength: 1 },
+      });
+
+      return { append, dirtyFields: formState.dirtyFields };
+    });
+
+    act(() => result.current.append({ value: 'a' }));
+
+    expect(result.current.dirtyFields).toEqual({ items: [{ value: true }] });
+  });
+
+  it.each(['validate', 'resolver'] as const)(
+    'keep an appended row dirty when the async %s of another field ends',
+    async (type) => {
+      const { result } = renderHook(() => {
+        const { register, control, formState } = useForm<{
+          name: string;
+          items: { value: string }[];
+        }>({
+          mode: 'onChange',
+          defaultValues: { name: 'John', items: [] },
+          ...(type === 'resolver' && {
+            resolver: async (values) => ({ values, errors: {} }),
+          }),
+        });
+        const { append } = useFieldArray({ control, name: 'items' });
+        const { onChange } = register('name', {
+          ...(type === 'validate' && { validate: async () => true }),
+        });
+
+        return { onChange, append, dirtyFields: formState.dirtyFields };
+      });
+
+      await act(async () => {
+        const pending = result.current.onChange({
+          target: { name: 'name', value: 'Jane' },
+        });
+        result.current.append({ value: 'new' });
+        await pending;
+      });
+
+      expect(result.current.dirtyFields).toEqual({
+        name: true,
+        items: [{ value: true }],
+      });
+    },
+  );
+
+  it('mark a row appended without values dirty after the next change', async () => {
+    let dirtyResult = {};
+    const Component = () => {
+      const {
+        register,
+        control,
+        formState: { dirtyFields },
+      } = useForm<{ name: string; items: { value?: string }[] }>({
+        defaultValues: { name: 'John', items: [] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'items' });
+
+      dirtyResult = dirtyFields;
+
+      return (
+        <form>
+          <input aria-label="name" {...register('name')} />
+          {fields.map((field, index) => (
+            <input key={field.key} {...register(`items.${index}.value`)} />
+          ))}
+          <button type="button" onClick={() => append({})}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'append' }));
+    fireEvent.change(screen.getByLabelText('name'), {
+      target: { value: 'Jane' },
+    });
+
+    await waitFor(() =>
+      expect(dirtyResult).toEqual({ name: true, items: [{ value: true }] }),
+    );
+  });
+
   describe('when values are set from above a field array that has rules', () => {
     it('keep dirtyFields per row after setValues with shouldDirty', () => {
       const { result } = renderHook(() => {

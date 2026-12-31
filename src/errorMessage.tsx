@@ -1,26 +1,33 @@
 import React from 'react';
 
+import hasOwnError from './logic/hasOwnError';
+import isString from './utils/isString';
 import type {
   Control,
   FieldError,
   FieldPath,
   FieldValues,
+  FormErrorPath,
   Message,
   MultipleFieldErrors,
 } from './types';
+import { useFormControlContext } from './useFormControlContext';
 import { useFormState } from './useFormState';
+import { useScope } from './useScope';
 import { get } from './utils';
 
-export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
-  {
-    as?: React.ElementType;
-    control?: Control<TFieldValues>;
-    name: FieldPath<TFieldValues> | `root.${string}` | 'root';
-    render?: (data: {
-      message: Message;
-      messages?: MultipleFieldErrors;
-    }) => React.ReactNode;
-  };
+export type ErrorMessageProps<
+  TFieldValues extends FieldValues = FieldValues,
+  TTransformedValues = TFieldValues,
+> = {
+  as?: React.ElementType;
+  control?: Control<TFieldValues, any, TTransformedValues>;
+  name: FormErrorPath<TFieldValues>;
+  render?: (data: {
+    message: Message;
+    messages?: MultipleFieldErrors;
+  }) => React.ReactNode;
+};
 
 /**
  * Displays the validation error for a single field.
@@ -36,24 +43,45 @@ export type ErrorMessageProps<TFieldValues extends FieldValues = FieldValues> =
  *   render={({ message }) => <Alert>{message}</Alert>} />
  * ```
  */
-export const ErrorMessage = <TFieldValues extends FieldValues = FieldValues>({
+export const ErrorMessage = <
+  TFieldValues extends FieldValues = FieldValues,
+  TTransformedValues = TFieldValues,
+>({
   as,
   control,
   name,
   render,
-}: ErrorMessageProps<TFieldValues>) => {
-  const { errors } = useFormState<TFieldValues>({
+}: ErrorMessageProps<TFieldValues, TTransformedValues>) => {
+  const { errors } = useFormState<TFieldValues, TTransformedValues>({
     control,
     name: name as FieldPath<TFieldValues>,
   });
 
-  const error: FieldError | undefined = get(errors, name);
+  const formControl = useFormControlContext<
+    TFieldValues,
+    any,
+    TTransformedValues
+  >();
+  const [scopedControl, scopedName] = useScope(control || formControl, name);
 
-  if (!error) {
+  const isFieldArray =
+    scopedControl._names.array.has(scopedName) ||
+    Array.isArray(get(scopedControl._formValues, scopedName));
+
+  const fieldError: FieldError | undefined = name
+    ? get(errors, name)
+    : (errors as FieldError);
+  const error =
+    isFieldArray && fieldError && !hasOwnError(fieldError)
+      ? fieldError.root
+      : fieldError;
+
+  if (!error || !hasOwnError(error)) {
     return null;
   }
 
-  const message = error.message || '';
+  const message =
+    isString(error.type) || isString(error.message) ? error.message || '' : '';
 
   if (render) {
     return render({ message, messages: error.types }) as React.ReactElement;

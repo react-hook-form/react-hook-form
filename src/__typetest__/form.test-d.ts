@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type {
+  Control,
   FieldError,
   FieldErrors,
   FieldPath,
@@ -8,6 +9,7 @@ import type {
   GetValuesConfig,
   Resolver,
   UseFormGetFieldState,
+  UseFormProps,
   ValidateForm,
 } from '../types';
 import { useForm } from '../useForm';
@@ -23,6 +25,54 @@ import { _ } from './__fixtures__';
     const validateAsync: ValidateForm<{ firstName: string }> = async () => ({
       firstName: { message: 'First name is invalid' },
     });
+  }
+
+  /** it should not accept a validator of fewer fields */ {
+    type Values = { email: string; password: string };
+    const emailOnly: ValidateForm<Values, 'email'> = _ as ValidateForm<
+      Values,
+      'email'
+    >;
+
+    // @ts-expect-error the form also validates the password
+    const validate: ValidateForm<Values> = emailOnly;
+  }
+}
+
+/** {@link Control} */ {
+  type FormValues = { test: string; items: { value: number }[] };
+
+  /** it should be assignable to a control of any form */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<FormValues>();
+    const { control: transformedControl } = useForm<
+      FormValues,
+      unknown,
+      { test: number }
+    >();
+
+    const controls: Control<any>[] = [control, transformedControl];
+  }
+
+  /** it should be assignable to a control of any form in a generic component */ {
+    const toAnyControl = <T extends FieldValues>(
+      control: Control<T>,
+    ): Control<any> => control;
+    const toAnyProps = <T extends FieldValues>(
+      props: UseFormProps<T>,
+    ): UseFormProps<any> => props;
+  }
+
+  /** it should not be assignable to a control of another form */ {
+    /* eslint-disable react-hooks/rules-of-hooks */
+    const { control } = useForm<FormValues>();
+
+    // @ts-expect-error the form values are different
+    const otherControl: Control<{ other: string }> = control;
+  }
+
+  /** it should accept the props of a form as props of any form */ {
+    const props: UseFormProps<any> = _ as UseFormProps<FormValues>;
   }
 }
 
@@ -352,6 +402,70 @@ const schema = z.object({
 
     const error = getFieldState('users.0.firstName').error;
     type _t = Expect<Equal<typeof error, FieldError | undefined>>;
+  }
+}
+
+/** {@link UseFormSetError} */ {
+  type FormValues = {
+    name: string;
+    user: { name: string };
+    items: { name: string; tags: { value: string }[] }[];
+  };
+
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const { setError } = useForm<FormValues>();
+
+  /** it should accept the root error path of a field array */ {
+    setError('items.root', { type: 'minLength', message: 'min' });
+    setError('items.0.tags.root', { type: 'minLength', message: 'min' });
+  }
+
+  /** it should reject a root error path for a field that is not a field array */ {
+    // @ts-expect-error `name` is not a field array
+    setError('name.root', { type: 'custom' });
+    // @ts-expect-error `user` is not a field array
+    setError('user.root', { type: 'custom' });
+    // @ts-expect-error unknown field array
+    setError('missing.root', { type: 'custom' });
+  }
+}
+
+/** {@link UseFormClearErrors} */ {
+  type FormValues = {
+    name: string;
+    user: { name: string };
+    items: { name: string; tags: { value: string }[] }[];
+  };
+
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const { clearErrors } = useForm<FormValues>();
+
+  /** it should accept the root error path of a field array */ {
+    clearErrors('items.root');
+    clearErrors('items.0.tags.root');
+  }
+
+  /** it should accept the root error path of a field array in a list of names */ {
+    clearErrors(['items.root', 'name']);
+    clearErrors(['items.0.tags.root', 'items.root'] as const);
+  }
+
+  /** it should accept error namespace paths in a list of names */ {
+    clearErrors(['root', 'root.server', 'form', 'form.custom']);
+    clearErrors(['root.server', 'name', 'items.root'] as const);
+  }
+
+  /** it should reject a root error path for a field that is not a field array */ {
+    // @ts-expect-error `name` is not a field array
+    clearErrors('name.root');
+    // @ts-expect-error `user` is not a field array
+    clearErrors('user.root');
+    // @ts-expect-error unknown field array
+    clearErrors('missing.root');
+    // @ts-expect-error `name` is not a field array
+    clearErrors(['name.root']);
+    // @ts-expect-error unknown field path
+    clearErrors(['root.server', 'missing']);
   }
 }
 

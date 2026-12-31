@@ -78,9 +78,14 @@ describe('createFormControl', () => {
       },
     );
 
-    it.each(['reset', 'unregister'] as const)(
-      'not validate a field registered again after %s during pending form validation',
-      async (action) => {
+    it.each([
+      ['reset', 'email'],
+      ['unregister', 'email'],
+      ['reset', undefined],
+      ['unregister', undefined],
+    ] as const)(
+      'skip old and new field rules after %s during pending trigger(%s)',
+      async (action, name) => {
         let resolveForm!: (valid: boolean) => void;
         const form = createFormControl({
           defaultValues: { email: '' },
@@ -89,18 +94,43 @@ describe('createFormControl', () => {
               resolveForm = resolve;
             }),
         });
-        form.register('email');
-        const result = form.trigger('email');
+        const validateOldEmail = jest.fn(() => 'Old field error');
+        form.register('email', { validate: validateOldEmail });
+        const result = form.trigger(name);
         action === 'reset' ? form.reset() : form.unregister('email');
         const validateEmail = jest.fn(() => 'New field error');
         form.register('email', { validate: validateEmail });
 
         resolveForm(true);
-        await result;
+        expect(await result).toBe(true);
+        expect(validateOldEmail).not.toHaveBeenCalled();
         expect(validateEmail).not.toHaveBeenCalled();
         expect(form.getErrors()).toEqual({});
       },
     );
+
+    it('skips a reset child but still validates the other fields in a batch', async () => {
+      let resolveForm!: (valid: boolean) => void;
+      const form = createFormControl({
+        defaultValues: { profile: { email: '' }, age: '' },
+        validate: () =>
+          new Promise<boolean>((resolve) => {
+            resolveForm = resolve;
+          }),
+      });
+      const validateEmail = jest.fn(() => 'Old email error');
+      form.register('profile.email', { validate: validateEmail });
+      form.register('age', { validate: () => 'Invalid age' });
+
+      const result = form.trigger(['profile', 'age']);
+      form.resetField('profile.email');
+      resolveForm(true);
+
+      expect(await result).toBe(false);
+      expect(validateEmail).not.toHaveBeenCalled();
+      expect(form.getErrors().profile).toBeUndefined();
+      expect(form.getErrors().age?.message).toBe('Invalid age');
+    });
   });
 
   it.each([

@@ -9,10 +9,49 @@ import {
 } from '@testing-library/react';
 
 import { Controller } from '../../controller';
+import type { Control, UseFormReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useWatch } from '../../useWatch';
 
 describe('setValues', () => {
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should replace $initial with $next when numeric keys match',
+    ({ initial, next }) => {
+      const { result } = renderHook(() =>
+        useForm<{ answer: string[] | Record<string, string> }>({
+          defaultValues: { answer: initial },
+        }),
+      );
+
+      act(() => {
+        result.current.setValues({ answer: next });
+      });
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
+
+  it('should update field array entries when only the nested row shape changes', () => {
+    const { result } = renderHook(() => {
+      const { control, setValues } = useForm<{
+        items: { answer: string[] | Record<string, string> }[];
+      }>({ defaultValues: { items: [{ answer: ['A'] }] } });
+      const { fields } = useFieldArray({ control, name: 'items' });
+
+      return { fields, setValues };
+    });
+
+    act(() => {
+      result.current.setValues(() => ({ items: [{ answer: { 0: 'A' } }] }));
+    });
+
+    expect(result.current.fields[0].value.answer).toStrictEqual({ 0: 'A' });
+  });
+
   it('validate unchanged values when shouldValidate is enabled', async () => {
     const { result } = renderHook(() =>
       useForm({ defaultValues: { email: '' } }),
@@ -545,6 +584,30 @@ describe('setValues', () => {
     // Form should now be valid
     expect(result.current.formState.isValid).toBe(true);
     expect(result.current.getValues().firstName).toBe('John');
+  });
+
+  it('should reuse the transformed value when updating field state and validating', async () => {
+    const { result } = renderHook(() =>
+      useForm({ defaultValues: { name: 'Alice' } }),
+    );
+    const setValueAs = jest.fn((value: string) => value.trim());
+    const validate = jest.fn(() => true);
+    result.current.register('name', { setValueAs, validate });
+
+    await act(async () => {
+      result.current.setValues(
+        { name: ' Alice ' },
+        { shouldDirty: true, shouldTouch: true, shouldValidate: true },
+      );
+    });
+
+    expect(setValueAs).toHaveBeenCalledTimes(1);
+    expect(result.current.getValues('name')).toBe('Alice');
+    expect(validate).toHaveBeenCalledWith('Alice', { name: 'Alice' });
+    expect(result.current.getFieldState('name')).toMatchObject({
+      isDirty: false,
+      isTouched: true,
+    });
   });
 
   it('propagate shouldDirty and shouldTouch options', async () => {
@@ -1180,5 +1243,43 @@ describe('setValues', () => {
       values: { first: 'one', second: 'two' },
     });
     unsubscribe();
+  });
+
+  it('keep a computed watch up to date when a nested field changes afterwards', () => {
+    type FormValues = { user: { name: string } };
+
+    let methods: UseFormReturn<FormValues>;
+
+    const Name = ({ control }: { control: Control<FormValues> }) => {
+      const user = useWatch({
+        control,
+        compute: (values: FormValues) => values.user,
+      });
+
+      return <p>{user.name}</p>;
+    };
+
+    const Component = () => {
+      methods = useForm<FormValues>({
+        defaultValues: { user: { name: 'a' } },
+      });
+
+      return (
+        <>
+          <input {...methods.register('user.name')} />
+          <Name control={methods.control} />
+        </>
+      );
+    };
+
+    render(<Component />);
+
+    act(() => {
+      methods.setValues({ user: { name: 'b' } });
+    });
+
+    fireEvent.input(screen.getByRole('textbox'), { target: { value: 'c' } });
+
+    expect(screen.getByText('c')).toBeVisible();
   });
 });
