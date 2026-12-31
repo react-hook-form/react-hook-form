@@ -55,8 +55,11 @@ test.describe('controller basic form validation', () => {
     await type(page.locator('#input-textField input'), 'test');
     await page.locator('#input-select > div > div').click();
     await page.locator('.MuiPopover-root ul > li:first-child').click();
-    await page.locator('#input-switch input').click();
-    await page.locator('#input-switch input').blur();
+    const toggle = page.locator('#input-switch input');
+    await toggle.focus();
+    await expect(page.locator('#Select')).toHaveCount(0);
+    await toggle.click();
+    await toggle.blur();
 
     await expect(page.locator('p')).toHaveCount(0);
     // Verified non-deterministic across repeated local runs; exact Cypress

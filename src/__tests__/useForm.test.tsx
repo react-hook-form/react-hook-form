@@ -5044,6 +5044,22 @@ describe('useForm', () => {
     });
   });
 
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should update the values prop from $initial to $next when numeric keys match',
+    ({ initial, next }) => {
+      const { result, rerender } = renderHook((values) => useForm({ values }), {
+        initialProps: { answer: initial },
+      });
+
+      rerender({ answer: next });
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
+
   it('reset the form when the values prop is re-added after being removed', () => {
     const App = ({ values }: { values?: { firstName: string } }) => {
       const { register } = useForm({ values });

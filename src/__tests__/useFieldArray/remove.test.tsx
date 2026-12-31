@@ -40,6 +40,52 @@ describe('remove', () => {
     i = 0;
   });
 
+  it('keep the next row value after removing a row with a disabled input', async () => {
+    const onSubmit = jest.fn();
+    const items = [
+      { sku: 'A', quantity: 1 },
+      { sku: 'B', quantity: 2 },
+    ];
+    const App = () => {
+      const { control, handleSubmit, register } = useForm({
+        defaultValues: { items },
+      });
+      const { fields, remove } = useFieldArray({ name: 'items', control });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          {fields.map((field, index) => (
+            <div key={field.id}>
+              {field.sku === 'A' ? (
+                <input
+                  {...register(`items.${index}.sku`, { disabled: true })}
+                />
+              ) : (
+                field.sku
+              )}
+              <input
+                {...register(`items.${index}.quantity`, {
+                  valueAsNumber: true,
+                })}
+              />
+            </div>
+          ))}
+          <button type="button" onClick={() => remove(0)}>
+            remove
+          </button>
+          <button type="submit">submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+    fireEvent.click(screen.getByText('remove'));
+    fireEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toEqual({ items: [items[1]] });
+  });
+
   it('not copy deleted fields onto a surviving row rendered from useWatch', async () => {
     type FormValues = {
       items: {
