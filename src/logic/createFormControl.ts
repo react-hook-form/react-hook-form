@@ -2523,8 +2523,6 @@ export function createFormControl<
           field = get<FieldRefs, Field>(_fields, name, {});
 
           if (field._f) {
-            // A removed radio stays checked and would win over a new pick. It is
-            // still connected here, so drop it after the commit
             field._f.mount &&
               isRadioInput(field._f.ref) &&
               Promise.resolve().then(() => {
