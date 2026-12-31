@@ -15,6 +15,7 @@ import live from './utils/live';
 import set from './utils/set';
 import { EVENTS } from './constants';
 import type {
+  AnyControl,
   ControllerFieldState,
   Field,
   FieldPath,
@@ -25,7 +26,6 @@ import type {
   Ref,
   SelectionLeafControllerProps,
   SelectionLeafControllerReturn,
-  SelectionLeafGuard,
   UseControllerProps,
   UseControllerReturn,
 } from './types';
@@ -35,9 +35,17 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: UseControllerProps<TFieldValues, TName, TTransformedValues> &
+    AnyControl,
+): UseControllerReturn<TFieldValues, TName>;
 /** Controller for a leaf selection, `name` is optional. */
 export function useController<T>(
-  props: SelectionLeafControllerProps<T> & SelectionLeafGuard<T>,
+  props: SelectionLeafControllerProps<T>,
 ): SelectionLeafControllerReturn<T>;
 /**
  * Hook for controlled inputs. Returns `field`, `fieldState`, and `formState`.

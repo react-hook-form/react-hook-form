@@ -2589,6 +2589,32 @@ describe('select', () => {
       ]);
     });
 
+    it('should keep hidden fields when rows are edited and appended together', () => {
+      const { result } = renderHook(() =>
+        useForm({
+          defaultValues: {
+            items: [
+              { name: 'a', id: 1 },
+              { name: 'b', id: 2 },
+            ],
+          },
+        }),
+      );
+
+      act(() => {
+        result.current
+          .select('items')
+          .select([{ label: 'name' }])
+          .setValues([{ label: 'b' }, { label: 'c' }, { label: 'd' }]);
+      });
+
+      expect(result.current.getValues('items')).toEqual([
+        { name: 'b', id: 1 },
+        { name: 'c', id: 2 },
+        { name: 'd' },
+      ]);
+    });
+
     it('should update useWatch when switching between reshaped selections', () => {
       const { result, rerender } = renderHook(
         ({ field }: { field: 'name' | 'email' }) => {

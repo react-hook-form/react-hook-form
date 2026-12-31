@@ -2525,19 +2525,22 @@ export function createFormControl<
 
           if (field._f) {
             field._f.mount &&
-              isRadioInput(field._f.ref) &&
+              isRadioOrCheckbox(field._f.ref) &&
               Promise.resolve().then(() => {
                 const { _f } = get<FieldRefs, Field>(_fields, name, {});
 
-                if (
-                  _f &&
-                  _f.refs &&
-                  _f.refs.some(live) &&
-                  !_f.refs.every(live)
-                ) {
-                  _f.refs = _f.refs.filter(live);
-                  _f.mount = true;
-                  _setValid();
+                if (_f && _f.refs && _f.refs.some(live)) {
+                  const hasRemovedRadio =
+                    isRadioInput(_f.ref) && !_f.refs.every(live);
+
+                  if (hasRemovedRadio) {
+                    _f.refs = _f.refs.filter(live);
+                  }
+
+                  if (hasRemovedRadio || !_f.mount) {
+                    _f.mount = true;
+                    _setValid();
+                  }
                 }
               });
             field._f.mount = false;

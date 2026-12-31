@@ -8,6 +8,7 @@ import type {
   FieldArrayProps,
   FieldPath,
   FieldValues,
+  SelectionLeafControl,
   UseFormReturn,
 } from '../types';
 import { useController } from '../useController';
@@ -112,7 +113,7 @@ type PreviousFieldArray = <
   }
 }
 
-/** {@link SelectionLeafGuard} */ {
+/** {@link AnyControl} */ {
   /** it should not match the leaf overloads when control or props is any */ {
     /* eslint-disable react-hooks/rules-of-hooks */
     const control: any = {};
@@ -132,5 +133,25 @@ type PreviousFieldArray = <
         return React.createElement('input', field);
       },
     });
+  }
+
+  /** it should keep the leaf overloads for generic wrappers */ {
+    const useGeneric = <T>(control: SelectionLeafControl<T>): T => {
+      useWatch<T>({ control });
+      useFormState({ control }).isDirty;
+      useWatch({ control, compute: (value) => value });
+      Controller({
+        control,
+        render: ({ field }) => React.createElement('p', null, field.name),
+      });
+      const value: T = useController({ control }).field.value;
+      value;
+      return useWatch({ control });
+    };
+    const useGenericArray = <T>(control: SelectionLeafControl<T[]>) =>
+      useFieldArray({ control }).fields.length;
+
+    useGeneric;
+    useGenericArray;
   }
 }

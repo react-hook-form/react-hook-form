@@ -922,6 +922,51 @@ describe('register', () => {
     );
   });
 
+  it('should fail the required rule when a memoized checkbox option is removed', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    const Option = React.memo(function Option({
+      name,
+      register,
+    }: {
+      name: string;
+      register: ReturnType<typeof useForm<{ toppings: string[] }>>['register'];
+    }) {
+      return (
+        <input
+          {...register('toppings', { required: true })}
+          type="checkbox"
+          value={name}
+        />
+      );
+    });
+
+    function Component({ options }: { options: string[] }) {
+      const { register, handleSubmit } = useForm<{ toppings: string[] }>({
+        defaultValues: { toppings: [] },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          {options.map((option) => (
+            <Option key={option} name={option} register={register} />
+          ))}
+          <button>Submit</button>
+        </form>
+      );
+    }
+
+    const { rerender } = render(<Component options={['cheese', 'ham']} />);
+
+    rerender(<Component options={['ham']} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    expect(onValid).not.toHaveBeenCalled();
+  });
+
   describe('when defaultValue is provided', () => {
     it('check checkbox by default when value matches', async () => {
       type FormValues = Partial<{

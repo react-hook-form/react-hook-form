@@ -153,12 +153,11 @@ export const mapItems = (
   });
 
   const isEdited =
-    rows.length === value.length &&
-    matches.some((row, index) => !row && !rows[index]);
+    rows.some((row) => !isUndefined(row)) && matches.some(isUndefined);
 
   return Object.assign(
     value.map((item, index) => {
-      const row = isEdited ? base[index] : matches[index] || claim(index);
+      const row = isEdited ? base[index] : matches[index];
 
       return isUndefined(item) && !row
         ? item

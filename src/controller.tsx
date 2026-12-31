@@ -1,17 +1,24 @@
 import type React from 'react';
 
 import type {
+  AnyControl,
   ControllerProps,
   FieldPath,
   FieldValues,
   SelectionLeafControllerRenderProps,
-  SelectionLeafGuard,
 } from './types';
 import { useController } from './useController';
 
+export function Controller<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: ControllerProps<TFieldValues, TName, TTransformedValues> & AnyControl,
+): React.ReactElement;
 /** Controller for a leaf selection, `name` is optional. */
 export function Controller<T>(
-  props: SelectionLeafControllerRenderProps<T> & SelectionLeafGuard<T>,
+  props: SelectionLeafControllerRenderProps<T>,
 ): React.ReactElement;
 /**
  * Component wrapper around `useController` for controlled inputs.

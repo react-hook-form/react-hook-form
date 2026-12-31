@@ -5,6 +5,7 @@ import generateWatchOutput from './logic/generateWatchOutput';
 import cloneObject from './utils/cloneObject';
 import deepEqual from './utils/deepEqual';
 import type {
+  AnyControl,
   Control,
   DeepPartialSkipArrayKey,
   FieldPath,
@@ -13,7 +14,6 @@ import type {
   FieldValues,
   InternalFieldName,
   SelectionLeafControl,
-  SelectionLeafGuard,
   UseWatchProps,
 } from './types';
 import { useFormControlContext } from './useFormControlContext';
@@ -21,28 +21,46 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
-/** Subscribe to the value of a leaf selection. */
-export function useWatch<T>(
+export function useWatch<TFieldValues extends FieldValues = FieldValues>(
   props: {
-    control: SelectionLeafControl<T>;
-    name?: '';
-    defaultValue?: T;
+    name?: undefined;
+    defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
     disabled?: boolean;
     exact?: boolean;
     compute?: undefined;
-  } & SelectionLeafGuard<T>,
-): T;
-/** Subscribe to the computed value of a leaf selection. */
-export function useWatch<T, TComputeValue>(
+  } & AnyControl,
+): DeepPartialSkipArrayKey<TFieldValues>;
+export function useWatch<
+  TFieldValues extends FieldValues = FieldValues,
+  TTransformedValues = TFieldValues,
+  TComputeValue = unknown,
+>(
   props: {
-    control: SelectionLeafControl<T>;
-    name?: '';
-    defaultValue?: T;
+    name?: undefined;
+    defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
     disabled?: boolean;
     exact?: boolean;
-    compute: (value: T) => TComputeValue;
-  } & SelectionLeafGuard<T>,
+    compute: (formValues: TFieldValues) => TComputeValue;
+  } & AnyControl,
 ): TComputeValue;
+/** Subscribe to the value of a leaf selection. */
+export function useWatch<T>(props: {
+  control: SelectionLeafControl<T>;
+  name?: '';
+  defaultValue?: T;
+  disabled?: boolean;
+  exact?: boolean;
+  compute?: undefined;
+}): T;
+/** Subscribe to the computed value of a leaf selection. */
+export function useWatch<T, TComputeValue>(props: {
+  control: SelectionLeafControl<T>;
+  name?: '';
+  defaultValue?: T;
+  disabled?: boolean;
+  exact?: boolean;
+  compute: (value: T) => TComputeValue;
+}): TComputeValue;
 /** Watches the entire form; re-renders when any value changes. */
 export function useWatch<
   TFieldValues extends FieldValues = FieldValues,
@@ -147,7 +165,8 @@ export function useWatch<
 export function useWatch<TFieldValues extends FieldValues>(
   watchProps?:
     | UseWatchProps<TFieldValues>
-    | { control: SelectionLeafControl<any>; name?: '' },
+    | { control: SelectionLeafControl<any>; name?: '' }
+    | AnyControl,
 ) {
   const props = watchProps as UseWatchProps<TFieldValues> | undefined;
   const formControl = useFormControlContext<TFieldValues>();

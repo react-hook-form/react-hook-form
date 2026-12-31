@@ -8,6 +8,13 @@ import { default as React_2 } from 'react';
 import { ReactNode } from 'react';
 
 // @public (undocumented)
+export type AnyControl = {
+    control: {
+        readonly [ANY_CONTROL]: true;
+    };
+};
+
+// @public (undocumented)
 export const appendErrors: (name: InternalFieldName, validateAllFieldCriteria: boolean, errors: InternalFieldErrors, type: string, message: ValidateResult) => {};
 
 // Warning: (ae-forgotten-export) The symbol "ArrayPathInternal" needs to be exported by the entry point index.d.ts
@@ -81,8 +88,11 @@ export type Control<TFieldValues extends FieldValues = FieldValues, TContext = a
     setError: UseFormSetError<TFieldValues>;
 };
 
+// @public (undocumented)
+export function Controller<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues>(props: ControllerProps<TFieldValues, TName, TTransformedValues> & AnyControl): React_2.ReactElement;
+
 // @public
-export function Controller<T>(props: SelectionLeafControllerRenderProps<T> & SelectionLeafGuard<T>): React_2.ReactElement;
+export function Controller<T>(props: SelectionLeafControllerRenderProps<T>): React_2.ReactElement;
 
 // @public
 export function Controller<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues>(props: ControllerProps<TFieldValues, TName, TTransformedValues>): React_2.ReactElement;
@@ -214,8 +224,11 @@ export type Field = {
     } & RegisterOptions;
 };
 
+// @public (undocumented)
+export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues> & AnyControl): React_2.ReactElement;
+
 // @public
-export function FieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayRenderProps<T, TKeyName> & SelectionLeafGuard<T>): React_2.ReactElement;
+export function FieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayRenderProps<T, TKeyName>): React_2.ReactElement;
 
 // @public
 export function FieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues>): React_2.ReactElement;
@@ -752,9 +765,6 @@ export type SelectionLeafFormState<T> = Omit<FormState_2<SelectionLeafValues<T>>
 };
 
 // @public (undocumented)
-export type SelectionLeafGuard<T> = unknown extends T ? never : unknown;
-
-// @public (undocumented)
 export type SelectionLeafName<T> = Extract<'', FieldPath<SelectionLeafValues<T>>>;
 
 // @public (undocumented)
@@ -842,8 +852,11 @@ export type TriggerConfig = Partial<{
     shouldTouch: boolean;
 }>;
 
+// @public (undocumented)
+export function useController<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues>(props: UseControllerProps<TFieldValues, TName, TTransformedValues> & AnyControl): UseControllerReturn<TFieldValues, TName>;
+
 // @public
-export function useController<T>(props: SelectionLeafControllerProps<T> & SelectionLeafGuard<T>): SelectionLeafControllerReturn<T>;
+export function useController<T>(props: SelectionLeafControllerProps<T>): SelectionLeafControllerReturn<T>;
 
 // @public
 export function useController<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>, TTransformedValues = TFieldValues>(props: UseControllerProps<TFieldValues, TName, TTransformedValues>): UseControllerReturn<TFieldValues, TName>;
@@ -866,8 +879,11 @@ export type UseControllerReturn<TFieldValues extends FieldValues = FieldValues, 
     fieldState: ControllerFieldState;
 };
 
+// @public (undocumented)
+export function useFieldArray<TFieldValues extends FieldValues = FieldValues, TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: UseFieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues> & AnyControl): UseFieldArrayReturn<TFieldValues, TName, TKeyName>;
+
 // @public
-export function useFieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayProps<T, TKeyName> & SelectionLeafGuard<T>): SelectionLeafFieldArrayReturn<T, TKeyName>;
+export function useFieldArray<T, TKeyName extends string = 'id'>(props: SelectionLeafFieldArrayProps<T, TKeyName>): SelectionLeafFieldArrayReturn<T, TKeyName>;
 
 // @public
 export function useFieldArray<TFieldValues extends FieldValues = FieldValues, TFieldArrayName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>, TKeyName extends string = 'id', TTransformedValues = TFieldValues>(props: UseFieldArrayProps<TFieldValues, TFieldArrayName, TKeyName, TTransformedValues>): UseFieldArrayReturn<TFieldValues, TFieldArrayName, TKeyName>;
@@ -1055,13 +1071,16 @@ export type UseFormSetValue<TFieldValues extends FieldValues> = <TFieldName exte
 // @public (undocumented)
 export type UseFormSetValues<TFieldValues extends FieldValues> = (value: Partial<TFieldValues> | ResetAction<TFieldValues>, options?: SetValueConfig) => void;
 
+// @public (undocumented)
+export function useFormState<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props: UseFormStateProps<TFieldValues, TTransformedValues> & AnyControl): UseFormStateReturn<TFieldValues>;
+
 // @public
 export function useFormState<T>(props: {
     control: SelectionLeafControl<T>;
     name?: '';
     disabled?: boolean;
     exact?: boolean;
-} & SelectionLeafGuard<T>): SelectionLeafFormState<T>;
+}): SelectionLeafFormState<T>;
 
 // @public
 export function useFormState<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props?: UseFormStateProps<TFieldValues, TTransformedValues>): UseFormStateReturn<TFieldValues>;
@@ -1107,6 +1126,24 @@ export type UseFormWatch<TFieldValues extends FieldValues> = {
     (callback: WatchObserver<TFieldValues>, defaultValues?: DeepPartial<TFieldValues>): Subscription;
 };
 
+// @public (undocumented)
+export function useWatch<TFieldValues extends FieldValues = FieldValues>(props: {
+    name?: undefined;
+    defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
+    disabled?: boolean;
+    exact?: boolean;
+    compute?: undefined;
+} & AnyControl): DeepPartialSkipArrayKey<TFieldValues>;
+
+// @public (undocumented)
+export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues, TComputeValue = unknown>(props: {
+    name?: undefined;
+    defaultValue?: DeepPartialSkipArrayKey<TFieldValues>;
+    disabled?: boolean;
+    exact?: boolean;
+    compute: (formValues: TFieldValues) => TComputeValue;
+} & AnyControl): TComputeValue;
+
 // @public
 export function useWatch<T>(props: {
     control: SelectionLeafControl<T>;
@@ -1115,7 +1152,7 @@ export function useWatch<T>(props: {
     disabled?: boolean;
     exact?: boolean;
     compute?: undefined;
-} & SelectionLeafGuard<T>): T;
+}): T;
 
 // @public
 export function useWatch<T, TComputeValue>(props: {
@@ -1125,7 +1162,7 @@ export function useWatch<T, TComputeValue>(props: {
     disabled?: boolean;
     exact?: boolean;
     compute: (value: T) => TComputeValue;
-} & SelectionLeafGuard<T>): TComputeValue;
+}): TComputeValue;
 
 // @public
 export function useWatch<TFieldValues extends FieldValues = FieldValues, TTransformedValues = TFieldValues>(props: {
@@ -1286,8 +1323,8 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 //
 // src/types/form.ts:600:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
 // src/types/form.ts:976:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:135:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
-// src/types/select.ts:161:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:137:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
+// src/types/select.ts:163:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
