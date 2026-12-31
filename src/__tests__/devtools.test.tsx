@@ -132,9 +132,9 @@ describe('DevTool', () => {
 
     render(<Form />);
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Show dev panel' })[0],
-    );
+    screen
+      .getAllByRole('button', { name: 'Show dev panel' })
+      .forEach((button) => fireEvent.click(button));
     fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
 
     await waitFor(() =>
@@ -339,7 +339,7 @@ describe('DevTool', () => {
         <form onSubmit={handleSubmit(() => {})}>
           {fields.map((field, index) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`items.${index}.value`, {
                 required: 'Value is required',
               })}

@@ -61,13 +61,11 @@ import type {
   UseFormWatch,
   ValidateFormEventType,
   WatchInternal,
-  WatchObserver,
 } from '../types';
 import cloneObject from '../utils/cloneObject';
-import compact from '../utils/compact';
 import convertToArrayPayload from '../utils/convertToArrayPayload';
 import createSubject from '../utils/createSubject';
-import deepEqual from '../utils/deepEqual';
+import deepEqual, { deepEqualIgnoreUndefined } from '../utils/deepEqual';
 import extractFormValues from '../utils/extractFormValues';
 import get from '../utils/get';
 import has from '../utils/has';
@@ -167,7 +165,7 @@ export const DEFAULT_FORM_STATE = {
 
 export function createFormControl<
   TFieldValues extends FieldValues = FieldValues,
-  TContext = any,
+  TContext = unknown,
   TTransformedValues = TFieldValues,
 >(
   props: UseFormProps<TFieldValues, TContext, TTransformedValues> = {},
@@ -267,6 +265,7 @@ export function createFormControl<
   let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
+  let _setValidController: AbortController | undefined;
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
@@ -294,7 +293,7 @@ export function createFormControl<
     }
   };
 
-  const _setValid = async (shouldUpdateValid?: boolean) => {
+  const _setValid = async (shouldUpdateValid?: boolean): Promise<void> => {
     if (_state.keepIsValid) {
       return;
     }
@@ -303,8 +302,36 @@ export function createFormControl<
       const resetVersion = _versions.reset;
       let isValid: boolean;
       if (_options.resolver) {
-        isValid = isEmptyObject((await _runSchema(undefined, true)).errors);
-        callId === _versions.isValid && _updateIsValidating();
+        _setValidController && _setValidController.abort();
+        const controller = (_setValidController =
+          typeof AbortController !== 'undefined'
+            ? new AbortController()
+            : undefined);
+        let result: { errors: FieldErrors } | undefined;
+        let hasError = false;
+        let resolverError: unknown;
+        try {
+          result = await _runSchema(
+            undefined,
+            true,
+            controller && controller.signal,
+          );
+        } catch (error) {
+          hasError = true;
+          resolverError = error;
+        }
+        callId === _versions.isValid &&
+          resetVersion === _versions.reset &&
+          _updateIsValidating();
+        if (hasError) {
+          if (!controller || !controller.signal.aborted) {
+            throw resolverError;
+          }
+          return callId === _versions.isValid
+            ? _setValid(shouldUpdateValid)
+            : undefined;
+        }
+        isValid = isEmptyObject(result!.errors);
       } else {
         isValid = await executeBuiltInValidation({
           fields: _fields,
@@ -728,7 +755,7 @@ export function createFormControl<
 
     if (!_options.disabled || shouldDirty === true) {
       if (!isBlurEvent || shouldDirty) {
-        const isCurrentFieldPristine = deepEqual(
+        const isCurrentFieldPristine = deepEqualIgnoreUndefined(
           get(_defaultValues, name),
           fieldValue,
           { loose: true },
@@ -865,6 +892,7 @@ export function createFormControl<
   const _runSchema = async (
     name?: InternalFieldName[],
     onlyCheckValid?: boolean,
+    signal?: AbortSignal,
   ) => {
     _updateIsValidating(name, true);
     const names =
@@ -885,16 +913,15 @@ export function createFormControl<
           )
         : name || _names.mount;
 
-    return await _options.resolver!(
-      _formValues,
-      _options.context,
-      getResolverOptions(
+    return await _options.resolver!(_formValues, _options.context, {
+      ...getResolverOptions(
         names,
         _fields,
         _options.criteriaMode,
         _options.shouldUseNativeValidation && !onlyCheckValid,
       ),
-    );
+      ...(signal ? { signal } : {}),
+    });
   };
 
   const executeSchemaAndUpdateState = async (names?: InternalFieldName[]) => {
@@ -1199,9 +1226,10 @@ export function createFormControl<
 
   const _getDirty: GetIsDirty = (name, data) => (
     name && !isUndefined(data) && set(_formValues, name, data),
-    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues, {
-      loose: true,
-    })
+    !deepEqualIgnoreUndefined(
+      _state.mount ? _formValues : _defaultValues,
+      _defaultValues,
+    )
   );
 
   const _getWatch: WatchInternal<TFieldValues> = (
@@ -1226,14 +1254,15 @@ export function createFormControl<
 
   const _getFieldArray = <TFieldArrayValues>(
     name: InternalFieldName,
-  ): Partial<TFieldArrayValues>[] =>
-    compact(
-      get(
-        _state.mount || has(_formValues, name) ? _formValues : _defaultValues,
-        name,
-        _options.shouldUnregister ? get(_defaultValues, name, []) : [],
-      ),
+  ): Partial<TFieldArrayValues>[] => {
+    const values = get(
+      _state.mount || has(_formValues, name) ? _formValues : _defaultValues,
+      name,
+      _options.shouldUnregister ? get(_defaultValues, name, []) : [],
     );
+
+    return Array.isArray(values) ? [...values] : [];
+  };
 
   const clearStaleValidity = (name: InternalFieldName) =>
     _options.shouldUseNativeValidation &&
@@ -1267,7 +1296,9 @@ export function createFormControl<
           !options.shouldValidate &&
           !deepEqual(previousValue, get(_formValues, name)) &&
           clearStaleValidity(name);
+      }
 
+      if (fieldReference && !fieldReference._c) {
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
             ? ''
@@ -1454,7 +1485,8 @@ export function createFormControl<
     const isFieldArray = _names.array.has(name);
     const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
-    const isValueUnchanged = deepEqual(previousValue, cloneValue);
+    const isValueUnchanged =
+      has(_formValues, name) && deepEqual(previousValue, cloneValue);
     let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
@@ -1685,7 +1717,7 @@ export function createFormControl<
 
   const onChange: ChangeHandler = async (event) => {
     _state.mount = true;
-    const target = event.target;
+    const target = event.target as HTMLInputElement;
     let name: string = target.name;
     let isFieldValueUpdated = true;
     const field: Field = get(_fields, name);
@@ -1781,7 +1813,7 @@ export function createFormControl<
       !isBlurEvent &&
         _subjects.state.next({
           name,
-          type: event.type,
+          type: event.type as EventType,
           ...(_hasValuesSubscriber(name)
             ? { values: cloneObject(_formValues) }
             : {}),
@@ -1810,7 +1842,7 @@ export function createFormControl<
       if (!_options.resolver && _options.validate) {
         await validateForm({
           name: name as FieldPath<TFieldValues>,
-          eventType: event.type,
+          eventType: event.type as ValidateFormEventType,
         });
         if (changeResetVersion !== _versions.reset) {
           return;
@@ -1883,7 +1915,7 @@ export function createFormControl<
               fields: _fields,
               onlyCheckValid: true,
               name: name as FieldPath<TFieldValues>,
-              eventType: event.type,
+              eventType: event.type as ValidateFormEventType,
             });
 
             if (resetVersion !== _versions.reset) {
@@ -2199,41 +2231,14 @@ export function createFormControl<
   };
 
   const watch: UseFormWatch<TFieldValues> = (
-    name?:
-      | FieldPath<TFieldValues>
-      | ReadonlyArray<FieldPath<TFieldValues>>
-      | WatchObserver<TFieldValues>,
+    name?: FieldPath<TFieldValues> | ReadonlyArray<FieldPath<TFieldValues>>,
     defaultValue?: DeepPartial<TFieldValues>,
-  ) => {
-    if (isFunction(name)) {
-      const valuesSubscriber = {};
-      _valuesSubscribers.add(valuesSubscriber);
-      const { unsubscribe } = _subjects.state.subscribe({
-        next: (payload) =>
-          'values' in payload &&
-          name(
-            payload.values || _getWatch(undefined, defaultValue),
-            payload as {
-              name?: FieldPath<TFieldValues>;
-              type?: EventType;
-              value?: unknown;
-            },
-          ),
-      });
-
-      return {
-        unsubscribe: () => {
-          _valuesSubscribers.delete(valuesSubscriber);
-          unsubscribe();
-        },
-      };
-    }
-    return _getWatch(
+  ) =>
+    _getWatch(
       name as InternalFieldName | InternalFieldName[],
       defaultValue,
       true,
     );
-  };
 
   const _subscribe: FromSubscribe<TFieldValues> = (props) => {
     const valuesSubscriber = { name: props.name, exact: props.exact };
@@ -2468,7 +2473,9 @@ export function createFormControl<
       name,
       onChange,
       onBlur: onChange,
-      ref: (ref: HTMLInputElement | null): void => {
+      ref: (instance: unknown): void => {
+        const ref = instance as HTMLInputElement | null;
+
         if (ref) {
           _names.registerName.add(name);
           register(name, options);
@@ -2501,6 +2508,7 @@ export function createFormControl<
           const newField = {
             ...field._f,
           };
+          delete newField._c;
           if (radioOrCheckbox) {
             newField.refs = [
               ...refs.filter(live),
@@ -2546,9 +2554,13 @@ export function createFormControl<
             field._f.mount = false;
           }
 
-          (_options.shouldUnregister || options.shouldUnregister) &&
-            !(isNameInFieldArray(_names.array, name) && _state.action) &&
+          if (
+            (_options.shouldUnregister || options.shouldUnregister) &&
+            !(isNameInFieldArray(_names.array, name) && _state.action)
+          ) {
+            _names.unMount.size || Promise.resolve().then(_removeUnmounted);
             _names.unMount.add(name);
+          }
         }
       },
     };
@@ -2594,6 +2606,7 @@ export function createFormControl<
         e.preventDefault && e.preventDefault();
         e.persist && e.persist();
       }
+      _removeUnmounted();
       let fieldValues:
         | TFieldValues
         | TTransformedValues
@@ -2761,6 +2774,7 @@ export function createFormControl<
     }
 
     _versions.reset++;
+    _setValidController && _setValidController.abort();
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
     const isEmptyResetValues = isEmptyObject(formValues);
@@ -2833,16 +2847,10 @@ export function createFormControl<
             FieldPath<TFieldValues>
           > = get(values, fieldName);
 
-          if (
-            isDirty &&
-            (!isUndefined(existingValue) || has(_formValues, fieldName))
-          ) {
+          if (isDirty && has(_formValues, fieldName)) {
             set(values, fieldName, existingValue);
             isFieldArray && retainedArrays.add(fieldName);
-          } else if (
-            !isDirty &&
-            (!isUndefined(newValue) || has(values, fieldName))
-          ) {
+          } else if (!isDirty && has(values, fieldName)) {
             setValue(fieldName as FieldPath<TFieldValues>, newValue);
           }
         }
@@ -2872,10 +2880,11 @@ export function createFormControl<
 
         if (keepStateOptions.keepFieldsRef) {
           for (const fieldName of _names.mount) {
-            setValue(
-              fieldName as FieldPath<TFieldValues>,
-              get(values, fieldName),
-            );
+            (has(values, fieldName) || has(_formValues, fieldName)) &&
+              setValue(
+                fieldName as FieldPath<TFieldValues>,
+                get(values, fieldName),
+              );
           }
         } else {
           _fields = {};
@@ -2993,9 +3002,7 @@ export function createFormControl<
             : !!(
                 keepStateOptions.keepDefaultValues &&
                 formValues &&
-                !deepEqual(formValues, _defaultValues, {
-                  loose: true,
-                })
+                !deepEqualIgnoreUndefined(formValues, _defaultValues)
               ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
@@ -3201,8 +3208,14 @@ export function createFormControl<
       set _state(value) {
         _state = value;
       },
+      get _resetCallId() {
+        return _versions.reset;
+      },
       get _defaultValues() {
         return _defaultValues;
+      },
+      set _defaultValues(value) {
+        _defaultValues = value;
       },
       get _names() {
         return _names;

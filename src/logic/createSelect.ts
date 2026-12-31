@@ -622,18 +622,6 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
           );
         }
 
-        if (isFunction(name)) {
-          const names = getScopeNames(scope);
-
-          return methods.watch((values, info) => {
-            const scoped = pick(scope, values);
-            const relative = relativeName(scope, info.name);
-
-            matchesScope(names, info.name, relative) &&
-              name(scoped, { ...info, name: relative, values: scoped });
-          });
-        }
-
         const value = (methods.watch as Method)(
           resolve(name),
           scopeDefaultValue(

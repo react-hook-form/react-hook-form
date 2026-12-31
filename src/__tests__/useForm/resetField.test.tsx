@@ -1393,7 +1393,7 @@ describe('resetField', () => {
     );
 
     expect(result.current.fields).toEqual([
-      { id: expect.any(String), value: 'new' },
+      { key: expect.any(String), value: { value: 'new' } },
     ]);
     expect(result.current.getValues()).toEqual({ test: [{ value: 'new' }] });
     expect(result.current.isDirty).toBe(false);
@@ -1412,7 +1412,7 @@ describe('resetField', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`test.${index}.value`)} />
+            <input key={field.key} {...register(`test.${index}.value`)} />
           ))}
           <button type="button" onClick={() => setValue('test', [])}>
             empty

@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import {
+  Controller,
+  createFormControl,
+  useController,
+  useFieldArray,
+  useForm,
+  useFormState,
+} from 'react-hook-form';
+import {
   act,
   fireEvent,
   render,
@@ -29,14 +37,6 @@ import type {
 import isFunction from '../utils/isFunction';
 import noop from '../utils/noop';
 import sleep from '../utils/sleep';
-import {
-  Controller,
-  createFormControl,
-  useController,
-  useFieldArray,
-  useForm,
-  useFormState,
-} from '../';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -269,7 +269,7 @@ describe('useForm', () => {
           <>
             {fields.map((field, i) => (
               <input
-                key={field.id}
+                key={field.key}
                 {...register(`test2.${i}.value` as const)}
               />
             ))}
@@ -1419,6 +1419,7 @@ describe('useForm', () => {
             },
             names: ['test'],
             shouldUseNativeValidation: undefined,
+            signal: expect.any(AbortSignal),
           },
         );
 

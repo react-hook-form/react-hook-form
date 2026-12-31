@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -12,7 +13,6 @@ import { Controller } from '../controller';
 import type { Control, FieldPath, FieldValues, UseFormReturn } from '../types';
 import { useController } from '../useController';
 import { useFieldArray } from '../useFieldArray';
-import { useForm } from '../useForm';
 import { FormProvider, useFormContext } from '../useFormContext';
 import { useWatch } from '../useWatch';
 import isBoolean from '../utils/isBoolean';
@@ -196,8 +196,9 @@ describe('useController', () => {
     };
 
     render(<Component />);
+    renderCounter.fill(0);
 
-    expect(renderCounter).toEqual([2, 2]);
+    expect(renderCounter).toEqual([0, 0]);
 
     fireEvent.change(screen.getAllByRole('textbox')[1], {
       target: {
@@ -211,7 +212,7 @@ describe('useController', () => {
 
     expect(screen.getByText('isTouched')).toBeVisible();
 
-    expect(renderCounter).toEqual([2, 4]);
+    expect(renderCounter).toEqual([0, 2]);
 
     fireEvent.change(screen.getAllByRole('textbox')[0], {
       target: {
@@ -221,7 +222,7 @@ describe('useController', () => {
 
     fireEvent.blur(screen.getAllByRole('textbox')[0]);
 
-    expect(renderCounter).toEqual([3, 4]);
+    expect(renderCounter).toEqual([1, 2]);
   });
 
   describe('checkbox', () => {
@@ -630,7 +631,12 @@ describe('useController', () => {
 
   it('update with inline defaultValue', async () => {
     const onSubmit = jest.fn();
-    const App = () => {
+
+    type AppProps = {
+      onSubmit: (data: unknown) => void;
+    };
+
+    const App = ({ onSubmit }: AppProps) => {
       const { control, handleSubmit } = useForm();
       useController({ control, defaultValue: 'test', name: 'test' });
 
@@ -645,7 +651,7 @@ describe('useController', () => {
       );
     };
 
-    render(<App />);
+    render(<App onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button'));
 
@@ -1335,7 +1341,7 @@ describe('useController', () => {
           <>
             {fields.map((field, index) => (
               <Controller
-                key={field.id}
+                key={field.key}
                 control={control}
                 name={`items.${index}.name`}
                 render={({ field }) => <input {...field} />}
@@ -1827,7 +1833,9 @@ describe('useController', () => {
   it('not omit form value when disabled is not been presented', async () => {
     const onSubmit = jest.fn();
 
-    const App = () => {
+    type AppProps = { onSubmit: (data: unknown) => void };
+
+    const App = ({ onSubmit }: AppProps) => {
       const { handleSubmit, control } = useForm({
         defaultValues: {
           test: 'test',
@@ -1866,7 +1874,7 @@ describe('useController', () => {
       );
     };
 
-    render(<App />);
+    render(<App onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'submit' }));
 
@@ -1956,8 +1964,9 @@ describe('useController', () => {
     };
 
     render(<App />);
+    renderCounter.test = renderCounter.test_with_suffix = 0;
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 0, test_with_suffix: 0 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -1973,7 +1982,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 0 });
 
     await act(async () => {
       fireEvent.change(
@@ -1990,7 +1999,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
   });
 
   it('listen to similar fields with exact - false', async () => {
@@ -2053,8 +2062,9 @@ describe('useController', () => {
     };
 
     render(<App />);
+    renderCounter.test = renderCounter.test_with_suffix = 0;
 
-    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
+    expect(renderCounter).toEqual({ test: 0, test_with_suffix: 0 });
     expect(screen.queryByText('test is required')).toBeNull();
     expect(screen.queryByText('test_with_suffix is required')).toBeNull();
 
@@ -2070,7 +2080,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
+    expect(renderCounter).toEqual({ test: 2, test_with_suffix: 2 });
 
     await act(async () => {
       fireEvent.change(
@@ -2087,7 +2097,7 @@ describe('useController', () => {
 
     expect(await screen.findByText('test_with_suffix isDirty')).toBeVisible();
 
-    expect(renderCounter).toEqual({ test: 6, test_with_suffix: 6 });
+    expect(renderCounter).toEqual({ test: 4, test_with_suffix: 4 });
   });
 
   it('prevent value leakage and preserve previous field value when name changes', () => {
@@ -2705,6 +2715,85 @@ describe('useController', () => {
     );
   });
 
+  it('not write the stored value into a controlled input that displays a different value', async () => {
+    const onSubmit = jest.fn();
+
+    function App() {
+      const { control, handleSubmit, setValue } = useForm({
+        defaultValues: { cents: 1200 },
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+          <Controller
+            name="cents"
+            control={control}
+            render={({ field }) => (
+              <input
+                {...field}
+                type="number"
+                value={field.value / 100}
+                onChange={(e) => field.onChange(e.target.valueAsNumber * 100)}
+              />
+            )}
+          />
+          <button type="button" onClick={() => setValue('cents', 1200)}>
+            set
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    }
+
+    render(<App />);
+
+    const input = screen.getByRole('spinbutton') as HTMLInputElement;
+
+    fireEvent.click(screen.getByRole('button', { name: 'set' }));
+    expect(input).toHaveValue(12);
+
+    fireEvent.change(input, { target: { value: input.valueAsNumber + 1 } });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ cents: 1300 }));
+  });
+
+  it('not notify subscribers when a controlled value is set to the same value', () => {
+    const callback = jest.fn();
+
+    function App() {
+      const { control, setValue, subscribe } = useForm({
+        defaultValues: { test: 'a' },
+      });
+
+      React.useEffect(
+        () => subscribe({ formState: { values: true }, callback }),
+        [subscribe],
+      );
+
+      return (
+        <>
+          <Controller
+            name="test"
+            control={control}
+            render={({ field }) => <input {...field} />}
+          />
+          <button onClick={() => setValue('test', 'a')}>same</button>
+          <button onClick={() => setValue('test', 'b')}>different</button>
+        </>
+      );
+    }
+
+    render(<App />);
+    callback.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'same' }));
+    expect(callback).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'different' }));
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox')).toHaveValue('b');
+  });
   it.each([
     ['without', {}],
     ['with', { defaultValue: 'prop' }],
@@ -2729,7 +2818,7 @@ describe('useController', () => {
           <form onSubmit={handleSubmit((data) => onSubmit(data))}>
             {fields.map((item, index) => (
               <Controller
-                key={item.id}
+                key={item.key}
                 control={control}
                 name={`list.${index}.name`}
                 {...props}
@@ -2781,7 +2870,7 @@ describe('useController', () => {
         <form onSubmit={handleSubmit((data) => onSubmit(data))}>
           {fields.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={control}
               name={`list.${index}.name`}
               render={({ field }) => <input {...field} />}
@@ -2842,7 +2931,7 @@ describe('useController', () => {
           <>
             {fields.map((item, index) => (
               <Controller
-                key={item.id}
+                key={item.key}
                 control={control}
                 name={`list.${index}.${field}`}
                 defaultValue="John"
@@ -2889,7 +2978,7 @@ describe('useController', () => {
         <>
           {fields.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={control}
               name={`list.${index}.name`}
               render={({ field }) => <input {...field} />}
@@ -2919,5 +3008,135 @@ describe('useController', () => {
     fireEvent.click(screen.getByRole('button', { name: 'reset' }));
     await act(async () => {});
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('should show the value when a registered input replaces a Controller', () => {
+    const App = () => {
+      const [controlled, setControlled] = useState(true);
+      const { control, register } = useForm({
+        defaultValues: { test: 'default' },
+      });
+
+      return (
+        <>
+          {controlled ? (
+            <Controller
+              control={control}
+              name="test"
+              render={({ field }) => <input key="controlled" {...field} />}
+            />
+          ) : (
+            <input key="registered" {...register('test')} />
+          )}
+          <button onClick={() => setControlled(false)}>switch</button>
+        </>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'changed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+
+    expect(screen.getByRole('textbox')).toHaveValue('changed');
+  });
+
+  it.each([
+    ['swap', ['a', 'c', 'b']],
+    ['move', ['c', 'a', 'b']],
+    ['prepend', ['new', 'a', 'b', 'c']],
+    ['remove', ['b', 'c']],
+  ] as const)(
+    'should show the row values after %s when rows mix Controller and register',
+    (method, expected) => {
+      const App = () => {
+        const { control, register } = useForm({
+          defaultValues: {
+            list: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+          },
+        });
+        const { fields, swap, move, prepend, remove } = useFieldArray({
+          control,
+          name: 'list',
+        });
+        const actions = {
+          swap: () => swap(1, 2),
+          move: () => move(2, 0),
+          prepend: () => prepend({ name: 'new' }),
+          remove: () => remove(0),
+        };
+
+        return (
+          <>
+            {fields.map((item, index) => (
+              <div key={item.key}>
+                {index % 2 ? (
+                  <input {...register(`list.${index}.name`)} />
+                ) : (
+                  <Controller
+                    control={control}
+                    name={`list.${index}.name`}
+                    render={({ field }) => <input {...field} />}
+                  />
+                )}
+              </div>
+            ))}
+            <button onClick={actions[method]}>action</button>
+          </>
+        );
+      };
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'action' }));
+
+      expect(
+        screen
+          .getAllByRole('textbox')
+          .map((input) => (input as HTMLInputElement).value),
+      ).toEqual(expected);
+    },
+  );
+
+  it('should validate a registered input that replaces a Controller', async () => {
+    const onValid = jest.fn();
+    const onInvalid = jest.fn();
+
+    const App = () => {
+      const [controlled, setControlled] = useState(true);
+      const { control, register, handleSubmit } = useForm({
+        defaultValues: { test: 'default' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onValid, onInvalid)}>
+          {controlled ? (
+            <Controller
+              control={control}
+              name="test"
+              rules={{ required: true }}
+              render={({ field }) => <input key="controlled" {...field} />}
+            />
+          ) : (
+            <input key="registered" {...register('test', { required: true })} />
+          )}
+          <button type="button" onClick={() => setControlled(false)}>
+            switch
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    expect(onValid).not.toHaveBeenCalled();
   });
 });

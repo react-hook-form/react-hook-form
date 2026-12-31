@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -12,7 +13,6 @@ import { VALIDATION_MODE } from '../../constants';
 import { Controller } from '../../controller';
 import type { Control, UseFieldArrayReturn, UseFormReturn } from '../../types';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import get from '../../utils/get';
@@ -703,58 +703,6 @@ describe('setValue', () => {
       });
 
       expect(result.current).toBe('abc');
-    });
-
-    it('track field names', () => {
-      type FormValues = {
-        enabled: boolean;
-        child: {
-          dependent: boolean;
-        };
-      };
-
-      function App() {
-        const { control, watch, setValue } = useForm<FormValues>({
-          defaultValues: { enabled: false, child: { dependent: false } },
-        });
-
-        // Propagate the easy-to-edit form values that we add back to template ID
-        // values.
-        React.useEffect(() => {
-          const subscription = watch((formData, { name }) => {
-            if (name === 'enabled') {
-              setValue(`child.dependent`, !!formData.enabled);
-            }
-          });
-          return () => subscription.unsubscribe();
-        }, [setValue, watch]);
-
-        watch('child');
-
-        return (
-          <div>
-            <form>
-              <label>
-                Enabled
-                <Controller
-                  render={({ field: { value, ...props } }) => (
-                    <input type="checkbox" {...props} checked={!!value} />
-                  )}
-                  name="enabled"
-                  control={control}
-                />
-              </label>
-              <input type="submit" />
-            </form>
-          </div>
-        );
-      }
-
-      render(<App />);
-
-      expect(() =>
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Enabled' })),
-      ).not.toThrow();
     });
   });
 
@@ -1473,7 +1421,7 @@ describe('setValue', () => {
         <>
           {fields.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={control}
               name={`names.${index}.name` as const}
               render={({ field }) => <input data-testid={inputId} {...field} />}
@@ -1506,7 +1454,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`items.${index}` as const}
               render={({ field: { value } }) => (
@@ -1559,7 +1507,7 @@ describe('setValue', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <Controller
                 control={control}
                 name={`rows.${index}.b` as const}
@@ -1644,7 +1592,7 @@ describe('setValue', () => {
         <div>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={control}
               name={`rows.0.items.${index}.y` as const}
               render={({ field }) => <input aria-label="y" {...field} />}
@@ -1729,7 +1677,7 @@ describe('setValue', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <Child key={field.id} control={control} index={index} />
+            <Child key={field.key} control={control} index={index} />
           ))}
           <button
             onClick={() => {
@@ -2315,7 +2263,7 @@ describe('setValue', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 data-testid="name"
                 {...register(`items.${index}.name`, { required: true })}
@@ -2546,26 +2494,18 @@ describe('setValue on a field array with fewer rows', () => {
     },
   );
 
-  it.each(['watch', 'subscribe'])(
-    'should call a %s callback once with the field array name when rows are removed',
-    (method) => {
-      const result = setup();
-      const callback = jest.fn();
+  it('should call a subscribe callback once with the field array name when rows are removed', () => {
+    const result = setup();
+    const callback = jest.fn();
+    result.current.subscribe({
+      formState: { values: true },
+      callback: ({ name }) => callback(name),
+    });
 
-      if (method === 'watch') {
-        result.current.watch((_, { name }) => callback(name));
-      } else {
-        result.current.subscribe({
-          formState: { values: true },
-          callback: ({ name }) => callback(name),
-        });
-      }
+    act(() => result.current.setValue('items', [{ name: 'a' }]));
 
-      act(() => result.current.setValue('items', [{ name: 'a' }]));
-
-      expect(callback.mock.calls).toEqual([['items']]);
-    },
-  );
+    expect(callback.mock.calls).toEqual([['items']]);
+  });
 
   it('should not call a subscriber of another field when rows are removed', () => {
     const { result } = renderHook(() => {
@@ -2600,7 +2540,7 @@ describe('setValue on a field array with fewer rows', () => {
 
     return fields.map((field, tagIndex) => (
       <input
-        key={field.id}
+        key={field.key}
         {...register(`${name}.${tagIndex}.value`, { required: true })}
       />
     ));
@@ -2617,7 +2557,7 @@ describe('setValue on a field array with fewer rows', () => {
     const { fields } = useFieldArray({ control, name: 'group.items' });
 
     return fields.map((field, index) => (
-      <div key={field.id}>
+      <div key={field.key}>
         <input {...register(`group.items.${index}.name`, { required: true })} />
         <Tags index={index} />
       </div>
@@ -2671,7 +2611,7 @@ describe('setValue on a field array with fewer rows', () => {
 
         return fields.map((field, index) => (
           <input
-            key={field.id}
+            key={field.key}
             {...register(`items.${index}.name`, {
               setValueAs: (value) => value + '!',
             })}
@@ -2759,7 +2699,7 @@ describe('setValue on a field array with fewer rows', () => {
 
         return fieldArray.fields.map((field, index) => (
           <input
-            key={field.id}
+            key={field.key}
             {...form.register(`group.items.${index}.name`, { required: true })}
           />
         ));

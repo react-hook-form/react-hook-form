@@ -13,13 +13,13 @@ import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
 import noop from '../../utils/noop';
 
-let i = 0;
+let mockId = 0;
 
-jest.mock('../../logic/generateId', () => () => String(i++));
+jest.mock('../../logic/generateId', () => () => String(mockId++));
 
 describe('swap', () => {
   beforeEach(() => {
-    i = 0;
+    mockId = 0;
   });
 
   it('swap into pointed position', () => {
@@ -44,8 +44,8 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { id: '1', value: '2' },
-      { id: '0', value: '1' },
+      { key: '1', value: { value: '2' } },
+      { key: '0', value: { value: '1' } },
     ]);
   });
 
@@ -71,8 +71,8 @@ describe('swap', () => {
     });
 
     expect(result.current.fields).toEqual([
-      { id: '1', value: '2' },
-      { id: '0', value: '1' },
+      { key: '1', value: { value: '2' } },
+      { key: '0', value: { value: '1' } },
     ]);
   });
 
@@ -92,7 +92,7 @@ describe('swap', () => {
     act(() => swap(0, -1));
 
     expect(form.getValues('test.0.value')).toBe('edited');
-    expect(result.current.fields[0].id).toBe(fields[0].id);
+    expect(result.current.fields[0].key).toBe(fields[0].key);
   });
 
   it.each(['isDirty', 'dirtyFields'])(
@@ -150,7 +150,7 @@ describe('swap', () => {
         <form onSubmit={handleSubmit(noop)}>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const, { required: true })}
             />
           ))}
@@ -196,7 +196,7 @@ describe('swap', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => append({ value: '' })}>
             append
@@ -239,7 +239,7 @@ describe('swap', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => swap(0, 1)}>
             swap
@@ -280,7 +280,7 @@ describe('swap', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={`${field.id}`}>
+            <div key={field.key}>
               <input {...register(`test.${i}.value` as const)} />
             </div>
           ))}
@@ -350,6 +350,7 @@ describe('swap', () => {
         undefined,
         {
           criteriaMode: undefined,
+          signal: expect.any(AbortSignal),
           fields: {},
           names: [],
         },
@@ -406,7 +407,9 @@ describe('swap', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -456,7 +459,9 @@ describe('swap', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}

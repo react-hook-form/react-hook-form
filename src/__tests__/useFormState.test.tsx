@@ -13,6 +13,7 @@ import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
+import { useWatch } from '../useWatch';
 import deepEqual from '../utils/deepEqual';
 import noop from '../utils/noop';
 
@@ -409,6 +410,7 @@ describe('useFormState', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: {
@@ -416,7 +418,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('only re-render when subscribed field names updated', async () => {
@@ -530,6 +532,7 @@ describe('useFormState', () => {
     };
 
     render(<Component />);
+    count = 0;
 
     fireEvent.change(screen.getByPlaceholderText('firstName'), {
       target: {
@@ -537,7 +540,7 @@ describe('useFormState', () => {
       },
     });
 
-    expect(count).toEqual(2);
+    expect(count).toEqual(0);
   });
 
   it('be able to stop the formState subscription', async () => {
@@ -603,7 +606,7 @@ describe('useFormState', () => {
       return (
         <div>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <Controller
                 control={control}
                 name={`test.${index}.data` as const}
@@ -811,7 +814,7 @@ describe('useFormState', () => {
     }
 
     function Form({ values }: { values: FormValues }) {
-      const { getValues, control } = useForm<FormValues>({
+      const { control } = useForm<FormValues>({
         defaultValues: {
           firstName: '',
         },
@@ -820,10 +823,11 @@ describe('useFormState', () => {
           keepDefaultValues: true,
         },
       });
+      const firstName = useWatch({ control, name: 'firstName' });
 
       return (
         <>
-          <p>{getValues().firstName}</p>
+          <p>{firstName}</p>
           <Input control={control} />
         </>
       );

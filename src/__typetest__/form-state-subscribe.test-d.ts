@@ -1,5 +1,4 @@
 // types/__tests__/formState.tsd.ts
-import { FormStateSubscribe } from '../formState';
 import { FormState } from '../index';
 import type { FieldValues } from '../types';
 import { type UseFormStateReturn } from '../types';
@@ -22,7 +21,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
     /* eslint-disable react-hooks/rules-of-hooks */
     const { control } = useForm<FormType>();
 
-    void FormStateSubscribe({
+    void FormState({
       control,
       render: (state) => {
         // Whole object
@@ -84,7 +83,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   /** it should accept a single subscribed name and keep the return type */ {
     const { control } = useForm<FormType>();
 
-    void FormStateSubscribe({
+    void FormState({
       control,
       name: 'baz.qux',
       render: (state) => {
@@ -103,7 +102,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   /** it should accept multiple subscribed names and keep the return type */ {
     const { control } = useForm<FormType>();
 
-    void FormStateSubscribe({
+    void FormState({
       control,
       name: ['foo', 'bar', 'baz.qux'] as const,
       render: (state) => {
@@ -136,7 +135,7 @@ import type { Equal, Expect, NotEqual } from './__fixtures__';
   /** it should allow using context (no control prop) and still infer types when provided upstream */ {
     // This block is purely type-level: we just assert render param type remains UseFormStateReturn<any>
     // when control isn't passed directly. Actual inference comes from provider at runtime.
-    void FormStateSubscribe({
+    void FormState({
       // no control
       render: (state) => {
         // Without a generic argument here, state defaults to FieldValues

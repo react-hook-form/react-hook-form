@@ -8,8 +8,6 @@ import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
-import isFocusable from './utils/isFocusable';
-import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
 import live from './utils/live';
 import set from './utils/set';
@@ -104,11 +102,7 @@ export function useController<
     : mapItems(scope, _defaultValue, true);
 
   const defaultValueMemo = React.useMemo(() => {
-    const resolved = get(
-      control._formValues,
-      name,
-      get(control._defaultValues, name, defaultValue),
-    );
+    const resolved = get(control._defaultValues, name, defaultValue);
 
     return (
       isUndefined(resolved) ? getNullAncestorValue(control, name) : resolved
@@ -135,7 +129,6 @@ export function useController<
   const _props = React.useRef(props);
   const _shouldUnregister = React.useRef(shouldUnregister);
   const _proxyRef = React.useRef<Ref | null>(null);
-  const _elementRef = React.useRef<unknown>(null);
 
   const _registeredName = React.useRef<string | undefined>(undefined);
   const _registerProps = React.useRef(
@@ -236,20 +229,11 @@ export function useController<
   }, [name, control]);
 
   const ref = React.useCallback(
-    (elm: Partial<HTMLInputElement> | null) => {
+    (instance: unknown) => {
+      const elm = instance as Ref | null;
+
       if (elm) {
-        _elementRef.current = elm;
-        const focus = () => isFunction(elm.focus) && elm.focus();
-        _proxyRef.current = {
-          get focus() {
-            return isFocusable(elm as Ref) ? focus : undefined;
-          },
-          select: () => isFunction(elm.select) && elm.select(),
-          setCustomValidity: (message: string) =>
-            isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
-          reportValidity: () =>
-            isFunction(elm.reportValidity) && elm.reportValidity(),
-        } as Ref;
+        _proxyRef.current = elm;
       }
 
       const field: Field | undefined = get(control._fields, name);
@@ -308,6 +292,7 @@ export function useController<
       !isUndefined(_props.current.defaultValue) &&
       isUndefined(get(control._defaultValues, name))
     ) {
+      control._defaultValues = { ...control._defaultValues };
       set(
         control._defaultValues,
         name,
@@ -339,7 +324,7 @@ export function useController<
     const updateMounted = (name: InternalFieldName, value: boolean) => {
       const field: Field = get(control._fields, name);
 
-      if (field && field._f) {
+      if (field && field._f && (value || field._f._c)) {
         field._f.mount = value;
         field._f._c = value;
       }
@@ -375,7 +360,7 @@ export function useController<
         !(
           _props.current.control === control &&
           _registeredName.current === name &&
-          live(_elementRef.current as Ref)
+          live(_proxyRef.current as Ref)
         );
 
       (

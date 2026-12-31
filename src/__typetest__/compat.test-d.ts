@@ -30,10 +30,9 @@ type PreviousController = <
 type PreviousFieldArray = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
-  TKeyName extends string = 'id',
   TTransformedValues = TFieldValues,
 >(
-  props: FieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues>,
+  props: FieldArrayProps<TFieldValues, TName, TTransformedValues>,
 ) => React.ReactElement;
 
 /** {@link Controller} */ {

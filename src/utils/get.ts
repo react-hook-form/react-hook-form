@@ -27,7 +27,7 @@ export default <T, TResult = unknown>(
   }, object);
 
   return (
-    isUndefined(result) || result === object
+    isUndefined(result) || !paths.length
       ? isUndefined(object[path as keyof T])
         ? defaultValue
         : object[path as keyof T]

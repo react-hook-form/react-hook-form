@@ -437,7 +437,7 @@ describe('getValues', () => {
       return (
         <form>
           {fields.map((field, index) => (
-            <input key={field.id} {...register(`records.${index}.name`)} />
+            <input key={field.key} {...register(`records.${index}.name`)} />
           ))}
           <p>{JSON.stringify(dirtyFields)}</p>
           <button

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useForm } from 'react-hook-form';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import type {
 } from '../../types';
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
-import { useForm } from '../../useForm';
 import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import noop from '../../utils/noop';
@@ -31,13 +31,13 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-let i = 0;
+let mockId = 0;
 
-jest.mock('../../logic/generateId', () => () => String(i++));
+jest.mock('../../logic/generateId', () => () => String(mockId++));
 
 describe('remove', () => {
   beforeEach(() => {
-    i = 0;
+    mockId = 0;
   });
 
   it('keep the next row value after removing a row with a disabled input', async () => {
@@ -55,7 +55,7 @@ describe('remove', () => {
       return (
         <form onSubmit={handleSubmit(onSubmit)}>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               {field.sku === 'A' ? (
                 <input
                   {...register(`items.${index}.sku`, { disabled: true })}
@@ -114,7 +114,7 @@ describe('remove', () => {
         <>
           {items.map((item, index) => (
             <Controller
-              key={item.id}
+              key={item.key}
               control={methods.control}
               name={
                 item.description
@@ -164,7 +164,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${i}.name` as const)} />
               <button type={'button'} onClick={() => remove(i)}>
                 remove
@@ -230,7 +230,7 @@ describe('remove', () => {
         <form>
           <input {...register('name')} />
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`items.${i}.value` as const)} />
               <button type="button" onClick={() => remove(i)}>
                 remove{i}
@@ -278,7 +278,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 {...register(`test.${i}.name` as const, { required: true })}
               />
@@ -340,7 +340,9 @@ describe('remove', () => {
       result.current.remove(1);
     });
 
-    expect(result.current.fields).toEqual([{ id: '0', value: 'default' }]);
+    expect(result.current.fields).toEqual([
+      { key: '0', value: { value: 'default' } },
+    ]);
 
     await act(async () => {
       result.current.remove(0);
@@ -460,7 +462,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value`)} />
+            <input key={field.key} {...register(`test.${i}.value`)} />
           ))}
           <button type="button" onClick={() => append({ value: 'append' })}>
             append
@@ -518,7 +520,7 @@ describe('remove', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const, { required: true })}
             />
           ))}
@@ -582,7 +584,7 @@ describe('remove', () => {
         <form>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const, { required: true })}
             />
           ))}
@@ -632,7 +634,7 @@ describe('remove', () => {
         <form onSubmit={handleSubmit(noop)}>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const, { required: true })}
             />
           ))}
@@ -702,7 +704,7 @@ describe('remove', () => {
       return (
         <fieldset>
           {fields.map((field, i) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input
                 {...control.register(
                   `test.${index}.nested.${i}.test` as const,
@@ -800,7 +802,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((field, i) => (
-            <input key={field.id} {...register(`test.${i}.value` as const)} />
+            <input key={field.key} {...register(`test.${i}.value` as const)} />
           ))}
           <button type="button" onClick={() => append({ value: '' })}>
             append
@@ -849,7 +851,7 @@ describe('remove', () => {
       return (
         <div>
           {fields.map((field, i) => (
-            <div key={`${field.id}`}>
+            <div key={field.key}>
               <input {...register(`test.${i}.value` as const)} />
             </div>
           ))}
@@ -952,7 +954,7 @@ describe('remove', () => {
           <ul>
             {fields.map((item, index) => {
               return (
-                <li key={item.id}>
+                <li key={item.key}>
                   <Controller
                     render={({ field }) => <input {...field} />}
                     name={`test.${index}.firstName` as const}
@@ -1011,7 +1013,7 @@ describe('remove', () => {
           <ul>
             {fields.map((item, index) => {
               return (
-                <li key={item.id}>
+                <li key={item.key}>
                   <Controller
                     name={`test.${index}.lastName` as const}
                     control={control}
@@ -1057,31 +1059,29 @@ describe('remove', () => {
     };
 
     const App = () => {
-      const methods = useForm<FormValues>({
+      const { control, getFieldState } = useForm<FormValues>({
         defaultValues: { items: [{ value: 'x' }] },
       });
       const { fields, append, remove } = useFieldArray({
-        control: methods.control,
+        control,
         name: 'items',
       });
-      // Track only the form-level flag (e.g. a Save button), the way most
-      // apps do — per-field state below is read via getFieldState.
-      const { isDirty } = useFormState({ control: methods.control });
+      const formState = useFormState({ control });
       const fieldDirty = fields.length
-        ? methods.getFieldState('items.0.value').isDirty
+        ? getFieldState('items.0.value', formState).isDirty
         : false;
 
       return (
         <form>
           {fields.map((field, index) => (
             <Controller
-              key={field.id}
-              control={methods.control}
+              key={field.key}
+              control={control}
               name={`items.${index}.value` as const}
               render={({ field: { ...rest } }) => <input {...rest} />}
             />
           ))}
-          <p>{`form-dirty:${isDirty}`}</p>
+          <p>{`form-dirty:${formState.isDirty}`}</p>
           <p>{`field-dirty:${fieldDirty}`}</p>
           <button type="button" onClick={() => remove(0)}>
             remove
@@ -1135,7 +1135,12 @@ describe('remove', () => {
           test: [],
         },
         undefined,
-        { criteriaMode: undefined, fields: {}, names: [] },
+        {
+          criteriaMode: undefined,
+          fields: {},
+          names: [],
+          signal: expect.any(AbortSignal),
+        },
       );
     });
 
@@ -1197,7 +1202,7 @@ describe('remove', () => {
           <form onSubmit={handleSubmit(onSubmit)}>
             {fields.map((field, index) => {
               return (
-                <div key={field.id}>
+                <div key={field.key}>
                   <input {...register(`test.${index}.firstName` as const)} />
                   <Controller
                     name={`test.${index}.lastName` as const}
@@ -1342,7 +1347,7 @@ describe('remove', () => {
         <form onSubmit={handleSubmit((data) => (output = data))}>
           {fields.map((field, index) => (
             <div
-              key={field.id}
+              key={field.key}
               style={{ display: 'flex', alignItems: 'center' }}
             >
               <Controller
@@ -1404,7 +1409,9 @@ describe('remove', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -1452,7 +1459,9 @@ describe('remove', () => {
       return (
         <form onSubmit={handleSubmit(setData)}>
           {fields.map((field, index) => {
-            return <input key={field.id} {...register(`test.${index}.test`)} />;
+            return (
+              <input key={field.key} {...register(`test.${index}.test`)} />
+            );
           })}
           <button
             type={'button'}
@@ -1533,7 +1542,7 @@ describe('remove', () => {
       return (
         <form>
           {fields.map((item, index) => (
-            <div key={item.id}>
+            <div key={item.key}>
               <Controller
                 control={control}
                 name={`items.${index}.name`}
@@ -1629,7 +1638,7 @@ describe('remove', () => {
       return (
         <form onSubmit={handleSubmit((data) => setRecord(data))}>
           {fields.map((field, index) => (
-            <div key={field.id}>
+            <div key={field.key}>
               <input {...register(`test.${index}.value`)} />
               <button type="button" onClick={() => remove(index)}>
                 remove
@@ -1857,7 +1866,7 @@ describe('remove', () => {
         <div>
           {fields.map((field, i) => (
             <Controller
-              key={field.id}
+              key={field.key}
               control={methods.control}
               name={`test.${i}.value` as const}
               render={({ field }) => <input {...field} />}
@@ -1909,7 +1918,7 @@ describe('remove', () => {
         <div>
           {fields.map((field, i) => (
             <input
-              key={field.id}
+              key={field.key}
               {...register(`test.${i}.value` as const)}
               placeholder={`test-${i}`}
             />
@@ -2057,7 +2066,7 @@ describe('remove', () => {
         return (
           <form onSubmit={handleSubmit(onSubmit)}>
             {fields.map((field, index) => (
-              <Row key={field.id} index={index} register={register} />
+              <Row key={field.key} index={index} register={register} />
             ))}
             <button type="button" onClick={() => remove(1)}>
               remove
@@ -2130,7 +2139,7 @@ describe('remove', () => {
           return (
             <form onSubmit={handleSubmit(onSubmit)}>
               {fields.map((field, index) => (
-                <Variants key={field.id} control={control} index={index} />
+                <Variants key={field.key} control={control} index={index} />
               ))}
               <button type="button" onClick={() => remove(2)}>
                 remove

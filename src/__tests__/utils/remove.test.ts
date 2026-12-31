@@ -1,6 +1,19 @@
 import remove from '../../utils/remove';
 
 describe('remove', () => {
+  it.each(['', 0, false])('keep falsy value %p after removal', (value) => {
+    expect(remove([value, 'remove'], 1)).toEqual([value]);
+    expect(remove([undefined, value, null, 'remove'], 3)).toEqual([
+      undefined,
+      value,
+      null,
+    ]);
+  });
+
+  it('keep remaining nullish values', () => {
+    expect(remove([null, 'hello'], 1)).toEqual([null]);
+  });
+
   it('remove item accordingly', () => {
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], 1),
@@ -8,7 +21,7 @@ describe('remove', () => {
 
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], [1, 2]),
-    ).toEqual([]);
+    ).toEqual([undefined]);
 
     expect(
       remove([, , { type: 'required', message: '', ref: 'test' }], [0, 1]),
@@ -26,7 +39,7 @@ describe('remove', () => {
         ],
         [3, 2],
       ),
-    ).toEqual([]);
+    ).toEqual([undefined, undefined, null, undefined]);
 
     expect(
       remove(

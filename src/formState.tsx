@@ -29,12 +29,3 @@ export const FormState = <
   render,
 }: FormStateProps<TFieldValues, TTransformedValues>) =>
   render(useFormState({ control, name, disabled, exact }));
-
-/** @deprecated Use `FormState` instead. Kept as an alias for backward compatibility. */
-export const FormStateSubscribe = FormState;
-
-/** @deprecated Use `FormStateProps` instead. Kept as an alias for backward compatibility. */
-export type FormStateSubscribeProps<
-  TFieldValues extends FieldValues,
-  TTransformedValues = TFieldValues,
-> = FormStateProps<TFieldValues, TTransformedValues>;

@@ -1,10 +1,10 @@
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 
-import { FormStateSubscribe } from '../formState';
+import { FormState } from '../formState';
 import { useForm } from '../useForm';
 
-describe('FormStateSubscribe with SSR', () => {
+describe('FormState with SSR', () => {
   it('render correctly', () => {
     const Component = () => {
       const { control } = useForm<{
@@ -12,7 +12,7 @@ describe('FormStateSubscribe with SSR', () => {
       }>();
 
       return (
-        <FormStateSubscribe
+        <FormState
           control={control}
           name="test"
           render={(state) => <span>{state.errors.test?.message}</span>}
