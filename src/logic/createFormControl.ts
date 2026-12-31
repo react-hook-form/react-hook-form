@@ -1062,6 +1062,7 @@ export function createFormControl<
     };
   }) => {
     const resetVersion = _versions.reset;
+    const validVersion = _versions.isValid;
     if (_options.validate && !context.runRootValidation) {
       context.runRootValidation = true;
       const result = await validateForm({
@@ -1084,6 +1085,10 @@ export function createFormControl<
     }
 
     for (const name in fields) {
+      if (onlyCheckValid && validVersion !== _versions.isValid) {
+        break;
+      }
+
       const field = fields[name];
 
       if (field) {
