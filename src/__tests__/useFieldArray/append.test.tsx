@@ -179,16 +179,16 @@ describe('append', () => {
 
     expect(currentFields).toEqual([
       { id: '0', test: 'test' },
-      { id: '2', test: 'test' },
+      { id: '1', test: 'test' },
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'appendBatch' }));
 
     expect(currentFields).toEqual([
       { id: '0', test: 'test' },
-      { id: '2', test: 'test' },
-      { id: '5', test: 'test-batch' },
-      { id: '6', test: 'test-batch1' },
+      { id: '1', test: 'test' },
+      { id: '2', test: 'test-batch' },
+      { id: '3', test: 'test-batch1' },
     ]);
   });
 

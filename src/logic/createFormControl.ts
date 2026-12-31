@@ -126,6 +126,15 @@ export const defaultOptions = {
   shouldFocusError: true,
 } as const;
 
+const withDefaultOptions = <T extends UseFormProps<any, any, any>>(
+  options: T,
+) => ({
+  ...options,
+  mode: options.mode ?? defaultOptions.mode,
+  reValidateMode: options.reValidateMode ?? defaultOptions.reValidateMode,
+  shouldFocusError: options.shouldFocusError ?? defaultOptions.shouldFocusError,
+});
+
 const replaceDirtyFieldsInPlace = (
   dirtyFields: Record<string, unknown>,
   nextDirtyFields: Record<string, unknown>,
@@ -136,6 +145,11 @@ const replaceDirtyFieldsInPlace = (
 
   Object.assign(dirtyFields, nextDirtyFields);
 };
+
+const getFocusableRef = (fieldReference?: Field['_f']) =>
+  fieldReference?.refs
+    ? fieldReference.refs.find(isFocusable)
+    : fieldReference?.ref;
 
 export const DEFAULT_FORM_STATE = {
   submitCount: 0,
@@ -166,10 +180,7 @@ export function createFormControl<
     'formState'
   >;
 } {
-  let _options = {
-    ...defaultOptions,
-    ...props,
-  };
+  let _options = withDefaultOptions(props);
   let _formState: FormState<TFieldValues> & {
     values?: TFieldValues;
     name?: string;
@@ -354,6 +365,12 @@ export function createFormControl<
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
 
+  const _notifyIsValidating = () =>
+    _subjects.state.next({
+      validatingFields: _formState.validatingFields,
+      isValidating: !isEmptyObject(_formState.validatingFields),
+    });
+
   const _updateIsValidating = (names?: string[], isValidating?: boolean) => {
     if (
       (!_options.disabled || !isValidating) &&
@@ -361,10 +378,7 @@ export function createFormControl<
     ) {
       _updateValidatingFields(names || _names.mount, isValidating);
 
-      _subjects.state.next({
-        validatingFields: _formState.validatingFields,
-        isValidating: !isEmptyObject(_formState.validatingFields),
-      });
+      _notifyIsValidating();
     }
   };
 
@@ -634,7 +648,7 @@ export function createFormControl<
       ) {
         const fieldValue = shouldSkipSetValueAs
           ? defaultValue
-          : getFieldValue(field._f);
+          : getFieldValue(field._f, defaultValue);
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
           if (
@@ -651,7 +665,15 @@ export function createFormControl<
           }
         }
       } else {
-        setFieldValue(name, defaultValue);
+        setFieldValue(
+          name,
+          defaultValue,
+          {},
+          false,
+          false,
+          false,
+          defaultValue,
+        );
       }
 
       if (_state.mount && !_state.action) {
@@ -709,6 +731,7 @@ export function createFormControl<
         const isCurrentFieldPristine = deepEqual(
           get(_defaultValues, name),
           fieldValue,
+          { loose: true },
         );
 
         if (_isTracked('isDirty')) {
@@ -739,7 +762,9 @@ export function createFormControl<
                 )
               : true;
 
-          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue);
+          dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue, {
+            loose: true,
+          });
           set(_formState.dirtyFields, name, dirtyValue);
         }
 
@@ -752,7 +777,11 @@ export function createFormControl<
 
           const nextDirtyFields = _getNextDirtyFields();
 
-          if (!deepEqual(_formState.dirtyFields, nextDirtyFields)) {
+          if (
+            !deepEqual(_formState.dirtyFields, nextDirtyFields, {
+              loose: true,
+            })
+          ) {
             dirtyFieldsChanged = true;
             output.name = stringToPath(name)[0];
             replaceDirtyFieldsInPlace(_formState.dirtyFields, nextDirtyFields);
@@ -817,7 +846,7 @@ export function createFormControl<
 
     if (
       (error
-        ? !deepEqual(previousFieldError, error, true)
+        ? !deepEqual(previousFieldError, error, { noRef: true })
         : previousFieldError) ||
       !isEmptyObject(fieldState) ||
       shouldUpdateValid
@@ -904,6 +933,7 @@ export function createFormControl<
         const hasNestedFields =
           isObject(field) && Object.keys(field).some((key) => key !== '_f');
 
+        isFieldArrayRootError && set(_formState.errors, name, []);
         isFieldArrayRootError
           ? updateFieldArrayRootError(
               _formState.errors,
@@ -1164,7 +1194,9 @@ export function createFormControl<
 
   const _getDirty: GetIsDirty = (name, data) => (
     name && !isUndefined(data) && set(_formValues, name, data),
-    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues)
+    !deepEqual(_state.mount ? _formValues : _defaultValues, _defaultValues, {
+      loose: true,
+    })
   );
 
   const _getWatch: WatchInternal<TFieldValues> = (
@@ -1198,6 +1230,12 @@ export function createFormControl<
       ),
     );
 
+  const clearStaleValidity = (name: InternalFieldName) =>
+    _options.shouldUseNativeValidation &&
+    (get(_formState.errors, name) ||
+      Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name)) &&
+    clearCustomValidity(_fields, [name]);
+
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
@@ -1205,6 +1243,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1215,6 +1254,11 @@ export function createFormControl<
       if (fieldReference) {
         !fieldReference.disabled &&
           set(_formValues, name, getFieldValueAs(value, fieldReference));
+
+        _options.shouldUseNativeValidation &&
+          !options.shouldValidate &&
+          !deepEqual(previousValue, get(_formValues, name)) &&
+          clearStaleValidity(name);
 
         fieldValue =
           isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
@@ -1320,6 +1364,7 @@ export function createFormControl<
     skipClone = false,
     skipRender = false,
     skipValueRender = false,
+    previousValue?: unknown,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1327,6 +1372,9 @@ export function createFormControl<
       }
       const fieldValue = value[fieldKey];
       const fieldName = name + '.' + fieldKey;
+      const previousFieldValue = (previousValue as FieldValues | undefined)?.[
+        fieldKey
+      ];
       const field: FieldRefs | undefined = get(_fields, fieldName);
 
       if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
@@ -1344,6 +1392,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         setFieldValue(
           fieldName,
@@ -1352,6 +1401,7 @@ export function createFormControl<
           skipClone,
           skipRender,
           skipValueRender,
+          previousFieldValue,
         );
         continue;
       }
@@ -1367,6 +1417,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           )
         : setFieldValue(
             fieldName,
@@ -1375,6 +1426,7 @@ export function createFormControl<
             skipClone,
             skipRender,
             skipValueRender,
+            previousFieldValue,
           );
     }
   };
@@ -1508,6 +1560,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
       } else {
         setFieldValues(
@@ -1517,6 +1570,7 @@ export function createFormControl<
           skipClone,
           skipStateEmit,
           skipValueRender,
+          previous,
         );
 
         if (
@@ -1648,24 +1702,27 @@ export function createFormControl<
       let error;
       let isValid;
       let shouldFlushError = false;
-      let fieldValue = target.type
-        ? getFieldValue(field._f)
-        : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;
+      const currentValue =
+        target.type && (isBlurEvent || isCheckBoxInput(field._f.ref))
+          ? get(_formValues, name)
+          : undefined;
+      let fieldValue = target.type
+        ? getFieldValue(field._f, currentValue)
+        : getEventValue(event);
 
       if (isBlurEvent && target.type) {
         const { ref, refs, setValueAs } = field._f;
-        const value = get(_formValues, name);
 
         if (
           !refs &&
           !setValueAs &&
-          !isString(value) &&
+          !isString(currentValue) &&
           !isMultipleSelect(ref) &&
-          ref.value === String(value ?? '')
+          ref.value === String(currentValue ?? '')
         ) {
-          fieldValue = value;
+          fieldValue = currentValue;
         }
       }
 
@@ -1688,6 +1745,8 @@ export function createFormControl<
 
       !isBlurEvent && _bumpFieldArrayVersion(name);
       set(_formValues, name, cloneObject(fieldValue));
+
+      shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
 
       if (isBlurEvent) {
         if (!target || !target.readOnly) {
@@ -1847,6 +1906,14 @@ export function createFormControl<
               | FieldPath<TFieldValues>
               | FieldPath<TFieldValues>[],
           );
+
+        if (!isUndefined(fieldState.isDirty)) {
+          fieldState.isDirty = _formState.isDirty;
+        }
+        if (!isUndefined(fieldState.dirtyFields)) {
+          fieldState.dirtyFields = _formState.dirtyFields;
+        }
+
         shouldRenderByError(name, isValid, error, fieldState);
         shouldFlushError &&
           Object.prototype.hasOwnProperty.call(delayErrorCallbacks, name) &&
@@ -1876,6 +1943,7 @@ export function createFormControl<
     _state.keepIsValid = false;
     let isValid;
     let validationResult;
+    const fieldVersion = _versions.fields;
     const fieldNames = convertToArrayPayload(name) as InternalFieldName[];
     const resetVersion = _versions.reset;
 
@@ -1888,7 +1956,6 @@ export function createFormControl<
         ? !fieldNames.some((name) => get(errors, name))
         : isValid;
     } else if (name) {
-      const fieldVersion = _versions.fields;
       const fields = fieldNames.map((fieldName) => {
         const field: FieldRefs = get(_fields, fieldName);
         return field && field._f ? { [fieldName]: field } : field;
@@ -1945,6 +2012,7 @@ export function createFormControl<
     if (options.shouldTouch) {
       const touchField = (fieldName: InternalFieldName) => {
         !_names.array.has(fieldName) &&
+          !_isStale(fieldName, fieldVersion) &&
           set(_formState.touchedFields, fieldName, true);
       };
 
@@ -2123,9 +2191,7 @@ export function createFormControl<
     });
 
     if (options && options.shouldFocus) {
-      const fieldRef = field._f?.refs
-        ? field._f.refs.find((ref) => !ref.disabled) || field._f.refs[0]
-        : ref;
+      const fieldRef = getFocusableRef(field._f);
 
       fieldRef && fieldRef.focus && fieldRef.focus();
     }
@@ -2311,7 +2377,21 @@ export function createFormControl<
       return false;
     }
 
-    disabled ? _names.disabled.add(name) : _names.disabled.delete(name);
+    if (disabled) {
+      _names.disabled.add(name);
+      _fieldVersions[name] = ++_versions.fields;
+      cancelDelayedError(name);
+      if (has(_formState.validatingFields, name)) {
+        _updateValidatingFields([name]);
+        if (_proxyFormState.isValidating || _proxyFormState.validatingFields) {
+          Promise.resolve().then(_notifyIsValidating);
+        } else {
+          _notifyIsValidating();
+        }
+      }
+    } else {
+      _names.disabled.delete(name);
+    }
     return true;
   };
 
@@ -2556,11 +2636,17 @@ export function createFormControl<
           (isObject(fieldValues) || Array.isArray(fieldValues))
         ) {
           for (const name of _names.disabled) {
-            unset(fieldValues, name);
+            if (get(_fields, `${name}._f`)) {
+              unset(fieldValues, name);
+            } else {
+              _names.disabled.delete(name);
+            }
           }
         }
 
-        if (isEmptyObject(_formState.errors)) {
+        const isValidSubmission = isEmptyObject(_formState.errors);
+
+        if (isValidSubmission) {
           _subjects.state.next({
             errors: {},
           });
@@ -2586,6 +2672,7 @@ export function createFormControl<
             isSubmitted: true,
             isSubmitting: _activeSubmitCount > 1 && _formState.isSubmitting,
             isSubmitSuccessful:
+              isValidSubmission &&
               isEmptyObject(_formState.errors) &&
               resetVersion >= _errorsClearedVersion &&
               !onValidFailed,
@@ -2682,30 +2769,32 @@ export function createFormControl<
 
     Object.keys(delayErrorCallbacks).forEach(cancelDelayedError);
 
-    if (!keepStateOptions.keepDefaultValues) {
-      if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
-        for (const name of fieldArrayNames) {
-          if (!get(_formState.dirtyFields, name)) {
-            continue;
-          }
+    if (keepStateOptions.keepDirtyValues && !keepStateOptions.keepValues) {
+      for (const name of fieldArrayNames) {
+        if (!get(_formState.dirtyFields, name)) {
+          continue;
+        }
 
-          const previous = get(_defaultValues, name);
-          const current = get(_formValues, name);
-          const incoming = get(values, name);
+        const previous = get(_defaultValues, name);
+        const current = get(_formValues, name);
+        const incoming = get(values, name);
 
-          if (
-            Array.isArray(previous) &&
-            Array.isArray(current) &&
-            Array.isArray(incoming) &&
-            current.length < previous.length &&
-            deepEqual(previous, incoming.slice(0, previous.length))
-          ) {
-            set(values, name, current.concat(incoming.slice(previous.length)));
-            retainedArrays.add(name);
-          }
+        if (
+          Array.isArray(previous) &&
+          Array.isArray(current) &&
+          Array.isArray(incoming) &&
+          (incoming.length === previous.length ||
+            (!keepStateOptions.keepDefaultValues &&
+              current.length < previous.length)) &&
+          deepEqual(previous, incoming.slice(0, previous.length))
+        ) {
+          set(values, name, current.concat(incoming.slice(previous.length)));
+          retainedArrays.add(name);
         }
       }
+    }
 
+    if (!keepStateOptions.keepDefaultValues) {
       _defaultValues = updatedValues;
     }
 
@@ -2902,7 +2991,9 @@ export function createFormControl<
             : !!(
                 keepStateOptions.keepDefaultValues &&
                 formValues &&
-                !deepEqual(formValues, _defaultValues)
+                !deepEqual(formValues, _defaultValues, {
+                  loose: true,
+                })
               ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
@@ -2980,24 +3071,17 @@ export function createFormControl<
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
     const field: Field | undefined = get(_fields, name);
-    const fieldReference = field && field._f;
+    const fieldRef = getFocusableRef(field && field._f) as
+      | HTMLInputElement
+      | undefined;
 
-    if (fieldReference) {
-      const fieldRef = (
-        fieldReference.refs
-          ? fieldReference.refs.find((ref) => !ref.disabled) ||
-            fieldReference.refs[0]
-          : fieldReference.ref
-      ) as HTMLInputElement;
-
-      if (fieldRef.focus) {
-        setTimeout(() => {
-          fieldRef.focus();
-          options.shouldSelect &&
-            isFunction(fieldRef.select) &&
-            fieldRef.select();
-        });
-      }
+    if (fieldRef && fieldRef.focus) {
+      setTimeout(() => {
+        fieldRef.focus && fieldRef.focus();
+        options.shouldSelect &&
+          isFunction(fieldRef.select) &&
+          fieldRef.select();
+      });
     }
   };
 
@@ -3052,6 +3136,9 @@ export function createFormControl<
     values,
     options = {},
   ) => {
+    if (_pendingDefaultValues) {
+      _pendingDefaultValues.cancelled = true;
+    }
     _defaultValues = cloneObject(values);
 
     if (!options.keepDirty) {
@@ -3128,10 +3215,10 @@ export function createFormControl<
         return _options;
       },
       set _options(value) {
-        _options = {
+        _options = withDefaultOptions({
           ..._options,
           ...value,
-        };
+        });
         _validationModeBeforeSubmit = getValidationModes(_options.mode);
         _validationModeAfterSubmit = getValidationModes(
           _options.reValidateMode,

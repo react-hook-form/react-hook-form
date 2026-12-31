@@ -79,6 +79,30 @@ describe('useFieldArray', () => {
       ]);
     });
 
+    it('only generates initial ids once across unrelated renders', () => {
+      const { result, rerender } = renderHook(() => {
+        const { control } = useForm({
+          defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+        });
+        return useFieldArray({ control, name: 'test' });
+      });
+
+      const fields = result.current.fields;
+      rerender();
+
+      expect(result.current.fields).toBe(fields);
+      expect(i).toBe(2);
+
+      act(() => result.current.append({ value: 'c' }));
+
+      expect(result.current.fields.map(({ id }) => id)).toEqual([
+        '0',
+        '1',
+        '2',
+      ]);
+      expect(i).toBe(3);
+    });
+
     it('populate values into fields instead of defaultValues', () => {
       const { result } = renderHook(() => {
         const { control } = useForm({
@@ -1127,6 +1151,58 @@ describe('useFieldArray', () => {
       },
     );
 
+    it('clear resolver row errors after remove when only a root error remains', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const { control, register, handleSubmit, formState } =
+          useForm<FormValues>({
+            defaultValues: { test: [{ value: 'a' }, { value: 'a' }] },
+            resolver: async (data) => {
+              if (data.test.length < 2) {
+                return {
+                  values: {},
+                  errors: {
+                    test: { type: 'min', message: 'Add at least 2' },
+                  },
+                };
+              }
+
+              return {
+                values: {},
+                errors: {
+                  test: data.test.map(() => ({
+                    value: { type: 'validate', message: 'Duplicate' },
+                  })),
+                },
+              };
+            },
+          });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'test',
+        });
+        fields.forEach((_, index) => register(`test.${index}.value`));
+
+        return { remove, handleSubmit, errors: formState.errors };
+      });
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+      });
+      expect(result.current.errors.test?.[0]?.value?.message).toBe('Duplicate');
+      expect(result.current.errors.test?.[1]?.value?.message).toBe('Duplicate');
+
+      await act(async () => {
+        result.current.remove(0);
+      });
+
+      expect(result.current.errors.test?.root?.message).toBe('Add at least 2');
+      expect(result.current.errors.test?.[0]).toBeUndefined();
+    });
+
     describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];
@@ -1745,7 +1821,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -1756,7 +1832,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -2391,7 +2467,7 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-      expect(fieldsTemp).toEqual([{ id: '5', value: 'default' }]);
+      expect(fieldsTemp).toEqual([{ id: '2', value: 'default' }]);
     });
 
     it('only notify a useWatch subscriber once when reset is called', () => {
@@ -2464,7 +2540,7 @@ describe('useFieldArray', () => {
         result.current.reset();
       });
 
-      expect(result.current.fields).toEqual([{ id: '5', value: 'default' }]);
+      expect(result.current.fields).toEqual([{ id: '2', value: 'default' }]);
 
       act(() => {
         result.current.reset({
@@ -2472,7 +2548,7 @@ describe('useFieldArray', () => {
         });
       });
 
-      expect(result.current.fields).toEqual([{ id: '7', value: 'data' }]);
+      expect(result.current.fields).toEqual([{ id: '3', value: 'data' }]);
     });
 
     it('reset with async', async () => {
@@ -7295,6 +7371,91 @@ describe('useFieldArray', () => {
 });
 
 describe('useFieldArray with checkbox', () => {
+  it('keeps the value of a checkbox group with one option as an array in an appended row', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [{ tags: [] as string[] }] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: [] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    const checkboxes = screen.getAllByRole('checkbox');
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }, { tags: ['a'] }] });
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }, { tags: [] }] });
+  });
+
+  it('keeps the array of an appended row when its only checkbox has defaultChecked', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [] as { tags: string[] }[] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              defaultChecked
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: ['a'] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+  });
+
   it('correctly duplicate checkbox items with their values', async () => {
     const App = () => {
       const methods = useForm<{

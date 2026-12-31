@@ -310,6 +310,26 @@ describe('handleSubmit', () => {
     },
   );
 
+  it('should not report success when onInvalid clears the field error', async () => {
+    const { result } = renderHook(() => useFormWithSubmitState());
+    const { register, handleSubmit, clearErrors } = result.current.methods;
+    const onValid = jest.fn();
+    register('test', { required: true });
+
+    await act(async () => {
+      await handleSubmit(onValid, () => clearErrors('test'))();
+    });
+
+    expect(onValid).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({
+      isSubmitting: false,
+      isSubmitted: true,
+      isSubmitSuccessful: false,
+      submitCount: 1,
+      errors: {},
+    });
+  });
+
   it('should not report a successful submit when the values prop updates during onInvalid', async () => {
     let resolveInvalid!: () => void;
     const { result, rerender } = renderHook(
@@ -961,6 +981,40 @@ describe('handleSubmit', () => {
     expect(screen.getByLabelText('name')).toHaveFocus();
   });
 
+  it('skips a hidden Controller when focusing the first error', async () => {
+    const App = () => {
+      const { control, handleSubmit } = useForm({
+        defaultValues: { location: '', name: '' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(noop)}>
+          <Controller
+            name="location"
+            control={control}
+            rules={{ required: true }}
+            render={({ field }) => <input type="hidden" {...field} />}
+          />
+          <Controller
+            name="name"
+            control={control}
+            rules={{ required: true }}
+            render={({ field }) => <input aria-label="name" {...field} />}
+          />
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(screen.getByLabelText('name')).toHaveFocus();
+  });
+
   it('focus the first enabled invalid field when a disabled Controller is also invalid', async () => {
     const App = () => {
       const { control, handleSubmit } = useForm<{
@@ -1124,6 +1178,276 @@ describe('handleSubmit', () => {
     fireEvent.click(screen.getByRole('button'));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['typing with reValidateMode onSubmit', { reValidateMode: 'onSubmit' }],
+    ['typing after trigger', {}],
+    ['setValue', {}],
+    ['setValues', {}],
+  ] as const)(
+    'submit again after %s fixes a field with a native validation message',
+    async (action, options) => {
+      const onSubmit = jest.fn();
+
+      const App = () => {
+        const { register, handleSubmit, setValue, setValues, trigger } =
+          useForm({
+            ...options,
+            shouldUseNativeValidation: true,
+            defaultValues: { city: '', zip: '' },
+          });
+
+        return (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <input {...register('city', { required: 'required' })} />
+            <input {...register('zip')} />
+            <button>submit</button>
+            <button type="button" onClick={() => trigger('city')}>
+              trigger
+            </button>
+            <button type="button" onClick={() => setValue('city', 'Paris')}>
+              setValue
+            </button>
+            <button type="button" onClick={() => setValues({ city: 'Paris' })}>
+              setValues
+            </button>
+          </form>
+        );
+      };
+
+      render(<App />);
+
+      const [city, zip] = screen.getAllByRole<HTMLInputElement>('textbox');
+      const submit = screen.getByRole('button', { name: 'submit' });
+
+      fireEvent.click(
+        action === 'typing after trigger'
+          ? screen.getByRole('button', { name: 'trigger' })
+          : submit,
+      );
+      await waitFor(() => expect(city.validationMessage).toBe('required'));
+
+      fireEvent.change(zip, { target: { value: '75001' } });
+      expect(city.validationMessage).toBe('required');
+
+      if (action === 'setValue' || action === 'setValues') {
+        fireEvent.click(screen.getByRole('button', { name: action }));
+      } else {
+        fireEvent.change(city, { target: { value: 'Paris' } });
+      }
+      fireEvent.click(submit);
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        city: 'Paris',
+        zip: '75001',
+      });
+    },
+  );
+
+  it('keep the native validation message when setValue does not change the value', async () => {
+    const { result } = renderHook(() =>
+      useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { city: '' },
+      }),
+    );
+    const input = document.createElement('input');
+    const { ref, name } = result.current.register('city', {
+      required: 'required',
+    });
+    input.name = name;
+    ref(input);
+
+    await act(async () => {
+      await result.current.trigger('city');
+      result.current.setValue('city', '');
+    });
+
+    expect(input.validationMessage).toBe('required');
+  });
+
+  it('keep the native validation message of an unchanged field when setValue changes its sibling', async () => {
+    const App = () => {
+      const { register, setValue, trigger } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { address: { city: '', zip: '' } },
+      });
+
+      return (
+        <form>
+          <input {...register('address.city', { required: 'required' })} />
+          <input {...register('address.zip')} />
+          <button type="button" onClick={() => trigger()}>
+            trigger
+          </button>
+          <button
+            type="button"
+            onClick={() => setValue('address', { city: '', zip: '75001' })}
+          >
+            set zip
+          </button>
+          <button
+            type="button"
+            onClick={() => setValue('address', { city: 'Paris', zip: '75001' })}
+          >
+            set city
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const [city, zip] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+    fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    await waitFor(() => expect(city.validationMessage).toBe('required'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'set zip' }));
+    expect(zip.value).toBe('75001');
+    expect(city.validationMessage).toBe('required');
+
+    fireEvent.click(screen.getByRole('button', { name: 'set city' }));
+    expect(city.validationMessage).toBe('');
+  });
+
+  it('submit again after setValue fixes a field while its error is delayed', async () => {
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const {
+        register,
+        handleSubmit,
+        setValue,
+        formState: { errors },
+      } = useForm({
+        mode: 'onChange',
+        delayError: 10000,
+        shouldUseNativeValidation: true,
+        defaultValues: { city: 'Rome' },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <input {...register('city', { required: 'required' })} />
+          <p>{errors.city ? 'error' : 'no error'}</p>
+          <button type="button" onClick={() => setValue('city', 'Paris')}>
+            setValue
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const city = screen.getByRole<HTMLInputElement>('textbox');
+
+    fireEvent.change(city, { target: { value: '' } });
+    await waitFor(() => expect(city.validationMessage).toBe('required'));
+    screen.getByText('no error');
+
+    fireEvent.click(screen.getByRole('button', { name: 'setValue' }));
+    expect(city.validationMessage).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ city: 'Paris' });
+  });
+
+  it('keep the native validation message when an option is added to a radio group', async () => {
+    const App = () => {
+      const { register, trigger } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { size: '' },
+      });
+      const [options, setOptions] = React.useState(['small']);
+
+      return (
+        <form>
+          {options.map((option) => (
+            <input
+              key={option}
+              type="radio"
+              value={option}
+              {...register('size', { required: 'required' })}
+            />
+          ))}
+          <button type="button" onClick={() => trigger()}>
+            trigger
+          </button>
+          <button type="button" onClick={() => setOptions(['small', 'large'])}>
+            add
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('radio').validationMessage,
+      ).toBe('required'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    const [small] = screen.getAllByRole<HTMLInputElement>('radio');
+    expect(small.validationMessage).toBe('required');
+  });
+
+  it('keep a native validation message set by the app', async () => {
+    const onSubmit = jest.fn();
+
+    const App = () => {
+      const { register, handleSubmit, setValue, trigger } = useForm({
+        shouldUseNativeValidation: true,
+        defaultValues: { address: { city: '', zip: '' } },
+      });
+
+      return (
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <input {...register('address.city', { required: 'required' })} />
+          <input
+            {...register('address.zip', {
+              onChange: (e) => e.target.setCustomValidity('unknown zip'),
+            })}
+          />
+          <button>submit</button>
+          <button type="button" onClick={() => trigger()}>
+            trigger
+          </button>
+          <button
+            type="button"
+            onClick={() => setValue('address', { city: 'Paris', zip: '1' })}
+          >
+            setValue
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    const [city, zip] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+    fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+    await waitFor(() => expect(city.validationMessage).toBe('required'));
+
+    fireEvent.change(zip, { target: { value: '0' } });
+    expect(zip.validationMessage).toBe('unknown zip');
+
+    fireEvent.click(screen.getByRole('button', { name: 'setValue' }));
+    expect(city.validationMessage).toBe('');
+    expect(zip.validationMessage).toBe('unknown zip');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('avoid re-focusing with native validation on submit', async () => {

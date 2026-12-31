@@ -269,6 +269,44 @@ describe('register', () => {
     );
   });
 
+  it('keep a checkbox group with one option as an array when values load later', async () => {
+    const callback = jest.fn();
+    const Component = () => {
+      const [values, setValues] = React.useState<{ test: string[] }>();
+      const { register, handleSubmit } = useForm<{ test: string[] }>({
+        values,
+      });
+
+      return (
+        <form onSubmit={handleSubmit((data) => callback(data))}>
+          <input type="checkbox" value="A" {...register('test')} />
+          <button type="button" onClick={() => setValues({ test: ['A'] })}>
+            load
+          </button>
+          <button>submit</button>
+        </form>
+      );
+    };
+
+    render(<Component />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'load' }));
+
+    expect(screen.getByRole('checkbox')).toBeChecked();
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+    expect(callback).toHaveBeenLastCalledWith({ test: [] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(callback).toHaveBeenCalledTimes(2));
+    expect(callback).toHaveBeenLastCalledWith({ test: ['A'] });
+  });
+
   it('re-render if errors occurred with resolver when formState.isValid is defined', async () => {
     const Component = () => {
       const resolver: Resolver<{ test: string }> = async () => {
