@@ -2719,7 +2719,6 @@ export function createFormControl<
     _versions.reset++;
     const updatedValues = formValues ? cloneObject(formValues) : _defaultValues;
     const cloneUpdatedValues = cloneObject(updatedValues);
-    const isEmptyResetValues = isEmptyObject(formValues);
     const values = cloneUpdatedValues;
     const fieldRefs = _fields;
     const fieldArrayNames = _names.array;
@@ -2938,57 +2937,53 @@ export function createFormControl<
       submitCount: keepStateOptions.keepSubmitCount
         ? _formState.submitCount
         : 0,
-      isDirty: isEmptyResetValues
-        ? false
-        : keepStateOptions.keepDirty
-          ? _formState.isDirty
-          : keepStateOptions.keepValues ||
-              (keepStateOptions.keepDirtyValues &&
-                !isEmptyObject(_formState.dirtyFields))
-            ? _getDirty()
-            : !!(
-                keepStateOptions.keepDefaultValues &&
-                formValues &&
-                !deepEqual(formValues, _defaultValues, {
-                  loose: true,
-                })
-              ),
+      isDirty: keepStateOptions.keepDirty
+        ? _formState.isDirty
+        : keepStateOptions.keepValues ||
+            (keepStateOptions.keepDirtyValues &&
+              !isEmptyObject(_formState.dirtyFields))
+          ? _getDirty()
+          : !!(
+              keepStateOptions.keepDefaultValues &&
+              formValues &&
+              !deepEqual(formValues, _defaultValues, {
+                loose: true,
+              })
+            ),
       isSubmitted: keepStateOptions.keepIsSubmitted
         ? _formState.isSubmitted
         : false,
-      dirtyFields: (isEmptyResetValues
-        ? {}
-        : keepStateOptions.keepDirtyValues
-          ? keepStateOptions.keepDefaultValues && _formValues
-            ? getDirtyFields(
-                _defaultValues,
-                _formValues,
-                undefined,
-                fieldRefs,
-                fieldArrayNames,
-              )
-            : _formState.dirtyFields
-          : !keepStateOptions.keepValues &&
-              keepStateOptions.keepDefaultValues &&
-              formValues
-            ? getDirtyFields(
-                _defaultValues,
-                formValues,
-                undefined,
-                fieldRefs,
-                fieldArrayNames,
-              )
-            : keepStateOptions.keepDirty
-              ? _formState.dirtyFields
-              : keepStateOptions.keepValues
-                ? getDirtyFields(
-                    _defaultValues,
-                    _formValues,
-                    undefined,
-                    fieldRefs,
-                    fieldArrayNames,
-                  )
-                : {}) as typeof _formState.dirtyFields,
+      dirtyFields: (keepStateOptions.keepDirtyValues
+        ? keepStateOptions.keepDefaultValues && _formValues
+          ? getDirtyFields(
+              _defaultValues,
+              _formValues,
+              undefined,
+              fieldRefs,
+              fieldArrayNames,
+            )
+          : _formState.dirtyFields
+        : !keepStateOptions.keepValues &&
+            keepStateOptions.keepDefaultValues &&
+            formValues
+          ? getDirtyFields(
+              _defaultValues,
+              formValues,
+              undefined,
+              fieldRefs,
+              fieldArrayNames,
+            )
+          : keepStateOptions.keepDirty
+            ? _formState.dirtyFields
+            : keepStateOptions.keepValues
+              ? getDirtyFields(
+                  _defaultValues,
+                  _formValues,
+                  undefined,
+                  fieldRefs,
+                  fieldArrayNames,
+                )
+              : {}) as typeof _formState.dirtyFields,
       touchedFields: keepStateOptions.keepTouched
         ? _formState.touchedFields
         : {},
