@@ -2435,6 +2435,24 @@ describe('select', () => {
       expect(result.current.state.errors).toMatchObject({ root });
     });
 
+    it('should keep field errors separate from row errors when selecting a single field per item', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const names = form.select('items').select(['name']);
+      const field = { type: 'required', message: 'Name required' };
+      const row = { type: 'manual', message: 'Invalid row' };
+
+      form.setError('items.0', row);
+      expect(names.getErrors()?.[0]).toBeUndefined();
+
+      form.setError('items.0.name', field);
+      expect(names.getErrors()?.[0]).toEqual(field);
+      expect(names.select(0).getErrors()).toEqual(field);
+
+      form.setError('items.0', row);
+      expect(names.getErrors()?.[0]).toEqual(field);
+      expect(form.getFieldState('items.0').error).toMatchObject(row);
+    });
+
     it('should reshape selected fields alongside manual array and row errors', () => {
       const form = createFormControl({
         defaultValues: { items: [{ name: 'a', price: 1 }] },

@@ -253,9 +253,14 @@ export const pick = (scope: Scope, value: unknown, isError = false) => {
       scopedValue,
     );
 
+    const moveItem =
+      Array.isArray(scope.template) && isString(scope.template[0])
+        ? move
+        : moveError;
+
     for (const key of Object.keys(errors)) {
       if (!isNaN(+key)) {
-        errors[key] = moveError(errors[key], scope.entries);
+        errors[key] = moveItem(errors[key], scope.entries);
       }
     }
 
