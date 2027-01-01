@@ -3343,6 +3343,111 @@ describe('useFieldArray', () => {
         );
         expect(screen.getAllByTestId('tag')[1]).toHaveValue('two');
       });
+
+      describe('and nothing is registered under it', () => {
+        type Tag = { label: string };
+        type EmptyValues = {
+          section: { items: Tag[] };
+          rows: { tags: Tag[] }[];
+        };
+        const tags: Tag[] = [{ label: 'one' }, { label: 'two' }];
+        let form: UseFormReturn<EmptyValues>;
+
+        const App = ({ name }: { name: 'section.items' | 'rows.0.tags' }) => {
+          form = useForm<EmptyValues>({
+            defaultValues: { section: { items: [] }, rows: [{ tags: [] }] },
+          });
+          const { fields } = useFieldArray({ control: form.control, name });
+          const { dirtyFields, isDirty } = form.formState;
+
+          return (
+            <>
+              {fields.map((field, index) => (
+                <input
+                  key={field.id}
+                  {...form.register(`${name}.${index}.label`, {
+                    required: true,
+                  })}
+                />
+              ))}
+              <p>{JSON.stringify({ isDirty, dirtyFields })}</p>
+            </>
+          );
+        };
+
+        const expectTags = (labels: string[]) =>
+          expect(
+            screen
+              .queryAllByRole<HTMLInputElement>('textbox')
+              .map(({ value }) => value),
+          ).toEqual(labels);
+
+        it('should render the rows of an empty field array', async () => {
+          render(<App name="section.items" />);
+
+          await act(async () => form.setValue('section', { items: tags }));
+
+          expectTags(['one', 'two']);
+          expect(form.getValues('section')).toEqual({ items: tags });
+        });
+
+        it('should render the rows of an empty nested field array', async () => {
+          render(<App name="rows.0.tags" />);
+
+          await act(async () => form.setValue('rows.0', { tags }));
+
+          expectTags(['one', 'two']);
+          expect(form.getValues('rows')).toEqual([{ tags }]);
+        });
+
+        it('should keep the rows when their number does not change', async () => {
+          const { result } = renderHook(() => {
+            const form = useForm({
+              defaultValues: { section: { items: [{ label: 'one' }] } },
+            });
+            return {
+              form,
+              ...useFieldArray({
+                control: form.control,
+                name: 'section.items',
+              }),
+            };
+          });
+          const [{ id }] = result.current.fields;
+
+          await act(async () =>
+            result.current.form.setValue('section', {
+              items: [{ label: 'two' }],
+            }),
+          );
+
+          expect(result.current.fields[0].id).toBe(id);
+        });
+
+        it('should update the dirty state', async () => {
+          render(<App name="section.items" />);
+
+          await act(async () =>
+            form.setValue('section', { items: tags }, { shouldDirty: true }),
+          );
+
+          screen.getByText(
+            JSON.stringify({
+              isDirty: true,
+              dirtyFields: {
+                section: { items: [{ label: true }, { label: true }] },
+              },
+            }),
+          );
+
+          await act(async () =>
+            form.setValue('section', { items: [] }, { shouldDirty: true }),
+          );
+
+          expectTags([]);
+          screen.getByText(JSON.stringify({ isDirty: false, dirtyFields: {} }));
+        });
+      });
     });
 
     it.each(['dirtyFields'])(
