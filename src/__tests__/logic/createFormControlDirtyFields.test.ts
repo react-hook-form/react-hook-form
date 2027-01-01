@@ -25,6 +25,67 @@ describe('createFormControl dirtyFields', () => {
     expect(isDirty).toBe(false);
   });
 
+  it.each([{ a: 'x' }, { a: 'x', b: undefined }])(
+    'keep an omitted undefined field clean when resetting %o',
+    (defaultValues) => {
+      const form = createFormControl<{ a: string; b?: string }>({
+        defaultValues,
+      });
+      const callback = jest.fn();
+      form.subscribe({
+        formState: { isDirty: true, dirtyFields: true },
+        callback,
+      });
+      if (!('b' in defaultValues)) {
+        form.register('b');
+      }
+      expect(form.getValues()).toStrictEqual({ a: 'x', b: undefined });
+
+      form.resetDefaultValues({ a: 'x' });
+
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isDirty: false, dirtyFields: {} }),
+      );
+    },
+  );
+
+  it('keep an empty array clean when it has no default', () => {
+    const form = createFormControl<{ groups?: { members: string[] }[] }>({});
+    const callback = jest.fn();
+    form.subscribe({ formState: { isDirty: true }, callback });
+    form.setValue('groups', []);
+
+    form.resetDefaultValues({});
+
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isDirty: false }),
+    );
+  });
+
+  it('track a removed group even when the saved values omit an undefined field', () => {
+    const submitted = { groups: [{ members: [] }] };
+    const form = createFormControl<{
+      groups: { members: string[] }[];
+      b?: string;
+    }>({
+      defaultValues: submitted,
+    });
+    const callback = jest.fn();
+    form.subscribe({ formState: { isDirty: true }, callback });
+    form.register('b');
+    form.setValue('groups', [], { shouldDirty: true });
+
+    form.resetDefaultValues(submitted);
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isDirty: true }),
+    );
+
+    form.resetDefaultValues({ groups: [] });
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isDirty: false }),
+    );
+  });
+
   it.each([
     { dirtyFields: true },
     { dirtyFields: true, isDirty: true },

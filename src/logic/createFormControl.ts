@@ -3144,15 +3144,20 @@ export function createFormControl<
     _defaultValues = cloneObject(values);
 
     if (!options.keepDirty) {
+      let rowsChanged = false;
       const newDirtyFields = getDirtyFields(
         _defaultValues,
         _formValues,
         undefined,
         _fields,
         _names.array,
+        () => {
+          rowsChanged = true;
+        },
       );
       _formState.dirtyFields = newDirtyFields as typeof _formState.dirtyFields;
-      _formState.isDirty = !isEmptyObject(newDirtyFields) || _getDirty();
+      _formState.isDirty =
+        !isEmptyObject(newDirtyFields) || (_state.mount && rowsChanged);
     }
 
     if (!options.keepIsValid) {
