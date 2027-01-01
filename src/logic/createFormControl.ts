@@ -1308,13 +1308,7 @@ export function createFormControl<
         } else if (isFileInput(fieldReference.ref)) {
           fieldReference.ref.value = '';
         } else {
-          if (isHTMLElement(fieldReference.ref)) {
-            const nextValue = String(fieldValue ?? '');
-
-            if (fieldReference.ref.value !== nextValue) {
-              fieldReference.ref.value = nextValue;
-            }
-          } else {
+          if (fieldReference.ref.value !== fieldValue) {
             fieldReference.ref.value = fieldValue;
           }
 
