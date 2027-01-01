@@ -512,6 +512,126 @@ describe('reset', () => {
     );
   });
 
+  it('derive isDirty and dirtyFields when calling reset({}) with keepValues', () => {
+    const snapshots: Array<{ isDirty?: boolean; dirtyFields?: unknown }> = [];
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    const unsubscribe = result.current.subscribe({
+      formState: { isDirty: true, dirtyFields: true },
+      callback: ({ isDirty, dirtyFields }) => {
+        snapshots.push({ isDirty, dirtyFields });
+      },
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    snapshots.length = 0;
+
+    act(() => {
+      result.current.reset({}, { keepValues: true });
+    });
+
+    unsubscribe();
+
+    expect(snapshots).toEqual([{ isDirty: true, dirtyFields: { name: true } }]);
+    expect(result.current.formState.dirtyFields).toEqual({ name: true });
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      name: 'Grace',
+    });
+  });
+
+  it('preserve isDirty and dirtyFields when calling reset({}) with keepDirty', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDirty: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({ name: true });
+  });
+
+  it('preserve isDirty and dirtyFields when calling reset({}) with keepDirtyValues', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { first: 'Ada', last: 'Lovelace' },
+      });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('first', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDirtyValues: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({ first: true });
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      first: 'Grace',
+    });
+  });
+
+  it('derive isDirty and dirtyFields when calling reset({}) with keepDefaultValues', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { first: 'Ada', last: 'Lovelace' },
+      });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDefaultValues: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({
+      first: true,
+      last: true,
+    });
+  });
+
+  it('clear isDirty and dirtyFields when calling reset({}) without keep options', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({});
+    });
+
+    expect(result.current.formState.isDirty).toBe(false);
+    expect(result.current.formState.dirtyFields).toEqual({});
+  });
+
   it('not reset form values when keepValues is specified', () => {
     const App = () => {
       const { register, reset } = useForm();
