@@ -10,6 +10,7 @@ import type {
   UseFormSelect,
 } from '../types';
 import cloneObject from '../utils/cloneObject';
+import convertToArrayPayload from '../utils/convertToArrayPayload';
 import deepEqual from '../utils/deepEqual';
 import get from '../utils/get';
 import has from '../utils/has';
@@ -131,29 +132,36 @@ export const mapItems = (
     return move(value, scope.entries!, isReverse, base);
   }
 
-  const rows = Array.isArray(base) ? [...base] : [];
-  const claim = (index: number) => {
-    const row = rows[index];
-    rows[index] = undefined;
-    return row;
-  };
+  const rows = Array.isArray(base) ? base : [];
   const isMatch = (row: unknown, item: unknown) =>
     !isUndefined(row) && deepEqual(move(row, scope.entries!), item);
-  const matches = value.map((item, index) =>
-    isMatch(rows[index], item) ? claim(index) : undefined,
+  const sources: number[] = value.map((item, index) =>
+    isMatch(rows[index], item) ? index : -1,
   );
+  const claimed = new Set(sources);
 
   value.forEach((item, index) => {
-    const found = matches[index]
-      ? -1
-      : rows.findIndex((row) => isMatch(row, item));
-
-    found < 0 || (matches[index] = claim(found));
+    if (sources[index] < 0) {
+      sources[index] = rows.findIndex(
+        (row, rowIndex) => !claimed.has(rowIndex) && isMatch(row, item),
+      );
+      claimed.add(sources[index]);
+    }
   });
+
+  if (rows.some((row, index) => !isUndefined(row) && !claimed.has(index))) {
+    sources.forEach((source, index) => {
+      while (source < 0 && index >= 0) {
+        const holder = sources.indexOf(index);
+        sources[index] = index;
+        index = holder;
+      }
+    });
+  }
 
   return Object.assign(
     value.map((item, index) => {
-      const row = matches[index] || claim(index);
+      const row = rows[sources[index]];
 
       return isUndefined(item) && !row
         ? item
@@ -205,6 +213,12 @@ const getScopeNames = ({ path, entries, isItem }: Scope) =>
 
 const matchesScope = (names: Names, name?: string, relative?: string) =>
   !isUndefined(relative) || shouldSubscribeByName(names, name, true);
+
+const matchesNames = (names: Names, name = '') =>
+  shouldSubscribeByName(names, name, true) ||
+  convertToArrayPayload(names).some(
+    (fieldName) => !isUndefined(stripName(fieldName as string, name)),
+  );
 
 export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
   (isUndefined(names)
@@ -639,10 +653,16 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
         return methods.subscribe({
           ...props,
           name: names,
+          formState:
+            (path || entries) && props.formState?.isDirty
+              ? { ...props.formState, dirtyFields: true }
+              : props.formState,
           callback: (data) => {
             const scoped = scopeFormState(data, scope, control);
 
-            matchesScope(names, data.name, scoped.name) &&
+            (props.name
+              ? matchesNames(names, data.name)
+              : matchesScope(names, data.name, scoped.name)) &&
               props.callback(scoped);
           },
         });

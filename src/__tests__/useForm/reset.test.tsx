@@ -6300,4 +6300,38 @@ describe('reset', () => {
 
     expect(result.current.getValues()).toEqual({ items: [{ name: 'b' }] });
   });
+
+  it.each([undefined, { keepDirtyValues: true }])(
+    'keep reset values as the defaults of Controller rows with shouldUnregister and values (%p)',
+    async (options) => {
+      const values = { items: [{ name: 'a' }, { name: 'b' }] };
+      const next = { items: [{ name: 'c' }, { name: 'd' }] };
+      const { result } = renderHook(() =>
+        useForm({ shouldUnregister: true, values }),
+      );
+      const { control, reset, getValues } = result.current;
+
+      const Rows = () => {
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return fields.map((field, index) => (
+          <Controller
+            key={field.id}
+            control={control}
+            name={`items.${index}.name`}
+            render={({ field }) => <input {...field} />}
+          />
+        ));
+      };
+
+      render(<Rows />);
+
+      await act(async () => reset(next, options));
+      expect(getValues()).toEqual(next);
+      expect(control._defaultValues).toEqual(next);
+
+      await act(async () => reset());
+      expect(getValues()).toEqual(next);
+    },
+  );
 });

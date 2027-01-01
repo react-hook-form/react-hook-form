@@ -62,6 +62,10 @@ export type SelectionValues<T> =
     ? SelectionLeafValues<T>
     : Extract<NonNullable<T>, FieldValues>;
 
+declare const ANY_CONTROL: unique symbol;
+
+export type AnyControl = { control: { readonly [ANY_CONTROL]: true } };
+
 export type SelectionLeafName<T> = Extract<
   '',
   FieldPath<SelectionLeafValues<T>>
