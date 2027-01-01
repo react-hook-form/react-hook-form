@@ -759,6 +759,54 @@ describe('setValue', () => {
   });
 
   describe('with validation', () => {
+    it('runs the resolver once after converting all nested values', async () => {
+      const calls: string[][] = [];
+      const { result } = renderHook(() =>
+        useForm<{
+          address: { city: string; confirmation: string };
+          summary: string;
+        }>({
+          resolver: ({ address }, _, { names }) => {
+            calls.push(names || []);
+            return {
+              values: {},
+              errors: {
+                ...(address.city !== address.confirmation && {
+                  address: { city: { type: 'mismatch' } },
+                }),
+                summary: { type: 'validate' },
+              },
+            };
+          },
+        }),
+      );
+
+      result.current.register('address.city', { deps: 'summary' });
+      result.current.register('address.confirmation', {
+        setValueAs: (value) => value?.trim(),
+        deps: ['summary'],
+      });
+      result.current.register('summary');
+
+      await act(async () => {
+        result.current.setValue(
+          'address',
+          { city: 'London', confirmation: ' London ' },
+          { shouldValidate: true },
+        );
+      });
+
+      expect(
+        result.current.getFieldState('address.city').error,
+      ).toBeUndefined();
+      expect(result.current.getFieldState('summary').error?.type).toBe(
+        'validate',
+      );
+      expect(calls).toEqual([
+        ['address.city', 'summary', 'address.confirmation'],
+      ]);
+    });
+
     it('be called trigger method if shouldValidate variable is true', async () => {
       const { result } = renderHook(() =>
         useForm<{

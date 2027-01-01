@@ -1249,6 +1249,7 @@ export function createFormControl<
     skipRender = false,
     skipValueRender = false,
     previousValue?: unknown,
+    resolverNames?: Set<InternalFieldName>,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1333,24 +1334,30 @@ export function createFormControl<
         !skipRender,
       );
 
-    options.shouldValidate &&
-      trigger(
-        name as Path<TFieldValues>,
-        {
-          delayError: options.delayError,
-        } as TriggerConfig & { delayError?: boolean },
-      );
+    if (!options.shouldValidate) {
+      return;
+    }
 
-    if (
-      options.shouldValidate &&
-      field &&
-      field._f &&
-      field._f.deps &&
-      (!Array.isArray(field._f.deps) || field._f.deps.length > 0)
-    ) {
-      trigger(
-        field._f.deps as FieldPath<TFieldValues> | FieldPath<TFieldValues>[],
-      );
+    const deps = field?._f?.deps;
+    if (resolverNames) {
+      resolverNames.add(name);
+      if (deps) {
+        for (const dep of convertToArrayPayload(deps)) {
+          resolverNames.add(dep);
+        }
+      }
+      return;
+    }
+
+    trigger(
+      name as Path<TFieldValues>,
+      {
+        delayError: options.delayError,
+      } as TriggerConfig & { delayError?: boolean },
+    );
+
+    if (deps?.length) {
+      trigger(deps as FieldPath<TFieldValues> | FieldPath<TFieldValues>[]);
     }
   };
 
@@ -1366,6 +1373,7 @@ export function createFormControl<
     skipRender = false,
     skipValueRender = false,
     previousValue?: unknown,
+    resolverNames?: Set<InternalFieldName>,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1403,6 +1411,7 @@ export function createFormControl<
           skipRender,
           skipValueRender,
           previousFieldValue,
+          resolverNames,
         );
         continue;
       }
@@ -1419,6 +1428,7 @@ export function createFormControl<
             skipRender,
             skipValueRender,
             previousFieldValue,
+            resolverNames,
           )
         : setFieldValue(
             fieldName,
@@ -1428,6 +1438,7 @@ export function createFormControl<
             skipRender,
             skipValueRender,
             previousFieldValue,
+            resolverNames,
           );
     }
   };
@@ -1564,6 +1575,15 @@ export function createFormControl<
           previous,
         );
       } else {
+        // Let the resolver see all converted values together. Delayed errors
+        // are scheduled per field by trigger and need individual calls.
+        const resolverNames =
+          options.shouldValidate &&
+          _options.resolver &&
+          !(options.delayError && _options.delayError)
+            ? new Set<InternalFieldName>()
+            : undefined;
+
         setFieldValues(
           name,
           cloneValue,
@@ -1572,7 +1592,13 @@ export function createFormControl<
           skipStateEmit,
           skipValueRender,
           previous,
+          resolverNames,
         );
+
+        if (resolverNames?.size) {
+          const names = [...resolverNames] as FieldPath<TFieldValues>[];
+          trigger(names.length === 1 ? names[0] : names);
+        }
 
         if (
           options.shouldDirty &&
