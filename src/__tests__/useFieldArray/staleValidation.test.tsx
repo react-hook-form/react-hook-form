@@ -88,6 +88,8 @@ describe('stale field array validation', () => {
   );
 
   it.each([
+    ['resolver', 'typeAgain', 'other', 'independent'],
+    ['validate', 'typeAgain', 'other', 'independent'],
     ['resolver', 'setValue', 'rows', 'independent'],
     ['resolver', 'onChange', 'rows', 'independent'],
     ['validate', 'setValue', 'rows', 'independent'],
@@ -116,21 +118,25 @@ describe('stale field array validation', () => {
           (dependency === 'appears'
             ? other[0].value === 'good'
             : other[0].value !== 'good'));
-      const holdFirst = <T,>(result: T) =>
-        release
+      let remaining = action === 'typeAgain' ? 2 : 1;
+      const holdPending = <T,>(result: T) =>
+        remaining === 0
           ? Promise.resolve(result)
           : new Promise<T>((resolve) => {
+              remaining--;
               release = () => resolve(result);
             });
-      const resolver: Resolver<Values> = (values) =>
-        isInvalid(values)
-          ? holdFirst({
-              values: {},
-              errors: {
-                rows: { root: { type: 'validate', message: 'invalid row' } },
-              },
-            })
-          : holdFirst({ values, errors: {} });
+      const resolver: Resolver<Values> = (values, _, { names }) =>
+        !names?.includes('rows')
+          ? { values, errors: {} }
+          : isInvalid(values)
+            ? holdPending({
+                values: {},
+                errors: {
+                  rows: { root: { type: 'validate', message: 'invalid row' } },
+                },
+              })
+            : holdPending({ values, errors: {} });
 
       const App = () => {
         methods = useForm<Values>({
@@ -148,7 +154,7 @@ describe('stale field array validation', () => {
             kind === 'validate'
               ? {
                   validate: (_, values) =>
-                    holdFirst(isInvalid(values) ? 'invalid row' : true),
+                    holdPending(isInvalid(values) ? 'invalid row' : true),
                 }
               : undefined,
         });
@@ -192,6 +198,13 @@ describe('stale field array validation', () => {
 
       await act(async () => release());
 
+      if (action === 'typeAgain') {
+        fireEvent.change(screen.getByLabelText('other0'), {
+          target: { value: 'better' },
+        });
+        await act(async () => release());
+      }
+
       if (name === 'rows' || dependency === 'clears') {
         expect(screen.queryByText('invalid row')).not.toBeInTheDocument();
       } else {
@@ -220,42 +233,6 @@ describe('stale field array validation', () => {
     await act(async () => settle());
 
     expect(validate).toHaveBeenCalledTimes(1);
-    expect(result.current.methods.getFieldState('rows').error).toBeUndefined();
-  });
-
-  it('discards a stale retry without starting another one', async () => {
-    const pending: (() => void)[] = [];
-    const { result } = renderHook(() => {
-      const methods = useForm<Values>({
-        mode: 'onChange',
-        defaultValues: { rows: [], other: [{ value: 'a' }] },
-        resolver: () =>
-          new Promise((resolve) => {
-            pending.push(() =>
-              resolve({
-                values: {},
-                errors: {
-                  rows: { root: { type: 'validate', message: 'invalid row' } },
-                },
-              }),
-            );
-          }),
-      });
-      const { append } = useFieldArray({
-        control: methods.control,
-        name: 'rows',
-      });
-      return { methods, append, validating: methods.formState.isValidating };
-    });
-    act(() => result.current.append({ value: 'ok' }));
-    act(() => result.current.methods.setValue('other.0.value', 'b'));
-    await act(async () => pending[0]());
-    expect(result.current.validating).toBe(true);
-    act(() => result.current.methods.setValue('other.0.value', 'c'));
-    await act(async () => pending[1]());
-
-    expect(pending).toHaveLength(2);
-    expect(result.current.validating).toBe(false);
     expect(result.current.methods.getFieldState('rows').error).toBeUndefined();
   });
 });
