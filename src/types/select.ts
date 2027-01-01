@@ -14,6 +14,7 @@ import type {
   FormState,
   ResetFieldConfig,
   SetFocusOptions,
+  SetValueConfig,
   TriggerConfig,
   UseFormClearErrors,
   UseFormGetErrors,
@@ -213,6 +214,7 @@ export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
   getFieldState: () => SelectionFieldState;
   setError: (error: ErrorOption, options?: { shouldFocus: boolean }) => void;
   clearErrors: () => void;
+  setValues: (value: T | ((value: T) => T), options?: SetValueConfig) => void;
   trigger: (options?: TriggerConfig) => Promise<boolean>;
   resetField: (
     options?: ResetFieldConfig<SelectionLeafValues<T>, SelectionLeafName<T>>,
