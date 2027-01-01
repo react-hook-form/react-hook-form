@@ -1,6 +1,30 @@
 import { createFormControl } from '../../logic/createFormControl';
 
 describe('createFormControl dirtyFields', () => {
+  it('keep isDirty when an empty group was added after submission', () => {
+    const form = createFormControl<{ groups: { members: string[] }[] }>({
+      defaultValues: { groups: [] },
+    });
+    let isDirty: boolean | undefined;
+    form.subscribe({
+      formState: { isDirty: true },
+      callback: (state) => {
+        isDirty = state.isDirty;
+      },
+    });
+
+    const submitted = form.getValues();
+    form.setValue('groups', [{ members: [] }], { shouldDirty: true });
+    expect(isDirty).toBe(true);
+
+    form.resetDefaultValues(submitted);
+    expect(form.getValues()).toEqual({ groups: [{ members: [] }] });
+    expect(isDirty).toBe(true);
+
+    form.resetDefaultValues(form.getValues());
+    expect(isDirty).toBe(false);
+  });
+
   it.each([
     { dirtyFields: true },
     { dirtyFields: true, isDirty: true },

@@ -3152,7 +3152,7 @@ export function createFormControl<
         _names.array,
       );
       _formState.dirtyFields = newDirtyFields as typeof _formState.dirtyFields;
-      _formState.isDirty = !isEmptyObject(newDirtyFields);
+      _formState.isDirty = !isEmptyObject(newDirtyFields) || _getDirty();
     }
 
     if (!options.keepIsValid) {
