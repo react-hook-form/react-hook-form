@@ -47,6 +47,42 @@ describe('setValue', () => {
     },
   );
 
+  it('not rewrite an input when setting the value it already holds', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!;
+    const writtenValues: unknown[] = [];
+    let methods: UseFormReturn<{ username: string }>;
+
+    Object.defineProperty(HTMLInputElement.prototype, 'value', {
+      configurable: true,
+      get: descriptor.get,
+      set(this: HTMLInputElement, value: string) {
+        writtenValues.push(value);
+        descriptor.set!.call(this, value);
+      },
+    });
+
+    try {
+      const Component = () => {
+        methods = useForm({ defaultValues: { username: 'Ada' } });
+        return <input {...methods.register('username')} />;
+      };
+
+      render(<Component />);
+      writtenValues.length = 0;
+
+      act(() => methods!.setValue('username', 'Ada'));
+      expect(writtenValues).toEqual([]);
+
+      act(() => methods!.setValue('username', 'Grace'));
+      expect(writtenValues).toEqual(['Grace']);
+    } finally {
+      Object.defineProperty(HTMLInputElement.prototype, 'value', descriptor);
+    }
+  });
+
   it('should preserve nested array and object replacements in a parent value', () => {
     type Answer = string[] | Record<string, string>;
     const { result } = renderHook(() =>
