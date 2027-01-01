@@ -218,7 +218,9 @@ export function createFormControl<
   };
   const delayErrorCallbacks: Partial<Record<InternalFieldName, DelayCallback>> =
     {};
-  const timers: Partial<Record<InternalFieldName, number>> = {};
+  const timers: Partial<
+    Record<InternalFieldName, ReturnType<typeof setTimeout>>
+  > = {};
   const _valuesSubscribers = new Set<{
     name?: InternalFieldName | readonly InternalFieldName[];
     exact?: boolean;
@@ -270,13 +272,6 @@ export function createFormControl<
 
   let shouldDisplayAllAssociatedErrors =
     _options.criteriaMode === VALIDATION_MODE.all;
-
-  const debounce =
-    <T extends Function>(name: InternalFieldName, callback: T) =>
-    (wait: number) => {
-      clearTimeout(timers[name]);
-      timers[name] = setTimeout(callback, wait);
-    };
 
   const cancelDelayedError = (name: InternalFieldName) => {
     clearTimeout(timers[name]);
@@ -512,12 +507,20 @@ export function createFormControl<
     }
   };
 
-  const updateErrors = (name: InternalFieldName, error: FieldError) => {
-    set(_formState.errors, name, error);
-    _formState.errors = { ..._formState.errors };
-    _subjects.state.next({
-      errors: _formState.errors,
-    });
+  const delayFieldError = (name: InternalFieldName, error: FieldError) => {
+    delayErrorCallbacks[name] = (wait) => {
+      clearTimeout(timers[name]);
+      timers[name] = setTimeout(() => {
+        // a later blur must not show it again, the row may have moved by then
+        cancelDelayedError(name);
+        set(_formState.errors, name, error);
+        _formState.errors = { ..._formState.errors };
+        _subjects.state.next({
+          errors: _formState.errors,
+        });
+      }, wait);
+    };
+    delayErrorCallbacks[name]!(_options.delayError!);
   };
 
   const _setErrors = (errors: FieldErrors<TFieldValues>) => {
@@ -832,10 +835,7 @@ export function createFormControl<
       _formState.isValid !== isValid;
 
     if (_options.delayError && error) {
-      delayErrorCallbacks[name] = debounce(name, () =>
-        updateErrors(name, error),
-      );
-      delayErrorCallbacks[name](_options.delayError);
+      delayFieldError(name, error);
     } else {
       cancelDelayedError(name);
       error
@@ -2001,10 +2001,7 @@ export function createFormControl<
       const error: FieldError | undefined = get(_formState.errors, name);
       if (error) {
         unset(_formState.errors, name);
-        delayErrorCallbacks[name] = debounce(name, () =>
-          updateErrors(name, error),
-        );
-        delayErrorCallbacks[name](_options.delayError);
+        delayFieldError(name, error);
       } else {
         cancelDelayedError(name);
       }
