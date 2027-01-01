@@ -1532,8 +1532,11 @@ export function createFormControl<
         setNestedValues(name, cloneValue, previous, options);
 
         if (resolverNames && resolverNames.size) {
-          const names = [...resolverNames] as FieldPath<TFieldValues>[];
-          trigger(names.length === 1 ? names[0] : names);
+          trigger(
+            [...resolverNames] as FieldPath<TFieldValues>[],
+            undefined,
+            true,
+          );
         }
 
         if (
@@ -1893,9 +1896,10 @@ export function createFormControl<
     return;
   };
 
-  const trigger: UseFormTrigger<TFieldValues> = async (
-    name,
+  const trigger = async (
+    name?: Parameters<UseFormTrigger<TFieldValues>>[0],
     options: TriggerConfig & { delayError?: boolean } = {},
+    notifyFields = isString(name),
   ) => {
     _state.keepIsValid = false;
     let isValid;
@@ -1986,17 +1990,21 @@ export function createFormControl<
 
     _formState.errors = { ..._formState.errors };
 
-    _subjects.state.next({
-      ...(!isString(name) ||
-      (_isTracked('isValid') && isValid !== _formState.isValid)
-        ? {}
-        : { name }),
-      ...(_options.resolver || !name ? { isValid } : {}),
-      ...(options.shouldTouch && _isTracked('touchedFields')
-        ? { touchedFields: _formState.touchedFields }
-        : {}),
-      errors: _formState.errors,
-    });
+    // A nested write resolves once but still notifies each affected field.
+    const targets =
+      notifyFields && !(_isTracked('isValid') && isValid !== _formState.isValid)
+        ? fieldNames
+        : [undefined];
+    for (const fieldName of targets) {
+      _subjects.state.next({
+        ...(fieldName && { name: fieldName }),
+        ...(_options.resolver || !name ? { isValid } : {}),
+        ...(options.shouldTouch && _isTracked('touchedFields')
+          ? { touchedFields: _formState.touchedFields }
+          : {}),
+        errors: _formState.errors,
+      });
+    }
 
     options.shouldFocus &&
       !validationResult &&
