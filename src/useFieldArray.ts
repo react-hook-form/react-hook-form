@@ -495,8 +495,8 @@ export function useFieldArray<
       ): Promise<Awaited<T>> => {
         let result = await validate();
 
-        // A rule can read other arrays. Recheck once and still guard the new result.
-        if (
+        // A rule can read other arrays, so recheck until the version is stable.
+        while (
           result &&
           fieldArrayVersion !== control._state.fieldArrayVersion &&
           isCurrentArray()
