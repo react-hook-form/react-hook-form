@@ -3067,15 +3067,16 @@ export function createFormControl<
   };
 
   const setFocus: UseFormSetFocus<TFieldValues> = (name, options = {}) => {
-    const getFieldRef = () =>
-      getFocusableRef(get<FieldRefs, Field>(_fields, name)?._f) as
-        | HTMLInputElement
-        | undefined;
+    const getFieldRef = () => {
+      const field: Field | undefined = get(_fields, name);
+      const ref = getFocusableRef(field && field._f);
+      return ref && ref.focus ? (ref as HTMLInputElement) : undefined;
+    };
 
-    if (getFieldRef()?.focus) {
+    if (getFieldRef()) {
       setTimeout(() => {
         const fieldRef = getFieldRef();
-        if (!fieldRef?.focus) {
+        if (!fieldRef) {
           return;
         }
 
