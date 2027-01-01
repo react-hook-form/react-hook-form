@@ -112,6 +112,13 @@ type FormValues = {
     title.clearErrors();
     title.setError({ type: 'custom' });
     title.resetField({ defaultValue: 'title' });
+    title.setValues('title', { shouldDirty: true });
+    title.setValues((value) => value.toUpperCase());
+    isActive.setValues(true);
+    form.select('tags').setValues(['a']);
+
+    // @ts-expect-error wrong value type
+    title.setValues(1);
 
     // @ts-expect-error a leaf has no relative names
     title.select('length');
