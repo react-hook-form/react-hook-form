@@ -178,6 +178,22 @@ describe('select', () => {
       expect(result.current.getValues('title')).toBe('title');
     });
 
+    it('should set the value of a leaf selection', () => {
+      const { result } = renderHook(() =>
+        useForm<FormValues>({ defaultValues }),
+      );
+      const firstName = result.current.select('user.firstName');
+
+      act(() => firstName.setValues('updated'));
+      expect(result.current.getValues()).toEqual({
+        ...defaultValues,
+        user: { ...defaultValues.user, firstName: 'updated' },
+      });
+
+      act(() => firstName.setValues((value) => value + '!'));
+      expect(firstName.getValues()).toBe('updated!');
+    });
+
     it('should register fields with their full name', async () => {
       const onSubmit = jest.fn();
 
