@@ -301,8 +301,10 @@ export function useFieldArray<
     >[] = control._getFieldArray(name);
     const indexes = isUndefined(index)
       ? undefined
-      : convertToArrayPayload(index).map((i) =>
-          i < 0 ? Math.max(0, values.length + i) : i,
+      : new Set(
+          convertToArrayPayload(index).map((i) =>
+            i < 0 && Number.isInteger(i) ? Math.max(0, values.length + i) : i,
+          ),
         );
     const updatedFieldArrayValues = removeArrayAt(values, indexes);
     ids.current = removeArrayAt(ids.current, indexes);
