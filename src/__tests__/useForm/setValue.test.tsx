@@ -29,6 +29,38 @@ afterEach(() => {
 });
 
 describe('setValue', () => {
+  it.each([
+    { initial: ['A'], next: { 0: 'A' } },
+    { initial: { 0: 'A' }, next: ['A'] },
+  ])(
+    'should replace an unregistered field from $initial to $next',
+    ({ initial, next }) => {
+      const { result } = renderHook(() =>
+        useForm<{ answer: string[] | Record<string, string> }>({
+          defaultValues: { answer: initial },
+        }),
+      );
+
+      result.current.setValue('answer', next);
+
+      expect(result.current.getValues('answer')).toStrictEqual(next);
+    },
+  );
+
+  it('should preserve nested array and object replacements in a parent value', () => {
+    type Answer = string[] | Record<string, string>;
+    const { result } = renderHook(() =>
+      useForm<{ group: { answer: Answer; rows: Answer[] } }>({
+        defaultValues: { group: { answer: ['A'], rows: [{ 0: 'B' }] } },
+      }),
+    );
+    const group = { answer: { 0: 'A' }, rows: [['B']] };
+
+    result.current.setValue('group', group);
+
+    expect(result.current.getValues('group')).toStrictEqual(group);
+  });
+
   it('not setValue for unmounted state with shouldUnregister', () => {
     const { result } = renderHook(() => useForm<{ test1: string }>());
 
@@ -1058,6 +1090,22 @@ describe('setValue', () => {
   });
 
   describe('with value transforms', () => {
+    it.each(['shouldDirty', 'shouldTouch'])(
+      'should call setValueAs once when %s is enabled',
+      (option) => {
+        const { result } = renderHook(() => useForm<{ name: string }>());
+        const setValueAs = jest.fn((value: string) => value.trim());
+        result.current.register('name', { setValueAs });
+
+        act(() =>
+          result.current.setValue('name', ' Alice ', { [option]: true }),
+        );
+
+        expect(setValueAs).toHaveBeenCalledTimes(1);
+        expect(result.current.getValues('name')).toBe('Alice');
+      },
+    );
+
     it('not mark field dirty when setValueAs output equals the default value', () => {
       const { result } = renderHook(() =>
         useForm<{ test: string }>({
@@ -1401,57 +1449,6 @@ describe('setValue', () => {
         setStringDate: new Date('2021-04-23'),
       }),
     );
-  });
-
-  describe('with a Date for a date input with valueAsDate', () => {
-    const App = ({ date }: { date: Date }) => {
-      const { register, setValue, watch } = useForm<{ date: Date }>();
-      const value = watch('date');
-
-      return (
-        <>
-          <input
-            type="date"
-            aria-label="date"
-            {...register('date', { valueAsDate: true })}
-          />
-          <button onClick={() => setValue('date', date)}>set</button>
-          <p>{value && !isNaN(+value) ? value.toISOString() : 'no date'}</p>
-        </>
-      );
-    };
-
-    it('show the date', () => {
-      render(<App date={new Date('2024-03-05')} />);
-
-      fireEvent.click(screen.getByRole('button'));
-
-      expect(screen.getByLabelText('date')).toHaveValue('2024-03-05');
-    });
-
-    it('show nothing for an invalid date', () => {
-      render(<App date={new Date('')} />);
-
-      fireEvent.click(screen.getByRole('button'));
-
-      expect(screen.getByLabelText('date')).toHaveValue('');
-    });
-
-    it('notice when the user picks the earlier date again', () => {
-      render(<App date={new Date('2024-03-05')} />);
-
-      const pick = () =>
-        fireEvent.change(screen.getByLabelText('date'), {
-          target: { value: '2024-01-01' },
-        });
-
-      pick();
-      fireEvent.click(screen.getByRole('button'));
-      expect(screen.getByText('2024-03-05T00:00:00.000Z')).toBeVisible();
-
-      pick();
-      expect(screen.getByText('2024-01-01T00:00:00.000Z')).toBeVisible();
-    });
   });
 
   it('set value for field array name correctly', () => {

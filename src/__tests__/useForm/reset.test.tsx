@@ -14,6 +14,7 @@ import type {
   Control,
   FieldErrors,
   Resolver,
+  UseFieldArrayReturn,
   UseFormProps,
   UseFormRegister,
   UseFormReturn,
@@ -21,6 +22,7 @@ import type {
 import { useController } from '../../useController';
 import { useFieldArray } from '../../useFieldArray';
 import { useForm } from '../../useForm';
+import { useFormState } from '../../useFormState';
 import { useWatch } from '../../useWatch';
 import isEmptyObject from '../../utils/isEmptyObject';
 import noop from '../../utils/noop';
@@ -508,6 +510,126 @@ describe('reset', () => {
     expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual(
       {},
     );
+  });
+
+  it('derive isDirty and dirtyFields when calling reset({}) with keepValues', () => {
+    const snapshots: Array<{ isDirty?: boolean; dirtyFields?: unknown }> = [];
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    const unsubscribe = result.current.subscribe({
+      formState: { isDirty: true, dirtyFields: true },
+      callback: ({ isDirty, dirtyFields }) => {
+        snapshots.push({ isDirty, dirtyFields });
+      },
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    snapshots.length = 0;
+
+    act(() => {
+      result.current.reset({}, { keepValues: true });
+    });
+
+    unsubscribe();
+
+    expect(snapshots).toEqual([{ isDirty: true, dirtyFields: { name: true } }]);
+    expect(result.current.formState.dirtyFields).toEqual({ name: true });
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      name: 'Grace',
+    });
+  });
+
+  it('preserve isDirty and dirtyFields when calling reset({}) with keepDirty', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDirty: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({ name: true });
+  });
+
+  it('preserve isDirty and dirtyFields when calling reset({}) with keepDirtyValues', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { first: 'Ada', last: 'Lovelace' },
+      });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('first', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDirtyValues: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({ first: true });
+    expect(result.current.getValues(undefined, { dirtyFields: true })).toEqual({
+      first: 'Grace',
+    });
+  });
+
+  it('derive isDirty and dirtyFields when calling reset({}) with keepDefaultValues', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: { first: 'Ada', last: 'Lovelace' },
+      });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.reset({}, { keepDefaultValues: true });
+    });
+
+    expect(result.current.formState.isDirty).toBe(true);
+    expect(result.current.formState.dirtyFields).toEqual({
+      first: true,
+      last: true,
+    });
+  });
+
+  it('clear isDirty and dirtyFields when calling reset({}) without keep options', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({ defaultValues: { name: 'Ada' } });
+      form.formState.isDirty;
+      form.formState.dirtyFields;
+      return form;
+    });
+
+    act(() => {
+      result.current.setValue('name', 'Grace', { shouldDirty: true });
+    });
+
+    act(() => {
+      result.current.reset({});
+    });
+
+    expect(result.current.formState.isDirty).toBe(false);
+    expect(result.current.formState.dirtyFields).toEqual({});
   });
 
   it('not reset form values when keepValues is specified', () => {
@@ -1042,6 +1164,55 @@ describe('reset', () => {
         );
       });
 
+      it('only update none dirty fields and keep other values updated', async () => {
+        render(<App />);
+
+        fireEvent.change(screen.getByPlaceholderText('First Name'), {
+          target: {
+            value: 'test',
+          },
+        });
+
+        await waitFor(() =>
+          expect(
+            (screen.getByPlaceholderText('Last Name') as HTMLInputElement)
+              .value,
+          ).toEqual('luo'),
+        );
+
+        expect(updatedDirtyFields).toEqual({
+          firstName: true,
+        });
+        expect(updatedDirty).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() =>
+          expect(submittedValue).toEqual({
+            firstName: 'test',
+            lastName: 'luo',
+          }),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+        expect(
+          (screen.getByPlaceholderText('First Name') as HTMLInputElement).value,
+        ).toEqual('bill');
+
+        expect(updatedDirtyFields).toEqual({});
+        expect(updatedDirty).toBeFalsy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() =>
+          expect(submittedValue).toEqual({
+            firstName: 'bill',
+            lastName: 'luo',
+          }),
+        );
+      });
+
       it('treat previously-undirty fields as dirty when keepDefaultValues is set', async () => {
         let updatedDirtyFields: Record<string, boolean> = {};
         let updatedDirty = false;
@@ -1327,6 +1498,123 @@ describe('reset', () => {
           user: { name: 'edited-name', email: 'bill@new.com' },
         }),
       );
+    });
+
+    function DirtyState({ control }: { control: Control<any> }) {
+      const { isDirty } = useFormState({ control });
+
+      return <p>{isDirty ? 'dirty' : 'pristine'}</p>;
+    }
+
+    function ServerForm({
+      next,
+      useValuesProp,
+    }: {
+      next: { first: string; last: string };
+      useValuesProp?: boolean;
+    }) {
+      const [values, setValues] = React.useState({ first: 'a', last: 'b' });
+      const { control, register, reset } = useForm({
+        defaultValues: { first: 'a', last: 'b' },
+        ...(useValuesProp
+          ? { values, resetOptions: { keepDirtyValues: true } }
+          : {}),
+      });
+
+      return (
+        <form>
+          <input {...register('first')} aria-label="first" />
+          <input {...register('last')} aria-label="last" />
+          <DirtyState control={control} />
+          <button
+            type="button"
+            onClick={() =>
+              useValuesProp
+                ? setValues(next)
+                : reset(next, { keepDirtyValues: true })
+            }
+          >
+            update
+          </button>
+        </form>
+      );
+    }
+
+    const editAndUpdate = () => {
+      fireEvent.change(screen.getByLabelText('first'), {
+        target: { value: 'edited' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+    };
+
+    it.each([false, true])(
+      'keep isDirty for a child subscriber (values prop: %s)',
+      (useValuesProp) => {
+        render(
+          <ServerForm
+            next={{ first: 'a', last: 'new' }}
+            useValuesProp={useValuesProp}
+          />,
+        );
+
+        editAndUpdate();
+
+        expect(screen.getByLabelText('first')).toHaveValue('edited');
+        expect(screen.getByLabelText('last')).toHaveValue('new');
+        expect(screen.getByText('dirty')).toBeInTheDocument();
+      },
+    );
+
+    it('report dirty again when a later reset differs from the kept value', () => {
+      const { rerender } = render(
+        <ServerForm next={{ first: 'edited', last: 'b' }} />,
+      );
+
+      editAndUpdate();
+      expect(screen.getByText('pristine')).toBeInTheDocument();
+
+      rerender(<ServerForm next={{ first: 'server', last: 'b' }} />);
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByLabelText('first')).toHaveValue('edited');
+      expect(screen.getByText('dirty')).toBeInTheDocument();
+    });
+
+    it('report pristine when the new value matches the edit', () => {
+      render(<ServerForm next={{ first: 'edited', last: 'b' }} />);
+
+      editAndUpdate();
+
+      expect(screen.getByText('pristine')).toBeInTheDocument();
+    });
+
+    it('keep a pristine form with shouldUnregister pristine', () => {
+      const defaultValues = { first: 'a', hidden: 'h' };
+
+      function App() {
+        const { control, register, reset } = useForm({
+          defaultValues,
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input {...register('first')} />
+            <DirtyState control={control} />
+            <button
+              type="button"
+              onClick={() => reset(defaultValues, { keepDirtyValues: true })}
+            >
+              update
+            </button>
+          </form>
+        );
+      }
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByText('pristine')).toBeInTheDocument();
     });
   });
 
@@ -4743,17 +5031,28 @@ describe('reset', () => {
     it.each([
       { remove: 1, incoming: items, expected: [a, c] },
       { remove: undefined, incoming: items, expected: [] },
+      { remove: undefined, incoming: [d], expected: [] },
+      {
+        remove: undefined,
+        incoming: [...items, d],
+        expected: [d],
+        rules: { maxLength: 5 },
+      },
       { remove: 2, incoming: [a, b, c, d], expected: [a, b, d] },
       { remove: 2, incoming: [a, b, d], expected: [a, b, d] },
       { remove: 1, incoming: [a, c, d], expected: [a, c, d] },
     ])(
       'preserves the correct rows for %j',
-      ({ remove, incoming, expected }) => {
+      ({ remove, incoming, expected, rules }) => {
         const { result } = renderHook(() => {
           const form = useForm<Values>({
             defaultValues: { title: 'old', items },
           });
-          const array = useFieldArray({ control: form.control, name: 'items' });
+          const array = useFieldArray({
+            control: form.control,
+            name: 'items',
+            rules,
+          });
           return { form, array, dirtyFields: form.formState.dirtyFields };
         });
 
@@ -4774,6 +5073,27 @@ describe('reset', () => {
         );
       },
     );
+
+    it('keeps a removed row out of submitted values when retaining the original defaults', async () => {
+      const { result } = renderHook(() => {
+        const form = useForm({ defaultValues: { items } });
+        const array = useFieldArray({ control: form.control, name: 'items' });
+        return { form, array, dirtyFields: form.formState.dirtyFields };
+      });
+
+      act(() => result.current.array.remove(1));
+      act(() =>
+        result.current.form.reset(
+          { items },
+          { keepDirtyValues: true, keepDefaultValues: true },
+        ),
+      );
+
+      const onSubmit = jest.fn();
+      await act(async () => result.current.form.handleSubmit(onSubmit)());
+      expect(onSubmit.mock.calls[0][0].items).toStrictEqual([a, c]);
+      expect(result.current.form.formState.defaultValues?.items).toEqual(items);
+    });
 
     it('registers the appended row at its shifted index', () => {
       const rows = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
@@ -4831,6 +5151,72 @@ describe('reset', () => {
         c,
         d,
         e,
+      ]);
+    });
+  });
+
+  describe('reset with keepDirtyValues after adding a field array row', () => {
+    type Row = { rowId?: number; name: string; tags: string[] };
+    type Values = { title: string; items: Row[] };
+    const a: Row = { rowId: 1, name: 'a', tags: ['x'] };
+    const b: Row = { rowId: 2, name: 'b', tags: ['y'] };
+    const added: Row = { name: 'added', tags: [] };
+    const saved: Row = { ...added, rowId: 3 };
+
+    const setup = () =>
+      renderHook(() => {
+        const form = useForm<Values>({
+          defaultValues: { title: 'old', items: [a, b] },
+        });
+        const array = useFieldArray({ control: form.control, name: 'items' });
+        array.fields.forEach((_, index) =>
+          form.register(`items.${index}.name`),
+        );
+        return { form, array, dirtyFields: form.formState.dirtyFields };
+      }).result;
+
+    it.each<
+      [string, (array: UseFieldArrayReturn<Values, 'items'>) => void, Row[]]
+    >([
+      ['append', ({ append }) => append(added), [a, b, added]],
+      ['prepend', ({ prepend }) => prepend(added), [added, a, b]],
+      ['insert', ({ insert }) => insert(1, added), [a, added, b]],
+      ['update', ({ update }) => update(0, added), [added, b]],
+    ])(
+      'keeps the rows as they are after %s when the incoming rows did not change',
+      (_, change, expected) => {
+        const result = setup();
+
+        act(() => change(result.current.array));
+        act(() =>
+          result.current.form.reset(
+            { title: 'new', items: [a, b] },
+            { keepDirtyValues: true },
+          ),
+        );
+
+        expect(result.current.form.getValues()).toStrictEqual({
+          title: 'new',
+          items: expected,
+        });
+      },
+    );
+
+    it('does not duplicate an added row that the incoming rows already have', () => {
+      const result = setup();
+
+      act(() => result.current.array.append(added));
+      act(() =>
+        result.current.form.reset(
+          { title: 'new', items: [a, b, saved] },
+          { keepDirtyValues: true },
+        ),
+      );
+
+      expect(result.current.form.getValues('items')).toStrictEqual([
+        a,
+        b,
+        saved,
       ]);
     });
   });
@@ -5578,9 +5964,13 @@ describe('reset', () => {
     const newDefaults = { items: [{ name: 'server' }] };
     const arrayRules = { minLength: 2 };
 
-    const renderItems = (items: Row[], rules?: typeof arrayRules) => {
+    const renderItems = (
+      items: Row[],
+      rules?: typeof arrayRules,
+      shouldUnregister = false,
+    ) => {
       const { result } = renderHook(() => {
-        const form = useForm({ defaultValues: { items } });
+        const form = useForm({ defaultValues: { items }, shouldUnregister });
         const { errors, dirtyFields } = form.formState;
         return { ...form, errors, dirtyFields };
       });
@@ -5683,10 +6073,16 @@ describe('reset', () => {
       expect(screen.getAllByRole('textbox')[0]).toHaveValue('edited');
     });
 
-    it.each([[[]], [null]])(
-      'keep an array with rules cleared to %p after reset with keepDirtyValues',
-      (cleared) => {
-        const result = renderItems(twoRows, arrayRules);
+    it.each([
+      { cleared: [], rules: arrayRules, shouldUnregister: false },
+      { cleared: null, rules: arrayRules, shouldUnregister: false },
+      { cleared: [], rules: undefined, shouldUnregister: false },
+      { cleared: null, rules: undefined, shouldUnregister: false },
+      { cleared: null, rules: undefined, shouldUnregister: true },
+    ])(
+      'keep a cleared array after reset with keepDirtyValues (%j)',
+      ({ cleared, rules, shouldUnregister }) => {
+        const result = renderItems(twoRows, rules, shouldUnregister);
 
         act(() =>
           result.current.setValue('items', cleared as unknown as Row[], {
@@ -6024,4 +6420,38 @@ describe('reset', () => {
 
     expect(result.current.getValues()).toEqual({ items: [{ name: 'b' }] });
   });
+
+  it.each([undefined, { keepDirtyValues: true }])(
+    'keep reset values as the defaults of Controller rows with shouldUnregister and values (%p)',
+    async (options) => {
+      const values = { items: [{ name: 'a' }, { name: 'b' }] };
+      const next = { items: [{ name: 'c' }, { name: 'd' }] };
+      const { result } = renderHook(() =>
+        useForm({ shouldUnregister: true, values }),
+      );
+      const { control, reset, getValues } = result.current;
+
+      const Rows = () => {
+        const { fields } = useFieldArray({ control, name: 'items' });
+
+        return fields.map((field, index) => (
+          <Controller
+            key={field.id}
+            control={control}
+            name={`items.${index}.name`}
+            render={({ field }) => <input {...field} />}
+          />
+        ));
+      };
+
+      render(<Rows />);
+
+      await act(async () => reset(next, options));
+      expect(getValues()).toEqual(next);
+      expect(control._defaultValues).toEqual(next);
+
+      await act(async () => reset());
+      expect(getValues()).toEqual(next);
+    },
+  );
 });

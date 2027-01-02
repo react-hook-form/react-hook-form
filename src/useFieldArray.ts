@@ -29,6 +29,7 @@ import unset from './utils/unset';
 import updateAt from './utils/update';
 import { ROOT_ERROR_TYPE, VALIDATION_MODE } from './constants';
 import type {
+  AnyControl,
   Field,
   FieldArray,
   FieldArrayMethodProps,
@@ -48,6 +49,15 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
+export function useFieldArray<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldArrayPath<TFieldValues> = FieldArrayPath<TFieldValues>,
+  TKeyName extends string = 'id',
+  TTransformedValues = TFieldValues,
+>(
+  props: UseFieldArrayProps<TFieldValues, TName, TKeyName, TTransformedValues> &
+    AnyControl,
+): UseFieldArrayReturn<TFieldValues, TName, TKeyName>;
 /** Field array for an array selection, `name` is optional. */
 export function useFieldArray<T, TKeyName extends string = 'id'>(
   props: SelectionLeafFieldArrayProps<T, TKeyName>,
@@ -120,9 +130,11 @@ export function useFieldArray<
   const getCurrentFieldArray = () => control._getFieldArray(name);
 
   const [fields, setFields] = React.useState(getCurrentFieldArray);
-  const ids = React.useRef<string[]>(
-    control._getFieldArray(name).map(generateId),
-  );
+  const ids = React.useRef<string[]>(null!);
+
+  if (ids.current === null) {
+    ids.current = fields.map(generateId);
+  }
 
   const _actioned = React.useRef(false);
   const _addedIds = React.useRef(new Set<string>());
@@ -335,11 +347,15 @@ export function useFieldArray<
   };
 
   const swap = (indexA: number, indexB: number) => {
-    if (disabled) {
+    const updatedFieldArrayValues = control._getFieldArray(name);
+    if (
+      disabled ||
+      Math.min(indexA, indexB) < 0 ||
+      Math.max(indexA, indexB) >= updatedFieldArrayValues.length
+    ) {
       return;
     }
 
-    const updatedFieldArrayValues = control._getFieldArray(name);
     swapArrayAt(updatedFieldArrayValues, indexA, indexB);
     swapArrayAt(ids.current, indexA, indexB);
     updateValues(updatedFieldArrayValues);
@@ -362,6 +378,14 @@ export function useFieldArray<
     }
 
     const updatedFieldArrayValues = control._getFieldArray(name);
+    const length = updatedFieldArrayValues.length;
+    from = from < 0 ? Math.max(0, length + from) : from;
+    to = to < 0 ? Math.max(0, length - 1 + to) : to;
+
+    if (Math.max(from, to) >= length) {
+      return;
+    }
+
     moveArrayAt(updatedFieldArrayValues, from, to);
     moveArrayAt(ids.current, from, to);
     updateValues(updatedFieldArrayValues);
@@ -382,7 +406,7 @@ export function useFieldArray<
     index: number,
     value: FieldArray<TFieldValues, TFieldArrayName>,
   ) => {
-    if (disabled) {
+    if (disabled || index < 0) {
       return;
     }
     value = mapItems(scope, value, true, control._getFieldArray(name)[index]);
@@ -402,7 +426,7 @@ export function useFieldArray<
     setFields([...updatedFieldArrayValues]);
     control._setFieldArray(name, updatedFieldArrayValues, updateAt, {
       argA: index,
-      argB: fillEmptyArray(value),
+      argB: undefined,
     });
   };
 
@@ -497,16 +521,21 @@ export function useFieldArray<
             resultError && Object.keys(resultError).length
               ? (resultError as FieldError)
               : undefined;
-          if (!deepEqual(existingError, error, true)) {
+          if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
-              isObject(error) &&
-              !Object.keys(error).some((key) => !Number.isNaN(+key))
-                ? updateFieldArrayRootError(
-                    control._formState.errors,
-                    { [name]: error } as Partial<Record<string, FieldError>>,
-                    name,
-                  )
-                : set(control._formState.errors, name, error);
+              if (
+                isObject(error) &&
+                !Object.keys(error).some((key) => !Number.isNaN(+key))
+              ) {
+                set(control._formState.errors, name, []);
+                updateFieldArrayRootError(
+                  control._formState.errors,
+                  { [name]: error } as Partial<Record<string, FieldError>>,
+                  name,
+                );
+              } else {
+                set(control._formState.errors, name, error);
+              }
             } else {
               unset(control._formState.errors, name);
             }
@@ -604,6 +633,7 @@ export function useFieldArray<
     };
 
     if (!disabled) {
+      control._state.fieldArrayOwners.set(name, owner);
       updateMounted(name, true);
       isUndefined(get(control._formValues, name)) &&
         control._setFieldArray(name);

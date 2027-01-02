@@ -75,6 +75,7 @@ export function useForm<
     _formControlProp.current = props.formControl;
     _previousProps.current = props;
     _hadDisabled.current = false;
+    _values.current = undefined;
     if (props.formControl) {
       _formControl.current = {
         ...props.formControl,
@@ -223,7 +224,10 @@ export function useForm<
   }, [control, formState.isDirty]);
 
   React.useEffect(() => {
-    if (props.values && !deepEqual(props.values, _values.current)) {
+    if (props.values) {
+      if (deepEqual(props.values, _values.current)) {
+        return;
+      }
       control._reset(props.values, {
         keepFieldsRef: true,
         ...control._options.resetOptions,
@@ -237,6 +241,8 @@ export function useForm<
         control._setValid();
       }
       _values.current = props.values;
+      control._formState.isLoading &&
+        control._subjects.state.next({ isLoading: false });
       updateFormState((state) => ({ ...state }));
     } else {
       if (isUndefined(props.values)) {

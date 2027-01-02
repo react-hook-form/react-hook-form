@@ -4,6 +4,7 @@ import { scopeFormState } from './logic/createSelect';
 import getFormStateSnapshot from './logic/getFormStateSnapshot';
 import getProxyFormState from './logic/getProxyFormState';
 import type {
+  AnyControl,
   FieldValues,
   FormState,
   SelectionLeafControl,
@@ -16,6 +17,12 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { cloneFormState, useResyncOnReconnect } from './useResyncOnReconnect';
 import { useScope } from './useScope';
 
+export function useFormState<
+  TFieldValues extends FieldValues = FieldValues,
+  TTransformedValues = TFieldValues,
+>(
+  props: UseFormStateProps<TFieldValues, TTransformedValues> & AnyControl,
+): UseFormStateReturn<TFieldValues>;
 /** Form state of a leaf selection. */
 export function useFormState<T>(props: {
   control: SelectionLeafControl<T>;

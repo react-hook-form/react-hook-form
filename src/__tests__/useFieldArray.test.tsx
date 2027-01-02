@@ -14,6 +14,7 @@ import type {
   Control,
   FieldValues,
   KeepStateOptions,
+  ResolverOptions,
   ResolverResult,
   SubmitHandler,
   UseFieldArrayProps,
@@ -27,6 +28,7 @@ import { useForm } from '../useForm';
 import { FormProvider } from '../useFormContext';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+import get from '../utils/get';
 import noop from '../utils/noop';
 
 let i = 0;
@@ -75,6 +77,30 @@ describe('useFieldArray', () => {
         { test: '1', id: '0' },
         { test: '2', id: '1' },
       ]);
+    });
+
+    it('only generates initial ids once across unrelated renders', () => {
+      const { result, rerender } = renderHook(() => {
+        const { control } = useForm({
+          defaultValues: { test: [{ value: 'a' }, { value: 'b' }] },
+        });
+        return useFieldArray({ control, name: 'test' });
+      });
+
+      const fields = result.current.fields;
+      rerender();
+
+      expect(result.current.fields).toBe(fields);
+      expect(i).toBe(2);
+
+      act(() => result.current.append({ value: 'c' }));
+
+      expect(result.current.fields.map(({ id }) => id)).toEqual([
+        '0',
+        '1',
+        '2',
+      ]);
+      expect(i).toBe(3);
     });
 
     it('populate values into fields instead of defaultValues', () => {
@@ -1053,6 +1079,130 @@ describe('useFieldArray', () => {
       );
     });
 
+    it.each(['append', 'remove'] as const)(
+      'keep the root error under root after %s when a row also has an error',
+      async (action) => {
+        type FormValues = {
+          test: { value: string }[];
+        };
+
+        let resolverFields: ResolverOptions<FormValues>['fields'] = {};
+        let resolverNames: ResolverOptions<FormValues>['names'] = [];
+
+        const { result } = renderHook(() => {
+          const { control, register, handleSubmit, formState } =
+            useForm<FormValues>({
+              defaultValues: { test: [{ value: '' }, { value: '' }] },
+              resolver: async (data, _context, { names = [], fields }) => {
+                resolverFields = fields;
+                resolverNames = names;
+                const rowErrors = Object.fromEntries(
+                  data.test.map((_, index) => [
+                    index,
+                    { value: { type: 'min', message: 'Too short' } },
+                  ]),
+                );
+                const rootError = { type: 'min', message: 'Not enough items' };
+
+                return {
+                  values: {},
+                  errors: {
+                    test: names.some((name) => name.startsWith('test.'))
+                      ? { ...rowErrors, root: rootError }
+                      : { ...rowErrors, ...rootError },
+                  } as ResolverResult<FormValues>['errors'],
+                };
+              },
+            });
+          const { fields, append, remove } = useFieldArray({
+            control,
+            name: 'test',
+          });
+          fields.forEach((_, index) => register(`test.${index}.value`));
+
+          return { append, remove, handleSubmit, errors: formState.errors };
+        });
+
+        await act(async () => {
+          await result.current.handleSubmit(noop)();
+        });
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+
+        await act(async () => {
+          action === 'append'
+            ? result.current.append({ value: '' })
+            : result.current.remove(0);
+        });
+
+        expect(result.current.errors.test?.root?.message).toBe(
+          'Not enough items',
+        );
+        expect(result.current.errors.test?.[0]?.value?.message).toBe(
+          'Too short',
+        );
+        expect(get(resolverFields, 'test.0.value')?.name).toBe('test.0.value');
+        expect(resolverNames).toEqual(
+          action === 'append'
+            ? ['test', 'test.0.value', 'test.1.value', 'test.2.value']
+            : ['test', 'test.0.value'],
+        );
+      },
+    );
+
+    it('clear resolver row errors after remove when only a root error remains', async () => {
+      type FormValues = {
+        test: { value: string }[];
+      };
+
+      const { result } = renderHook(() => {
+        const { control, register, handleSubmit, formState } =
+          useForm<FormValues>({
+            defaultValues: { test: [{ value: 'a' }, { value: 'a' }] },
+            resolver: async (data) => {
+              if (data.test.length < 2) {
+                return {
+                  values: {},
+                  errors: {
+                    test: { type: 'min', message: 'Add at least 2' },
+                  },
+                };
+              }
+
+              return {
+                values: {},
+                errors: {
+                  test: data.test.map(() => ({
+                    value: { type: 'validate', message: 'Duplicate' },
+                  })),
+                },
+              };
+            },
+          });
+        const { fields, remove } = useFieldArray({
+          control,
+          name: 'test',
+        });
+        fields.forEach((_, index) => register(`test.${index}.value`));
+
+        return { remove, handleSubmit, errors: formState.errors };
+      });
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+      });
+      expect(result.current.errors.test?.[0]?.value?.message).toBe('Duplicate');
+      expect(result.current.errors.test?.[1]?.value?.message).toBe('Duplicate');
+
+      await act(async () => {
+        result.current.remove(0);
+      });
+
+      expect(result.current.errors.test?.root?.message).toBe('Add at least 2');
+      expect(result.current.errors.test?.[0]).toBeUndefined();
+    });
+
     describe('with resolver row errors after array operations', () => {
       type FormValues = {
         test: { value: string }[];
@@ -1581,6 +1731,50 @@ describe('useFieldArray', () => {
   });
 
   describe('when component unMount', () => {
+    it('should unregister after shouldUnregister changes to true', async () => {
+      let output: unknown;
+
+      const Items = ({
+        control,
+        shouldUnregister,
+      }: {
+        control: Control<{ items: { name: string }[] }>;
+        shouldUnregister: boolean;
+      }) => {
+        useFieldArray({ control, name: 'items', shouldUnregister });
+        return null;
+      };
+
+      const App = ({
+        show = true,
+        shouldUnregister = true,
+      }: {
+        show?: boolean;
+        shouldUnregister?: boolean;
+      }) => {
+        const { control, handleSubmit } = useForm({
+          defaultValues: { items: [{ name: 'a' }] },
+        });
+
+        return (
+          <form onSubmit={handleSubmit((data) => (output = data))}>
+            {show && (
+              <Items control={control} shouldUnregister={shouldUnregister} />
+            )}
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      const { rerender } = render(<App shouldUnregister={false} />);
+      rerender(<App />);
+      rerender(<App show={false} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => expect(output).toEqual({}));
+    });
+
     it('keep field array values', async () => {
       let getValues: any;
       const Component = () => {
@@ -1671,7 +1865,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -1682,7 +1876,7 @@ describe('useFieldArray', () => {
       expect(fieldsTemp).toEqual([
         { id: '0', value: 'default' },
         {
-          id: '2',
+          id: '1',
           value: 'test',
         },
       ]);
@@ -2317,7 +2511,7 @@ describe('useFieldArray', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-      expect(fieldsTemp).toEqual([{ id: '5', value: 'default' }]);
+      expect(fieldsTemp).toEqual([{ id: '2', value: 'default' }]);
     });
 
     it('only notify a useWatch subscriber once when reset is called', () => {
@@ -2390,7 +2584,7 @@ describe('useFieldArray', () => {
         result.current.reset();
       });
 
-      expect(result.current.fields).toEqual([{ id: '5', value: 'default' }]);
+      expect(result.current.fields).toEqual([{ id: '2', value: 'default' }]);
 
       act(() => {
         result.current.reset({
@@ -2398,7 +2592,7 @@ describe('useFieldArray', () => {
         });
       });
 
-      expect(result.current.fields).toEqual([{ id: '7', value: 'data' }]);
+      expect(result.current.fields).toEqual([{ id: '3', value: 'data' }]);
     });
 
     it('reset with async', async () => {
@@ -7221,6 +7415,91 @@ describe('useFieldArray', () => {
 });
 
 describe('useFieldArray with checkbox', () => {
+  it('keeps the value of a checkbox group with one option as an array in an appended row', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [{ tags: [] as string[] }] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: [] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    const checkboxes = screen.getAllByRole('checkbox');
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }, { tags: ['a'] }] });
+
+    checkboxes.forEach((checkbox) => fireEvent.click(checkbox));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }, { tags: [] }] });
+  });
+
+  it('keeps the array of an appended row when its only checkbox has defaultChecked', () => {
+    let getValues: () => unknown = noop;
+
+    const App = () => {
+      const { register, control, ...form } = useForm({
+        defaultValues: { test: [] as { tags: string[] }[] },
+      });
+      const { fields, append } = useFieldArray({ control, name: 'test' });
+      getValues = form.getValues;
+
+      return (
+        <form>
+          {fields.map((field, index) => (
+            <input
+              key={field.id}
+              type="checkbox"
+              value="a"
+              defaultChecked
+              {...register(`test.${index}.tags`)}
+            />
+          ))}
+          <button type="button" onClick={() => append({ tags: ['a'] })}>
+            append
+          </button>
+        </form>
+      );
+    };
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: [] }] });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(getValues()).toEqual({ test: [{ tags: ['a'] }] });
+  });
+
   it('correctly duplicate checkbox items with their values', async () => {
     const App = () => {
       const methods = useForm<{

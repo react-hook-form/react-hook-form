@@ -14,6 +14,7 @@ import type {
   FormState,
   ResetFieldConfig,
   SetFocusOptions,
+  SetValueConfig,
   TriggerConfig,
   UseFormClearErrors,
   UseFormGetErrors,
@@ -60,6 +61,10 @@ export type SelectionValues<T> =
   IsSelectionLeaf<T> extends true
     ? SelectionLeafValues<T>
     : Extract<NonNullable<T>, FieldValues>;
+
+declare const ANY_CONTROL: unique symbol;
+
+export type AnyControl = { control: { readonly [ANY_CONTROL]: true } };
 
 export type SelectionLeafName<T> = Extract<
   '',
@@ -209,6 +214,7 @@ export type LeafSelection<T, TContext = any> = SelectionShared<T, TContext> & {
   getFieldState: () => SelectionFieldState;
   setError: (error: ErrorOption, options?: { shouldFocus: boolean }) => void;
   clearErrors: () => void;
+  setValues: (value: T | ((value: T) => T), options?: SetValueConfig) => void;
   trigger: (options?: TriggerConfig) => Promise<boolean>;
   resetField: (
     options?: ResetFieldConfig<SelectionLeafValues<T>, SelectionLeafName<T>>,

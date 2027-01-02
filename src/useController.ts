@@ -8,12 +8,14 @@ import isNameInFieldArray from './logic/isNameInFieldArray';
 import cloneObject from './utils/cloneObject';
 import get from './utils/get';
 import isBoolean from './utils/isBoolean';
+import isFocusable from './utils/isFocusable';
 import isFunction from './utils/isFunction';
 import isUndefined from './utils/isUndefined';
 import live from './utils/live';
 import set from './utils/set';
 import { EVENTS } from './constants';
 import type {
+  AnyControl,
   ControllerFieldState,
   Field,
   FieldPath,
@@ -33,6 +35,14 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useScope } from './useScope';
 import { useWatch } from './useWatch';
 
+export function useController<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>(
+  props: UseControllerProps<TFieldValues, TName, TTransformedValues> &
+    AnyControl,
+): UseControllerReturn<TFieldValues, TName>;
 /** Controller for a leaf selection, `name` is optional. */
 export function useController<T>(
   props: SelectionLeafControllerProps<T>,
@@ -229,8 +239,11 @@ export function useController<
     (elm: Partial<HTMLInputElement> | null) => {
       if (elm) {
         _elementRef.current = elm;
+        const focus = () => isFunction(elm.focus) && elm.focus();
         _proxyRef.current = {
-          focus: () => isFunction(elm.focus) && elm.focus(),
+          get focus() {
+            return isFocusable(elm as Ref) ? focus : undefined;
+          },
           select: () => isFunction(elm.select) && elm.select(),
           setCustomValidity: (message: string) =>
             isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
@@ -269,9 +282,7 @@ export function useController<
     if (control._options.shouldUnregister || shouldUnregister) {
       const value = cloneObject(
         get(
-          shouldUnregister
-            ? control._defaultValues
-            : control._options.values || control._defaultValues,
+          control._defaultValues,
           name,
           get(
             control._options.defaultValues,

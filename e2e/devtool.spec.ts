@@ -67,6 +67,21 @@ test.describe('DevTool', () => {
     ).toBeVisible();
   });
 
+  test('should not drag the toggle after its context menu was opened', async ({
+    page,
+  }) => {
+    await page.goto('/devtool');
+
+    const toggle = page.getByRole('button', { name: 'Show dev panel' });
+    const box = await toggle.boundingBox();
+
+    await toggle.click({ button: 'right' });
+    await page.mouse.move(box!.x + 30, box!.y + 30, { steps: 5 });
+    await page.mouse.move(120, 300, { steps: 20 });
+
+    await expect(toggle).toHaveCSS('left', `${box!.x}px`);
+  });
+
   test('should drag the toggle button and remember its position', async ({
     page,
   }) => {
