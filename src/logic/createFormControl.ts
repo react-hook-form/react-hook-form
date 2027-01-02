@@ -391,8 +391,12 @@ export function createFormControl<
       _names.array,
     );
 
-    for (const name of _names.mount) {
-      isUndefined(get(_defaultValues, name)) &&
+    for (const name of _options.shouldUnregister
+      ? collectDirtyFieldNames(nextDirtyFields, nextDirtyFields)
+      : _names.mount) {
+      isUndefined(
+        get(get(_fields, name) ? _defaultValues : _formValues, name),
+      ) &&
         !_names.array.has(name) &&
         !isNameInFieldArray(_names.array, name) &&
         !get(_formState.dirtyFields, name) &&

@@ -1650,6 +1650,71 @@ describe('formState', () => {
     expect(touchedFieldsState).toEqual({ hasOwnProperty: true });
   });
 
+  describe('when shouldUnregister is true', () => {
+    it('keep default values without an input out of dirtyFields', () => {
+      function App() {
+        const {
+          register,
+          formState: { dirtyFields },
+        } = useForm({
+          defaultValues: { id: 1, name: 'bill', address: { country: 'au' } },
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input {...register('name')} />
+            <p>{JSON.stringify(dirtyFields)}</p>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'luo' },
+      });
+      expect(screen.getByRole('paragraph')).toHaveTextContent('{"name":true}');
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'bill' },
+      });
+      expect(screen.getByRole('paragraph')).toHaveTextContent('{}');
+    });
+
+    it('keep dirtyFields empty when a section is hidden and shown again', async () => {
+      function App() {
+        const {
+          register,
+          watch,
+          formState: { isDirty, dirtyFields },
+        } = useForm({
+          defaultValues: { hasCompany: true, company: 'acme' },
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input type="checkbox" {...register('hasCompany')} />
+            {watch('hasCompany') && <input {...register('company')} />}
+            <p>{`${isDirty} ${JSON.stringify(dirtyFields)}`}</p>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('paragraph')).toHaveTextContent(
+        'true {"hasCompany":true}',
+      );
+
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(await screen.findByText('false {}')).toBeVisible();
+      expect(screen.getByRole('textbox')).toHaveValue('acme');
+    });
+  });
+
   it('mark an array-valued registered field dirty as a boolean rather than diffing its elements (#13584)', async () => {
     function App() {
       const {
