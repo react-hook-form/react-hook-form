@@ -1,6 +1,5 @@
 import type {
   Control,
-  FieldError,
   FieldValues,
   FormState,
   GetValuesConfig,
@@ -19,6 +18,7 @@ import isAsyncFunction from '../utils/isAsyncFunction';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
+import isPlainObject from '../utils/isPlainObject';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
 import set from '../utils/set';
@@ -229,16 +229,34 @@ export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
       ? names.map((name) => resolveName(scope, name))
       : resolveName(scope, names as string)) as T;
 
-const errorEntries: Entries = ['type', 'message', 'types', 'ref', 'root'].map(
-  (key) => [key, key],
-);
+// Child errors contain nested objects and, optionally, their own validation details.
+const isErrorTree = (value: unknown) =>
+  Array.isArray(value) ||
+  (isObject(value) &&
+    isPlainObject(value) &&
+    Object.entries(value).every(
+      ([key, item]) =>
+        isUndefined(item) ||
+        isObject(item) ||
+        (Array.isArray(item) && !item.some(isString)) ||
+        hasOwnError({ [key]: item }),
+    ));
 
-const moveError = (value: unknown, entries: Entries) =>
-  isObject<FieldError>(value)
-    ? value.ref || hasOwnError(value)
-      ? { ...move(value, entries), ...move(value, errorEntries) }
-      : move(value, entries)
-    : value;
+const moveError = (value: unknown, entries: Entries) => {
+  if (!isObject(value)) {
+    return value;
+  }
+
+  // Map only child errors, then let selected aliases override the row's error.
+  const fields: Record<string, unknown> = Object.create(null);
+  const own: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    (isErrorTree(item) ? fields : own)[key] = item;
+  }
+
+  const selected = move(fields, entries);
+  return entries[0]?.[0] === '' ? selected : { ...own, ...selected };
+};
 
 export const pick = (scope: Scope, value: unknown, isError = false) => {
   const scopedValue = scope.path ? get(value, scope.path) : value;
@@ -253,14 +271,9 @@ export const pick = (scope: Scope, value: unknown, isError = false) => {
       scopedValue,
     );
 
-    const moveItem =
-      Array.isArray(scope.template) && isString(scope.template[0])
-        ? move
-        : moveError;
-
     for (const key of Object.keys(errors)) {
       if (!isNaN(+key)) {
-        errors[key] = moveItem(errors[key], scope.entries);
+        errors[key] = moveError(errors[key], scope.entries);
       }
     }
 
