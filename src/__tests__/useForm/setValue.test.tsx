@@ -759,6 +759,100 @@ describe('setValue', () => {
   });
 
   describe('with validation', () => {
+    it('runs the resolver once after converting all nested values', async () => {
+      const calls: string[][] = [];
+      const { result } = renderHook(() =>
+        useForm<{
+          address: { city: string; confirmation: string };
+          summary: string;
+        }>({
+          resolver: ({ address }, _, { names }) => {
+            calls.push(names || []);
+            return {
+              values: {},
+              errors: {
+                ...(address.city !== address.confirmation && {
+                  address: { city: { type: 'mismatch' } },
+                }),
+                summary: { type: 'validate' },
+              },
+            };
+          },
+        }),
+      );
+
+      result.current.register('address.city', { deps: 'summary' });
+      result.current.register('address.confirmation', {
+        setValueAs: (value) => value?.trim(),
+        deps: ['summary'],
+      });
+      result.current.register('summary');
+
+      await act(async () => {
+        result.current.setValue(
+          'address',
+          { city: 'London', confirmation: ' London ' },
+          { shouldValidate: true },
+        );
+      });
+
+      expect(
+        result.current.getFieldState('address.city').error,
+      ).toBeUndefined();
+      expect(result.current.getFieldState('summary').error?.type).toBe(
+        'validate',
+      );
+      expect(calls).toEqual([
+        ['address.city', 'summary', 'address.confirmation'],
+      ]);
+    });
+
+    it('keeps nested resolver notifications scoped to validated fields', async () => {
+      const resolver = jest.fn(() => ({
+        values: {},
+        errors: { address: { city: { type: 'required' } } },
+      }));
+      const { result } = renderHook(() =>
+        useForm<{
+          address: { city: string; confirmation: string };
+          email: string;
+        }>({
+          resolver,
+        }),
+      );
+      const { control, register, setValue } = result.current;
+      register('address.city');
+      register('address.confirmation');
+      register('email');
+
+      const emailRender = jest.fn();
+      renderHook(() => {
+        const { errors } = useFormState({
+          control,
+          name: 'email',
+          exact: true,
+        });
+        emailRender(errors);
+      });
+      const city = renderHook(
+        () =>
+          useFormState({ control, name: 'address.city', exact: true }).errors,
+      );
+      emailRender.mockClear();
+
+      await act(async () => {
+        setValue(
+          'address',
+          { city: '', confirmation: '' },
+          { shouldValidate: true },
+        );
+      });
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+      expect(city.result.current.address?.city?.type).toBe('required');
+      expect(emailRender).not.toHaveBeenCalled();
+    });
+
     it('be called trigger method if shouldValidate variable is true', async () => {
       const { result } = renderHook(() =>
         useForm<{

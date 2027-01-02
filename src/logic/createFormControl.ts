@@ -1254,6 +1254,7 @@ export function createFormControl<
     skipRender = false,
     skipValueRender = false,
     previousValue?: unknown,
+    resolverNames?: Set<InternalFieldName>,
   ) => {
     const field: Field = get(_fields, name);
     let fieldValue: unknown = value;
@@ -1338,6 +1339,17 @@ export function createFormControl<
         !skipRender,
       );
 
+    if (resolverNames && options.shouldValidate) {
+      resolverNames.add(name);
+      const deps = field?._f?.deps;
+      if (deps) {
+        for (const dep of convertToArrayPayload(deps)) {
+          resolverNames.add(dep);
+        }
+      }
+      return;
+    }
+
     options.shouldValidate &&
       trigger(
         name as Path<TFieldValues>,
@@ -1371,6 +1383,7 @@ export function createFormControl<
     skipRender = false,
     skipValueRender = false,
     previousValue?: unknown,
+    resolverNames?: Set<InternalFieldName>,
   ) => {
     for (const fieldKey in value) {
       if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
@@ -1408,6 +1421,7 @@ export function createFormControl<
           skipRender,
           skipValueRender,
           previousFieldValue,
+          resolverNames,
         );
         continue;
       }
@@ -1424,6 +1438,7 @@ export function createFormControl<
             skipRender,
             skipValueRender,
             previousFieldValue,
+            resolverNames,
           )
         : setFieldValue(
             fieldName,
@@ -1433,6 +1448,7 @@ export function createFormControl<
             skipRender,
             skipValueRender,
             previousFieldValue,
+            resolverNames,
           );
     }
   };
@@ -1569,6 +1585,15 @@ export function createFormControl<
           previous,
         );
       } else {
+        // Let the resolver see all converted values together. Delayed errors
+        // are scheduled per field by trigger and need individual calls.
+        const resolverNames =
+          options.shouldValidate &&
+          _options.resolver &&
+          !(options.delayError && _options.delayError)
+            ? new Set<InternalFieldName>()
+            : undefined;
+
         setFieldValues(
           name,
           cloneValue,
@@ -1577,7 +1602,16 @@ export function createFormControl<
           skipStateEmit,
           skipValueRender,
           previous,
+          resolverNames,
         );
+
+        if (resolverNames && resolverNames.size) {
+          trigger(
+            [...resolverNames] as FieldPath<TFieldValues>[],
+            undefined,
+            true,
+          );
+        }
 
         if (
           options.shouldDirty &&
@@ -1942,9 +1976,10 @@ export function createFormControl<
     return;
   };
 
-  const trigger: UseFormTrigger<TFieldValues> = async (
-    name,
+  const trigger = async (
+    name?: Parameters<UseFormTrigger<TFieldValues>>[0],
     options: TriggerConfig & { delayError?: boolean } = {},
+    notifyFields = isString(name),
   ) => {
     _state.keepIsValid = false;
     let isValid;
@@ -2035,17 +2070,21 @@ export function createFormControl<
 
     _formState.errors = { ..._formState.errors };
 
-    _subjects.state.next({
-      ...(!isString(name) ||
-      (_isTracked('isValid') && isValid !== _formState.isValid)
-        ? {}
-        : { name }),
-      ...(_options.resolver || !name ? { isValid } : {}),
-      ...(options.shouldTouch && _isTracked('touchedFields')
-        ? { touchedFields: _formState.touchedFields }
-        : {}),
-      errors: _formState.errors,
-    });
+    // A nested write resolves once but still notifies each affected field.
+    const targets =
+      notifyFields && !(_isTracked('isValid') && isValid !== _formState.isValid)
+        ? fieldNames
+        : [undefined];
+    for (const fieldName of targets) {
+      _subjects.state.next({
+        ...(fieldName && { name: fieldName }),
+        ...(_options.resolver || !name ? { isValid } : {}),
+        ...(options.shouldTouch && _isTracked('touchedFields')
+          ? { touchedFields: _formState.touchedFields }
+          : {}),
+        errors: _formState.errors,
+      });
+    }
 
     options.shouldFocus &&
       !validationResult &&
