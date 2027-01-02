@@ -1,7 +1,13 @@
 import 'whatwg-fetch';
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { Form } from '../form';
 import { useForm } from '../useForm';
@@ -140,6 +146,55 @@ describe('Form', () => {
       screen.getByText('500');
       screen.getByText('submitFailed');
     });
+  });
+
+  it('does not apply a server error from before a reset', async () => {
+    let finishFirst!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finishFirst = resolve;
+    });
+    const fetch = jest
+      .spyOn(global, 'fetch')
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+    const onError = jest.fn();
+
+    const App = () => {
+      const {
+        control,
+        reset,
+        formState: { isSubmitSuccessful, errors },
+      } = useForm();
+
+      return (
+        <Form action="/submit" control={control} onError={onError}>
+          <button>Submit</button>
+          <button type="button" onClick={() => reset()}>
+            Reset
+          </button>
+          <output>
+            {errors.root?.server?.type ||
+              (isSubmitSuccessful ? 'success' : 'idle')}
+          </output>
+        </Form>
+      );
+    };
+
+    render(<App />);
+    fireEvent.click(screen.getByText('Submit'));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByText('Reset'));
+    fireEvent.click(screen.getByText('Submit'));
+    await screen.findByText('success');
+
+    const response = new Response(null, { status: 500 });
+    await act(async () => {
+      finishFirst(response);
+    });
+
+    expect(onError).toHaveBeenCalledWith({ response });
+    expect(screen.getByRole('status')).toHaveTextContent(/^success$/);
   });
 
   it('validate custom status code', async () => {

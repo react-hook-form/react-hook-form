@@ -3216,6 +3216,9 @@ export function createFormControl<
       set _names(value) {
         _names = value;
       },
+      get _submitEpoch() {
+        return _submitEpoch;
+      },
       get _formState() {
         return _formState;
       },
