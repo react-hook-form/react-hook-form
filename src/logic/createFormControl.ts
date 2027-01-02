@@ -2394,8 +2394,6 @@ export function createFormControl<
       }
     } else {
       _names.disabled.delete(name);
-      // Options of a group share a name, so a disabled one turns the field
-      // off and on again in every render. Keep its pending validation.
       delete _disabledVersions[name];
     }
     return true;
