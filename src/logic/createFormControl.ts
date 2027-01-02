@@ -99,7 +99,7 @@ import unset from '../utils/unset';
 import collectDirtyFieldNames from './collectDirtyFieldNames';
 import createSelect from './createSelect';
 import generateWatchOutput from './generateWatchOutput';
-import getDirtyFields from './getDirtyFields';
+import getDirtyFields, { getDirtyValue } from './getDirtyFields';
 import getEventValue from './getEventValue';
 import getFieldArrayItemNames from './getFieldArrayItemNames';
 import getFieldValue from './getFieldValue';
@@ -765,7 +765,9 @@ export function createFormControl<
                   field,
                   _names.array,
                 )
-              : true;
+              : isNameInFieldArray(_names.array, name)
+                ? getDirtyValue(fieldValue, field, _names.array)
+                : true;
 
           dirtyFieldsChanged = !deepEqual(previousDirty, dirtyValue, {
             loose: true,
