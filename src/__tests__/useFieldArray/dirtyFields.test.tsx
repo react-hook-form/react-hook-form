@@ -1138,4 +1138,97 @@ describe('useFieldArray dirtyFields isolation', () => {
       );
     });
   });
+
+  describe('when setValue targets a row that has no default value', () => {
+    type FormValues = {
+      items: { name: string; tags: { label: string }[] }[];
+    };
+
+    const setup = () => {
+      const hook = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues: { items: [] } });
+        form.formState.dirtyFields;
+        const items = useFieldArray({ control: form.control, name: 'items' });
+        return { ...form, items };
+      });
+
+      act(() => {
+        hook.result.current.items.append({ name: 'a', tags: [] });
+      });
+      act(() => {
+        hook.result.current.register('items.0.name');
+      });
+
+      return hook;
+    };
+
+    it.each([
+      ['items.0', { name: 'b', tags: [{ label: 'new' }] }],
+      ['items.0.tags.0', { label: 'new' }],
+    ] as const)('mark each field dirty after setValue on %s', (name, value) => {
+      const { result } = setup();
+
+      act(() => {
+        result.current.setValue(name, value as never, { shouldDirty: true });
+      });
+
+      expect(result.current.formState.dirtyFields).toEqual({
+        items: [{ name: true, tags: [{ label: true }] }],
+      });
+      expect(result.current.getFieldState('items.0.tags.0.label').isDirty).toBe(
+        true,
+      );
+    });
+
+    it('keep the nested rows when reset is called with keepDirtyValues', () => {
+      const { result } = setup();
+
+      act(() => {
+        result.current.setValue(
+          'items.0',
+          { name: 'b', tags: [{ label: 'new' }] },
+          { shouldDirty: true },
+        );
+      });
+      act(() => {
+        result.current.register('items.0.tags.0.label');
+      });
+      act(() => {
+        result.current.reset(
+          { items: [{ name: 'server', tags: [{ label: 'server' }] }] },
+          { keepDirtyValues: true },
+        );
+      });
+
+      expect(result.current.getValues()).toEqual({
+        items: [{ name: 'b', tags: [{ label: 'new' }] }],
+      });
+    });
+
+    it('keep an emptied nested list when reset is called with keepDirtyValues', () => {
+      const { result } = setup();
+
+      act(() => {
+        result.current.setValue('items.0.tags', [{ label: 'new' }], {
+          shouldDirty: true,
+        });
+      });
+      act(() => {
+        result.current.setValue('items.0.tags', [], { shouldDirty: true });
+      });
+
+      expect(result.current.formState.dirtyFields).toEqual({
+        items: [{ name: true, tags: true }],
+      });
+
+      act(() => {
+        result.current.reset(
+          { items: [{ name: 'server', tags: [{ label: 'server' }] }] },
+          { keepDirtyValues: true },
+        );
+      });
+
+      expect(result.current.getValues('items.0.tags')).toEqual([]);
+    });
+  });
 });

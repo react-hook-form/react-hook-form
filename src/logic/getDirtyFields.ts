@@ -120,3 +120,33 @@ export default function getDirtyFields<T>(
 
   return dirtyFieldsFromValues;
 }
+
+/**
+ * Dirty state of a value that has no default value to compare with. An empty
+ * object or array is a value of its own, so it is dirty as a whole.
+ */
+export function getDirtyValue(
+  value: unknown,
+  fieldRef?: FieldRefs,
+  fieldArrayNames?: InternalNameSet,
+): DirtyFieldsTree | true {
+  if (!isTraversable(value) || isRegisteredLeaf(fieldRef, fieldArrayNames)) {
+    return true;
+  }
+
+  const fields = (Array.isArray(value) ? [] : {}) as DirtyFieldsTree;
+
+  for (const key in value as DirtyFieldsTree) {
+    const child = (value as DirtyFieldsTree)[key];
+
+    if (!isUndefined(child)) {
+      fields[key] = getDirtyValue(
+        child,
+        fieldRef && (fieldRef[key] as FieldRefs | undefined),
+        fieldArrayNames,
+      );
+    }
+  }
+
+  return isEmptyDirtyContainer(fields) || fields;
+}
