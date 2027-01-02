@@ -203,7 +203,11 @@ const relativeName = ({ path, entries, isItem }: Scope, name?: string) => {
   const [index, rest] = splitName(relative);
   const itemName = rest && remap(entries, rest, true);
 
-  return isUndefined(itemName) ? itemName : joinName(index, itemName);
+  return !isUndefined(itemName)
+    ? joinName(index, itemName)
+    : entries.some(([, target]) => !isUndefined(stripName(rest, target)))
+      ? index
+      : undefined;
 };
 
 const getScopeNames = ({ path, entries, isItem }: Scope) =>
