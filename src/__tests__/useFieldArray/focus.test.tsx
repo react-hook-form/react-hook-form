@@ -9,6 +9,40 @@ import { useForm } from '../../useForm';
 import noop from '../../utils/noop';
 
 describe('useFieldArray focus', () => {
+  it.each(['append', 'prepend', 'insert'] as const)(
+    'keeps focus on the current input when %s receives no rows',
+    (method) => {
+      const App = () => {
+        const { register, control } = useForm({
+          defaultValues: { test: [{ value: '1' }] },
+        });
+        const { append, prepend, insert } = useFieldArray({
+          name: 'test',
+          control,
+        });
+        const add = {
+          append: () => append([]),
+          prepend: () => prepend([]),
+          insert: () => insert(0, []),
+        };
+
+        return (
+          <>
+            <input aria-label="search" onChange={add[method]} />
+            <input {...register('test.0.value')} />
+          </>
+        );
+      };
+
+      render(<App />);
+      const search = screen.getByLabelText('search');
+      search.focus();
+      fireEvent.change(search, { target: { value: 'a' } });
+
+      expect(search).toHaveFocus();
+    },
+  );
+
   it('not focus any element when shouldFocus is set to false', () => {
     const Component = () => {
       const { register, control } = useForm<{
