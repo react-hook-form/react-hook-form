@@ -2594,4 +2594,60 @@ describe('handleSubmit', () => {
     expect(result.current.formState.submitCount).toBe(0);
     expect(result.current.formState.isSubmitSuccessful).toBe(false);
   });
+
+  it.each(['register', 'Controller'])(
+    'should validate a radio group with a disabled option when it renders during submit using %s',
+    async (type) => {
+      const onValid = jest.fn();
+      const rules = { required: 'Pick one' };
+      const options = [
+        { value: 'standard', disabled: false },
+        { value: 'express', disabled: true },
+        { value: 'pickup', disabled: false },
+      ];
+
+      const App = () => {
+        const {
+          control,
+          register,
+          handleSubmit,
+          formState: { errors, isSubmitting },
+        } = useForm<{ delivery: string }>();
+
+        return (
+          <form onSubmit={handleSubmit(onValid)}>
+            {options.map(({ value, disabled }) =>
+              type === 'register' ? (
+                <input
+                  key={value}
+                  type="radio"
+                  value={value}
+                  {...register('delivery', { ...rules, disabled })}
+                />
+              ) : (
+                <Controller
+                  key={value}
+                  control={control}
+                  name="delivery"
+                  rules={rules}
+                  disabled={disabled}
+                  render={({ field }) => (
+                    <input {...field} type="radio" value={value} />
+                  )}
+                />
+              ),
+            )}
+            <button disabled={isSubmitting}>submit</button>
+            {errors.delivery && <p>{errors.delivery.message}</p>}
+          </form>
+        );
+      };
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(await screen.findByText('Pick one')).toBeVisible();
+      expect(onValid).not.toHaveBeenCalled();
+    },
+  );
 });

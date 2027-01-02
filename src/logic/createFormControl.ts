@@ -266,6 +266,7 @@ export function createFormControl<
   let _submitEpoch = 0;
   let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
+  const _disabledVersions: Record<InternalFieldName, [number, number]> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -2380,7 +2381,8 @@ export function createFormControl<
 
     if (disabled) {
       _names.disabled.add(name);
-      _fieldVersions[name] = ++_versions.fields;
+      _disabledVersions[name] = [_fieldVersions[name] || 0, ++_versions.fields];
+      _fieldVersions[name] = _versions.fields;
       cancelDelayedError(name);
       if (has(_formState.validatingFields, name)) {
         _updateValidatingFields([name]);
@@ -2392,6 +2394,13 @@ export function createFormControl<
       }
     } else {
       _names.disabled.delete(name);
+      const [previous, current] = _disabledVersions[name] || [];
+
+      // Options of a group share a name, so a disabled one turns the field
+      // off and on again in every render. Keep its pending validation.
+      if (current && _fieldVersions[name] === current) {
+        _fieldVersions[name] = previous;
+      }
     }
     return true;
   };
