@@ -206,14 +206,6 @@ export function useForm<
   }, [props.validate]);
 
   React.useEffect(() => {
-    props.shouldUnregister &&
-      control._state.mount &&
-      control._subjects.state.next({
-        values: control._getWatch(),
-      });
-  }, [control, props.shouldUnregister]);
-
-  React.useEffect(() => {
     if (control._proxyFormState.isDirty) {
       const isDirty = control._getDirty();
       if (isDirty !== formState.isDirty) {
@@ -270,6 +262,13 @@ export function useForm<
 
     control._removeUnmounted();
   });
+
+  React.useEffect(() => {
+    props.shouldUnregister &&
+      control._subjects.state.next({
+        values: control._getWatch(),
+      });
+  }, [control, props.shouldUnregister]);
 
   _formControl.current.formState = React.useMemo(
     () => getProxyFormState(formState, control),

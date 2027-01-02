@@ -351,6 +351,34 @@ describe('useWatch', () => {
     expect(screen.getByText('bill')).toBeVisible();
   });
 
+  it('return the same as watch for a field without an input and shouldUnregister: true', () => {
+    function App() {
+      const { register, control, watch } = useForm({
+        defaultValues: { color: 'red', size: 'small' },
+        shouldUnregister: true,
+      });
+      const watched = watch('size');
+      const size = useWatch({ control, name: 'size' });
+
+      return (
+        <>
+          <input {...register('color')} />
+          <p>{`${watched}, ${size}`}</p>
+        </>
+      );
+    }
+
+    const { rerender } = render(<App />);
+    expect(screen.getByRole('paragraph')).toHaveTextContent(
+      'undefined, undefined',
+    );
+
+    rerender(<App />);
+    expect(screen.getByRole('paragraph')).toHaveTextContent(
+      'undefined, undefined',
+    );
+  });
+
   it('return defaultValue with shouldUnregister set to true and keepDefaultValues', () => {
     const output: unknown[] = [];
 
