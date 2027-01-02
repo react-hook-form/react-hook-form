@@ -1432,14 +1432,6 @@ export function createFormControl<
     }
   };
 
-  const _clearRemovedFieldArray = (
-    name: InternalFieldName,
-    previousValue: unknown,
-  ) =>
-    Array.isArray(previousValue) &&
-    !Array.isArray(get(_formValues, name)) &&
-    _subjects.array.next({ name, values: _formValues });
-
   const _setValue = <
     TFieldName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   >(
@@ -1497,7 +1489,16 @@ export function createFormControl<
 
         if (!isValueUnchanged && !isCurrent) {
           _state.fieldArrayTriggers.delete(arrayName);
-          _clearRemovedFieldArray(arrayName, previousRows);
+
+          if (
+            !Array.isArray(rows) ||
+            (!field && rowCount !== previousRows.length)
+          ) {
+            _subjects.array.next({
+              name: arrayName,
+              values: cloneObject(_formValues),
+            });
+          }
         }
       }
 
@@ -1654,11 +1655,12 @@ export function createFormControl<
             true,
             previousFormValues,
           );
-        } else if (_names.array.has(fieldName)) {
-          _clearRemovedFieldArray(
-            fieldName,
-            get(previousFormValues, fieldName),
-          );
+        } else if (
+          _names.array.has(fieldName) &&
+          Array.isArray(get(previousFormValues, fieldName)) &&
+          !Array.isArray(get(_formValues, fieldName))
+        ) {
+          _subjects.array.next({ name: fieldName, values: _formValues });
         }
       }
 
