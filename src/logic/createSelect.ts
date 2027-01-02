@@ -18,6 +18,7 @@ import isAsyncFunction from '../utils/isAsyncFunction';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFunction from '../utils/isFunction';
 import isObject from '../utils/isObject';
+import isPlainObject from '../utils/isPlainObject';
 import isString from '../utils/isString';
 import isUndefined from '../utils/isUndefined';
 import set from '../utils/set';
@@ -25,6 +26,7 @@ import stringToPath from '../utils/stringToPath';
 
 import getFormStateSnapshot from './getFormStateSnapshot';
 import getProxyFormState from './getProxyFormState';
+import hasOwnError from './hasOwnError';
 import shouldSubscribeByName from './shouldSubscribeByName';
 
 type Template = string | Record<string, string> | Template[];
@@ -227,8 +229,56 @@ export const scopeNames = <T extends Names>(scope: Scope, names: T): T =>
       ? names.map((name) => resolveName(scope, name))
       : resolveName(scope, names as string)) as T;
 
-export const pick = (scope: Scope, value: unknown) => {
+// Child errors contain nested objects and, optionally, their own validation details.
+const isErrorTree = (value: unknown) =>
+  Array.isArray(value) ||
+  (isObject(value) &&
+    isPlainObject(value) &&
+    Object.entries(value).every(
+      ([key, item]) =>
+        isUndefined(item) ||
+        isObject(item) ||
+        (Array.isArray(item) && !item.some(isString)) ||
+        hasOwnError({ [key]: item }),
+    ));
+
+const moveError = (value: unknown, entries: Entries) => {
+  if (!isObject(value)) {
+    return value;
+  }
+
+  // Map only child errors, then let selected aliases override the row's error.
+  const fields: Record<string, unknown> = Object.create(null);
+  const own: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    (isErrorTree(item) ? fields : own)[key] = item;
+  }
+
+  const selected = move(fields, entries);
+  return entries[0]?.[0] === '' ? selected : { ...own, ...selected };
+};
+
+export const pick = (scope: Scope, value: unknown, isError = false) => {
   const scopedValue = scope.path ? get(value, scope.path) : value;
+
+  if (isError && scope.entries && !isUndefined(scopedValue)) {
+    if (!scope.isItem) {
+      return moveError(scopedValue, scope.entries);
+    }
+
+    const errors: Record<string, unknown> = Object.assign(
+      Array.isArray(scopedValue) ? new Array(scopedValue.length) : {},
+      scopedValue,
+    );
+
+    for (const key of Object.keys(errors)) {
+      if (!isNaN(+key)) {
+        errors[key] = moveError(errors[key], scope.entries);
+      }
+    }
+
+    return errors;
+  }
 
   return scope.entries && !scope.isItem
     ? move(scopedValue, scope.entries)
@@ -340,7 +390,7 @@ export const scopeFormState = <T extends Record<string, any>>(
           case 'dirtyFields':
           case 'touchedFields':
           case 'validatingFields':
-            return pick(scope, formState[key]) || empty;
+            return pick(scope, formState[key], key === 'errors') || empty;
           case 'isDirty':
             formState.isDirty;
             formState.dirtyFields;
@@ -525,7 +575,11 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
             ? name.map((name) => selection[key](name, config))
             : isName(name)
               ? (methods[key] as Method)(scopeNames(scope, name), config)
-              : pick(scope, (methods[key] as Method)(undefined, config));
+              : pick(
+                  scope,
+                  (methods[key] as Method)(undefined, config),
+                  key === 'getErrors',
+                );
 
     const selection = {
       name: path,

@@ -2387,6 +2387,236 @@ describe('select', () => {
       expect(result.current.formState.isValid).toBe(true);
     });
 
+    it('should preserve a manual error on a reshaped array selection', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return { items, formState: useFormState({ control: form.control }) };
+      });
+      const error = { type: 'manual', message: 'Invalid items' };
+
+      expect(result.current.formState.errors).toEqual({});
+      act(() => result.current.items.setError(error));
+
+      expect(result.current.items.getErrors()).toMatchObject(error);
+      expect(result.current.formState.errors.items).toMatchObject(error);
+
+      act(() => result.current.items.clearErrors());
+
+      expect(result.current.items.getErrors()).toBeUndefined();
+      expect(result.current.formState.errors).toEqual({});
+    });
+
+    it('should prefer a selected field over a row message with the same key', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ message: 'name' }]);
+      const error = { type: 'required', message: 'Name required' };
+
+      form.setError('items.0.name', error);
+      form.setError('items.0', { message: 'Invalid row' });
+
+      expect(items.getErrors()?.[0]?.message).toEqual(error);
+      expect(items.select(0).getErrors().message).toEqual(error);
+      expect(items.select(0).formState.errors.message).toEqual(error);
+      expect(items.select(0).getErrors('message')).toEqual(error);
+
+      form.clearErrors('items.0.name');
+      expect(items.getErrors()?.[0]?.message).toBe('Invalid row');
+      expect(items.select(0).getErrors('message')).toBeUndefined();
+    });
+
+    it('should exclude an unselected field named ref from row errors', () => {
+      const form = createFormControl({
+        defaultValues: { items: [{ name: 'a', ref: '' }] },
+      });
+      const items = form.select('items').select([{ label: 'name' }]);
+      const error = { type: 'required' };
+
+      form.setError('items.0', { message: 'Invalid row' });
+      form.setError('items.0.ref', { type: 'manual' });
+      form.setError('items.0.name', error);
+
+      const expected = { label: error, message: 'Invalid row' };
+      expect(items.getErrors()).toEqual([expected]);
+      expect(items.select(0).getErrors()).toEqual(expected);
+      expect(items.select(0).formState.errors).toEqual(expected);
+      expect(form.getErrors('items.0.ref')).toEqual({ type: 'manual' });
+    });
+
+    it('should isolate nested and empty errors without default values', () => {
+      const form = createFormControl<{
+        items: { user: { name: string }; hidden: string; ref: string }[];
+      }>();
+      const items = form.select('items').select([{ label: 'user.name' }]);
+      const error = { type: 'required' };
+
+      form.setError('items.0.user.name', error);
+      form.setError('items.0.hidden', {});
+      form.setError('items.0.ref', {});
+
+      expect(items.getErrors()).toEqual([{ label: error }]);
+      expect(items.select(0).getErrors()).toEqual({ label: error });
+    });
+
+    it('should map externally supplied row errors without exposing other fields', () => {
+      const field = { type: 'required' };
+      const row = { type: 'manual', message: 'Invalid row' };
+      const form = createFormControl({
+        defaultValues: { items: [{ name: '', ref: '', price: 0 }] },
+        errors: {
+          items: [{ ...row, name: field, ref: field, price: field }],
+        },
+      });
+      const items = form.select('items').select([{ type: 'name' }]);
+
+      const expected = { type: field, message: row.message };
+      expect(items.getErrors()).toEqual([expected]);
+      expect(items.select(0).formState.errors).toEqual(expected);
+    });
+
+    it('should map a field named types only when selected', () => {
+      const form = createFormControl({
+        defaultValues: { items: [{ name: '', types: '' }] },
+      });
+      const items = form.select('items');
+      const error = { type: 'required', message: 'Missing types' };
+
+      form.setError('items.0.types', error);
+
+      expect(items.select([{ label: 'name' }]).getErrors()).toEqual([{}]);
+      expect(items.select([{ label: 'types' }]).getErrors()).toEqual([
+        { label: error },
+      ]);
+    });
+
+    it('should not restore a row message after its key is replaced and cleared', () => {
+      const form = createFormControl({
+        defaultValues: { items: [{ name: 'a', message: '' }] },
+      });
+      const items = form.select('items').select([{ label: 'name' }]);
+
+      form.setError('items.0', { type: 'manual', message: 'Invalid row' });
+      form.setError('items.0.message', { type: 'required' });
+      form.clearErrors('items.0.message');
+
+      expect(form.getErrors('items.0')).toEqual({ type: 'manual' });
+      expect(items.getErrors()).toEqual([{ type: 'manual' }]);
+    });
+
+    it('should preserve the registered row reference without a name property', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      const ref = { focus: jest.fn() };
+
+      form.register('items.0').ref(ref);
+      form.setError('items.0', {});
+
+      expect(items.getErrors()?.[0]?.ref).toBe(ref);
+      expect(items.select(0).getErrors()).toHaveProperty('ref', ref);
+    });
+
+    it('should preserve the ref of a registered row with an empty error', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+
+      form.register('items.0');
+      form.setError('items.0', {});
+
+      const ref = form.getFieldState('items.0').error?.ref;
+
+      expect(ref).toBeDefined();
+      expect(items.getErrors()?.[0]?.ref).toBe(ref);
+      expect(items.select(0).getErrors()).toHaveProperty('ref', ref);
+    });
+
+    it('should preserve a manual row error on a reshaped array selection', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const items = form.select('items').select([{ label: 'name' }]);
+      const error = {
+        type: 'manual',
+        message: 'Invalid row',
+        types: { server: ['Missing name', 'Invalid price'] },
+      };
+
+      form.setError('items.0', error);
+
+      expect(items.getErrors()).toEqual([error]);
+      expect(items.select(0).formState.errors).toEqual(error);
+      expect(items.select(0).getErrors()).toMatchObject(error);
+
+      form.clearErrors('items.0');
+      expect(items.getErrors()).toBeUndefined();
+    });
+
+    it('should keep sparse row errors separate from the array root error', () => {
+      const { result } = renderHook(() => {
+        const form = useForm<FormValues>({ defaultValues });
+        const items = form.select('items').select([{ label: 'name' }]);
+
+        return { form, items, state: useFormState({ control: form.control }) };
+      });
+      const row = { types: { server: 'Invalid row' } };
+      const root = { type: 'maxLength', message: 'Too many items' };
+
+      expect(result.current.state.errors).toEqual({});
+      act(() => {
+        result.current.form.setError('items.1', row);
+        result.current.form.setError('items.root', root);
+      });
+
+      const errors = result.current.items.getErrors();
+
+      expect(Array.isArray(errors)).toBe(true);
+      expect(errors?.[0]).toBeUndefined();
+      expect(errors?.[1]).toMatchObject(row);
+      expect(errors).toMatchObject({ 1: row, root });
+      expect(result.current.state.errors.items).toMatchObject({ 1: row, root });
+
+      act(() => result.current.form.clearErrors('items.1'));
+
+      expect(result.current.items.getErrors()?.[1]).toBeUndefined();
+      expect(result.current.items.getErrors()).toMatchObject({ root });
+      expect(result.current.state.errors.items).toMatchObject({ root });
+    });
+
+    it('should keep field errors separate from row errors when selecting a single field per item', () => {
+      const form = createFormControl<FormValues>({ defaultValues });
+      const names = form.select('items').select(['name']);
+      const field = { type: 'required', message: 'Name required' };
+      const row = { type: 'manual', message: 'Invalid row' };
+
+      form.setError('items.0', row);
+      expect(names.getErrors()?.[0]).toBeUndefined();
+
+      form.setError('items.0.name', field);
+      expect(names.getErrors()?.[0]).toEqual(field);
+      expect(names.select(0).getErrors()).toEqual(field);
+
+      form.setError('items.0', row);
+      expect(names.getErrors()?.[0]).toEqual(field);
+      expect(form.getFieldState('items.0').error).toMatchObject(row);
+    });
+
+    it('should reshape selected fields alongside manual array and row errors', () => {
+      const form = createFormControl({
+        defaultValues: { items: [{ name: 'a', price: 1 }] },
+      });
+      const items = form.select('items').select([{ label: 'name' }]);
+      const error = { type: 'required', message: 'Name required' };
+      const rowError = { message: 'Invalid row', types: { server: 'Invalid' } };
+
+      form.setError('items.0.name', error);
+      form.setError('items.0.price', { type: 'min' });
+      form.setError('items.0', rowError);
+      items.setError({ message: 'Invalid items' });
+
+      expect(items.getErrors()).toEqual({
+        0: { ...rowError, label: error },
+        message: 'Invalid items',
+      });
+    });
+
     it('should keep the field array root error under a reshaped array selection', async () => {
       const { result } = renderHook(() => {
         const form = useForm<FormValues>({ defaultValues });
