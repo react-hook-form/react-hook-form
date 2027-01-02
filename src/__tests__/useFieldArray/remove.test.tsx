@@ -2000,6 +2000,37 @@ describe('remove', () => {
     expect(form.getValues('test')).toEqual([{ value: 'a' }]);
   });
 
+  it('only removes matching row indexes from a mixed selection', () => {
+    const { result } = renderHook(() => {
+      const form = useForm({
+        defaultValues: {
+          items: [{ sku: 'A' }, { sku: 'B' }, { sku: 'C' }, { sku: 'D' }],
+        },
+      });
+      const { fields, remove } = useFieldArray({
+        name: 'items',
+        control: form.control,
+      });
+
+      return { form, fields, remove };
+    });
+    const { fields, form, remove } = result.current;
+    const selection = [NaN, -1, 1, 1, 2.5, 7];
+
+    act(() => {
+      form.setError('items.2.sku', { type: 'duplicate' });
+      form.setValue('items.2.sku', 'C', { shouldTouch: true });
+    });
+    act(() => remove(selection));
+
+    expect(result.current.fields).toEqual([fields[0], fields[2]]);
+    expect(form.getValues('items')).toEqual([{ sku: 'A' }, { sku: 'C' }]);
+    expect(form.getFieldState('items.1.sku')).toMatchObject({
+      error: { type: 'duplicate' },
+      isTouched: true,
+    });
+  });
+
   it('ignore duplicated indexes and keep the passed indexes unchanged', () => {
     const { result } = renderHook(() => {
       const form = useForm<{ test: { value: string }[] }>({

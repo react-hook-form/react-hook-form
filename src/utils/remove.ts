@@ -1,25 +1,21 @@
-import compact from './compact';
 import convertToArrayPayload from './convertToArrayPayload';
 import isUndefined from './isUndefined';
 
-function removeAtIndexes<T>(data: T[], indexes: number[]): T[] {
-  let i = 0;
-  const temp = [...data];
-
-  for (const index of indexes) {
-    temp.splice(index - i, 1);
-    i++;
+export default <T>(data: T[], index?: number | number[] | Set<number>): T[] => {
+  if (isUndefined(index)) {
+    return [];
   }
 
-  return compact(temp).length ? temp : [];
-}
+  const indexes =
+    index instanceof Set ? index : new Set(convertToArrayPayload(index));
+  const result: T[] = [];
 
-export default <T>(data: T[], index?: number | number[]): T[] =>
-  isUndefined(index)
-    ? []
-    : removeAtIndexes(
-        data,
-        [...new Set(convertToArrayPayload(index) as number[])].sort(
-          (a, b) => a - b,
-        ),
-      );
+  // Preserve empty positions in sparse arrays of errors and touched fields.
+  for (let i = 0; i < data.length; i++) {
+    if (!indexes.has(i)) {
+      result.push(data[i]);
+    }
+  }
+
+  return result.some(Boolean) ? result : [];
+};
