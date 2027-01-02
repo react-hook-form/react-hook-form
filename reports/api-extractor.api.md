@@ -436,7 +436,7 @@ export type FromSubscribe<TFieldValues extends FieldValues> = <TFieldNames exten
 export const get: <T, TResult = unknown>(object: T, path?: string | null, defaultValue?: unknown) => TResult;
 
 // @public
-export type GetErrorsResult<TFieldValues extends FieldValues, TName extends FormErrorPath<TFieldValues>> = TName extends 'root' ? (Record<string, GlobalError> & GlobalError) | undefined : TName extends ErrorNamespacePath ? GlobalError | undefined : TName extends FieldPath<TFieldValues> ? FieldPathError<TFieldValues, TName> | undefined : TName extends FieldArrayRootErrorPath<TFieldValues> ? FieldError | undefined : never;
+export type GetErrorsResult<TFieldValues extends FieldValues, TName extends FormErrorPath<TFieldValues>> = TName extends 'root' ? (Record<string, GlobalError> & GlobalError) | undefined : TName extends Exclude<'form', keyof TFieldValues> ? FieldErrors<Omit<TFieldValues, keyof GlobalError>>['form'] : TName extends ErrorNamespacePath ? GlobalError | undefined : TName extends FieldPath<TFieldValues> ? FieldPathError<TFieldValues, TName> | undefined : TName extends FieldArrayRootErrorPath<TFieldValues> ? FieldError | undefined : never;
 
 // @public (undocumented)
 export type GetIsDirty = <TName extends InternalFieldName, TData>(name?: TName, data?: TData) => boolean;
@@ -1323,8 +1323,8 @@ export type WatchValue<TFieldName, TFieldValues extends FieldValues = FieldValue
 
 // Warnings were encountered during analysis:
 //
-// src/types/form.ts:600:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
-// src/types/form.ts:976:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:602:3 - (ae-forgotten-export) The symbol "Subscription" needs to be exported by the entry point index.d.ts
+// src/types/form.ts:978:3 - (ae-forgotten-export) The symbol "FormState_2" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:138:3 - (ae-forgotten-export) The symbol "SelectionTemplateMap" needs to be exported by the entry point index.d.ts
 // src/types/select.ts:164:3 - (ae-forgotten-export) The symbol "SelectionItem" needs to be exported by the entry point index.d.ts
 
