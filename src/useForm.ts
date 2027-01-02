@@ -207,6 +207,7 @@ export function useForm<
 
   React.useEffect(() => {
     props.shouldUnregister &&
+      control._state.mount &&
       control._subjects.state.next({
         values: control._getWatch(),
       });
