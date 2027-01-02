@@ -3516,5 +3516,56 @@ describe('select', () => {
 
       unsubscribe();
     });
+
+    it('should notify watch and subscribe callbacks when a parent of a mapped array field is replaced', () => {
+      const form = createFormControl({
+        defaultValues: {
+          items: [
+            { option: { id: 1, label: 'a' }, optionId: 1 },
+            { option: { id: 2, label: 'b' }, optionId: 2 },
+          ],
+        },
+      });
+      const items = form.select('items').select([{ name: 'option.label' }]);
+      const labels = form.select('items').select(['option.label']);
+      const onItems = jest.fn();
+      const onLabels = jest.fn();
+      const onValues = jest.fn();
+      const subscription = items.watch(onItems);
+      const labelsSubscription = labels.watch(onLabels);
+      const unsubscribe = items.subscribe({
+        formState: { values: true },
+        callback: onValues,
+      });
+
+      form.setValue('items.1.optionId', 3);
+
+      expect(onItems).not.toHaveBeenCalled();
+      expect(onLabels).not.toHaveBeenCalled();
+      expect(onValues).not.toHaveBeenCalled();
+
+      form.setValue('items.1.option', { id: 3, label: 'c' });
+
+      const values = [{ name: 'a' }, { name: 'c' }];
+
+      expect(onItems).toHaveBeenCalledTimes(1);
+      expect(onItems).toHaveBeenCalledWith(
+        values,
+        expect.objectContaining({ name: '1', values }),
+      );
+      expect(onLabels).toHaveBeenCalledTimes(1);
+      expect(onLabels).toHaveBeenCalledWith(
+        ['a', 'c'],
+        expect.objectContaining({ name: '1' }),
+      );
+      expect(onValues).toHaveBeenCalledTimes(1);
+      expect(onValues).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '1', values }),
+      );
+
+      subscription.unsubscribe();
+      labelsSubscription.unsubscribe();
+      unsubscribe();
+    });
   });
 });
