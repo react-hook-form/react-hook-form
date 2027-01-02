@@ -266,6 +266,7 @@ export function createFormControl<
   let _submitEpoch = 0;
   let _errorsClearedVersion = 0;
   const _fieldVersions: Record<InternalFieldName, number> = {};
+  const _disabledVersions: Record<InternalFieldName, number> = {};
   let _pendingDefaultValues: { cancelled: boolean } | undefined;
 
   let shouldDisplayAllAssociatedErrors =
@@ -360,7 +361,7 @@ export function createFormControl<
   };
 
   const _isStale = (name: string, callId: number) =>
-    _fieldVersions[name] > callId;
+    _fieldVersions[name] > callId || _disabledVersions[name] > callId;
 
   const _namesNotStale = (names: string[], callId: number) =>
     names.filter((name) => !_isStale(name, callId));
@@ -2385,7 +2386,7 @@ export function createFormControl<
 
     if (disabled) {
       _names.disabled.add(name);
-      _fieldVersions[name] = ++_versions.fields;
+      _disabledVersions[name] = ++_versions.fields;
       cancelDelayedError(name);
       if (has(_formState.validatingFields, name)) {
         _updateValidatingFields([name]);
@@ -2397,6 +2398,7 @@ export function createFormControl<
       }
     } else {
       _names.disabled.delete(name);
+      delete _disabledVersions[name];
     }
     return true;
   };
