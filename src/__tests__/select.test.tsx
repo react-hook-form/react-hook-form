@@ -19,6 +19,7 @@ import { useFieldArray } from '../useFieldArray';
 import { useForm } from '../useForm';
 import { useFormState } from '../useFormState';
 import { useWatch } from '../useWatch';
+import noop from '../utils/noop';
 
 type FormValues = {
   title: string;
@@ -133,6 +134,37 @@ describe('select', () => {
         defaultValues.items,
       );
     });
+
+    it.each([{ dirtyFields: true }, { touchedFields: true }] as const)(
+      'should filter values once for multiple selected names with %o',
+      (config) => {
+        const { formControl } = createFormControl<FormValues>({
+          defaultValues,
+        });
+        const unsubscribe = formControl.subscribe({
+          formState: config,
+          callback: noop,
+        });
+        const user = formControl.select('user').select({
+          name: 'firstName',
+          city: 'address.city',
+        });
+
+        user.setValue('city', 'tokyo', {
+          shouldDirty: true,
+          shouldTouch: true,
+        });
+        const read = jest.spyOn(formControl, 'getValues');
+
+        expect(user.getValues(['city', 'name', 'city'], config)).toEqual([
+          'tokyo',
+          undefined,
+          'tokyo',
+        ]);
+        expect(read).toHaveBeenCalledTimes(1);
+        unsubscribe();
+      },
+    );
 
     it('should write values relative to the selection', () => {
       const { result } = renderHook(() =>

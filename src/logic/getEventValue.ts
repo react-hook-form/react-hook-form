@@ -10,7 +10,7 @@ type Event = {
 };
 
 export default (event: unknown) =>
-  isObject(event) && (event as Event).target
+  isObject(event) && isObject((event as Event).target)
     ? isCheckBoxInput((event as Event).target)
       ? (event as Event).target.checked
       : isFileInput((event as Event).target)

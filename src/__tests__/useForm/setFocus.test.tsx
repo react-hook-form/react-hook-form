@@ -4,6 +4,44 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { useForm } from '../../useForm';
 
 describe('setFocus', () => {
+  it('focuses and selects the current input after a field remounts', async () => {
+    const App = () => {
+      const [expanded, setExpanded] = React.useState(false);
+      const { register, setFocus } = useForm({
+        defaultValues: { title: 'Draft' },
+      });
+
+      return (
+        <>
+          {expanded ? (
+            <textarea {...register('title')} />
+          ) : (
+            <input {...register('title')} />
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(true);
+              setFocus('title', { shouldSelect: true });
+            }}
+          >
+            Expand
+          </button>
+        </>
+      );
+    };
+
+    render(<App />);
+    act(() => {
+      screen.getByRole('button').click();
+    });
+
+    const editor = screen.getByRole('textbox') as HTMLTextAreaElement;
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(editor.selectionStart).toBe(0);
+    expect(editor.selectionEnd).toBe(5);
+  });
+
   it('focus input when called after setError', async () => {
     const App = () => {
       const { register, setError, setFocus } = useForm({

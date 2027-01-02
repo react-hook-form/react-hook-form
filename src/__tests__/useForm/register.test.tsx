@@ -2198,6 +2198,61 @@ describe('register', () => {
   });
 
   describe('when setValueAs is presented with inputs', () => {
+    it.each([
+      ['text', { max: 1 }, undefined],
+      ['number', { max: 1 }, undefined],
+      ['range', { max: 1 }, undefined],
+      ['text', { min: 0.6 }, 'min'],
+      ['number', { min: 0.6 }, 'min'],
+      ['range', { min: 0.6 }, 'min'],
+    ])(
+      'should validate the %s input value returned by setValueAs against %j',
+      async (type, rules, expected) => {
+        const onValid = jest.fn();
+        const onInvalid = jest.fn();
+
+        const App = () => {
+          const { register, handleSubmit } = useForm<{ test: number }>();
+
+          return (
+            <form
+              onSubmit={handleSubmit(
+                (data) => onValid(data),
+                (errors) => onInvalid(errors.test?.type),
+              )}
+            >
+              <input
+                type={type}
+                data-testid="input"
+                {...register('test', {
+                  setValueAs: (value) => Number(value) / 100,
+                  ...rules,
+                })}
+              />
+              <button>submit</button>
+            </form>
+          );
+        };
+
+        render(<App />);
+
+        fireEvent.change(screen.getByTestId('input'), {
+          target: { value: '50' },
+        });
+        fireEvent.click(screen.getByRole('button'));
+
+        if (expected) {
+          await waitFor(() => expect(onInvalid).toHaveBeenCalledWith(expected));
+          expect(onValid).not.toHaveBeenCalled();
+        } else {
+          await waitFor(() =>
+            expect(onValid).toHaveBeenCalledWith({ test: 0.5 }),
+          );
+          expect(onInvalid).not.toHaveBeenCalled();
+        }
+      },
+    );
+
     it('not update inputs correctly with useForm defaultValues', () => {
       const App = () => {
         const { register } = useForm({

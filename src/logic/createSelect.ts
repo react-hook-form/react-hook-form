@@ -558,10 +558,10 @@ export default <TFieldValues extends FieldValues, TContext, TTransformedValues>(
       (name?: unknown, config?: GetValuesConfig): unknown =>
         isItemIndex(name)
           ? selectName(name)[key](undefined, config)
-          : Array.isArray(name)
+          : isItem && Array.isArray(name)
             ? name.map((name) => selection[key](name, config))
             : isName(name)
-              ? (methods[key] as Method)(resolve(name), config)
+              ? (methods[key] as Method)(scopeNames(scope, name), config)
               : pick(
                   scope,
                   (methods[key] as Method)(undefined, config),
