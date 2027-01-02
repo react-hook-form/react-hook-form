@@ -36,6 +36,7 @@ import {
   useFieldArray,
   useForm,
   useFormState,
+  useWatch,
 } from '../';
 
 beforeEach(() => {
@@ -422,6 +423,44 @@ describe('useForm', () => {
       fireEvent.click(screen.getByRole('button'));
 
       expect(data).toEqual({});
+    });
+
+    it('show a value that a child sets on mount', () => {
+      let methods: UseFormReturn<{ country: string }>;
+
+      function Country() {
+        const country = useWatch({ control: methods.control, name: 'country' });
+
+        React.useEffect(() => {
+          methods.setValue('country', 'nz');
+        }, []);
+
+        return <p>{country}</p>;
+      }
+
+      function App() {
+        methods = useForm({
+          defaultValues: { country: 'au' },
+          shouldUnregister: true,
+        });
+
+        return (
+          <>
+            <Controller
+              control={methods.control}
+              name="country"
+              render={({ field }) => <input {...field} />}
+            />
+            <Country />
+          </>
+        );
+      }
+
+      render(<App />);
+
+      expect(methods!.getValues()).toEqual({ country: 'nz' });
+      expect(screen.getByRole('textbox')).toHaveValue('nz');
+      expect(screen.getByRole('paragraph')).toHaveTextContent('nz');
     });
 
     it('keep validation during unmount', async () => {
