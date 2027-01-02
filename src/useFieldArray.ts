@@ -6,7 +6,9 @@ import getFocusFieldName from './logic/getFocusFieldName';
 import getValidationModes from './logic/getValidationModes';
 import isWatched from './logic/isWatched';
 import iterateFieldsByAction from './logic/iterateFieldsByAction';
-import updateFieldArrayRootError from './logic/updateFieldArrayRootError';
+import updateFieldArrayRootError, {
+  getFieldArrayResolverError,
+} from './logic/updateFieldArrayRootError';
 import validateField from './logic/validateField';
 import appendAt from './utils/append';
 import cloneObject from './utils/cloneObject';
@@ -18,7 +20,6 @@ import insertAt from './utils/insert';
 import isBoolean from './utils/isBoolean';
 import isEmptyObject from './utils/isEmptyObject';
 import isFocusable from './utils/isFocusable';
-import isObject from './utils/isObject';
 import isUndefined from './utils/isUndefined';
 import moveArrayAt from './utils/move';
 import prependAt from './utils/prepend';
@@ -456,13 +457,12 @@ export function useFieldArray<
   };
 
   React.useEffect(() => {
+    control._state.actionArrayLengths.delete(name);
     if (disabled) {
-      control._state.actionArrayLengths.delete(name);
       return;
     }
 
     control._state.action = false;
-    control._state.actionArrayLengths.delete(name);
 
     const addedIds = _addedIds.current;
     _addedIds.current = new Set();
@@ -483,12 +483,33 @@ export function useFieldArray<
         (control._formState.isSubmitted && reValidateModes.isOnChange))
     ) {
       const fieldArrayValues = get(control._formValues, name);
-      const fieldArrayVersion = control._state.fieldArrayVersion;
+      let fieldArrayVersion = control._state.fieldArrayVersion;
+      const isCurrentArray = () =>
+        fieldArrayValues === get(control._formValues, name) &&
+        control._state.fieldArrayOwners.get(name) === _owner.current;
       const isStale = () =>
-        fieldArrayValues !== get(control._formValues, name) ||
+        !isCurrentArray() ||
         fieldArrayVersion !== control._state.fieldArrayVersion;
+      const validateLatest = async <T>(
+        validate: () => T,
+      ): Promise<Awaited<T>> => {
+        let result = await validate();
+
+        // A rule can read other arrays, so recheck until the version is stable.
+        while (
+          result &&
+          fieldArrayVersion !== control._state.fieldArrayVersion &&
+          isCurrentArray()
+        ) {
+          fieldArrayVersion = control._state.fieldArrayVersion;
+          result = await validate();
+        }
+
+        return result;
+      };
+
       if (control._options.resolver) {
-        control._runSchema([name]).then((result) => {
+        validateLatest(() => control._runSchema([name])).then((result) => {
           control._updateIsValidating([name]);
           if (isStale()) {
             return;
@@ -523,19 +544,11 @@ export function useFieldArray<
               : undefined;
           if (!deepEqual(existingError, error, { noRef: true })) {
             if (error) {
-              if (
-                isObject(error) &&
-                !Object.keys(error).some((key) => !Number.isNaN(+key))
-              ) {
-                set(control._formState.errors, name, []);
-                updateFieldArrayRootError(
-                  control._formState.errors,
-                  { [name]: error } as Partial<Record<string, FieldError>>,
-                  name,
-                );
-              } else {
-                set(control._formState.errors, name, error);
-              }
+              set(
+                control._formState.errors,
+                name,
+                getFieldArrayResolverError(error),
+              );
             } else {
               unset(control._formState.errors, name);
             }
@@ -546,40 +559,45 @@ export function useFieldArray<
           }
         });
       } else {
-        const field: Field = get(control._fields, name);
-        if (field && field._f) {
-          validateField(
-            field,
-            control._names.disabled,
-            control._formValues,
-            control._options.criteriaMode === VALIDATION_MODE.all,
-            control._options.shouldUseNativeValidation,
-            true,
-          ).then((error) => {
-            if (isStale()) {
-              return;
-            }
-            if (!isEmptyObject(error)) {
-              updateFieldArrayRootError(control._formState.errors, error, name);
+        const validate = () => {
+          const field: Field = get(control._fields, name);
+
+          if (field && field._f) {
+            return validateField(
+              field,
+              control._names.disabled,
+              control._formValues,
+              control._options.criteriaMode === VALIDATION_MODE.all,
+              control._options.shouldUseNativeValidation,
+              true,
+            );
+          }
+          return undefined;
+        };
+        validateLatest(validate).then((error) => {
+          if (!error || isStale()) {
+            return;
+          }
+          if (!isEmptyObject(error)) {
+            updateFieldArrayRootError(control._formState.errors, error, name);
+            control._formState.errors = { ...control._formState.errors };
+            control._subjects.state.next({
+              errors: control._formState.errors,
+            });
+          } else {
+            const existingError:
+              | (FieldError & { root?: FieldError })
+              | undefined = get(control._formState.errors, name);
+
+            if (existingError && existingError[ROOT_ERROR_TYPE]) {
+              unset(control._formState.errors, `${name}.${ROOT_ERROR_TYPE}`);
               control._formState.errors = { ...control._formState.errors };
               control._subjects.state.next({
                 errors: control._formState.errors,
               });
-            } else {
-              const existingError:
-                | (FieldError & { root?: FieldError })
-                | undefined = get(control._formState.errors, name);
-
-              if (existingError && existingError[ROOT_ERROR_TYPE]) {
-                unset(control._formState.errors, `${name}.${ROOT_ERROR_TYPE}`);
-                control._formState.errors = { ...control._formState.errors };
-                control._subjects.state.next({
-                  errors: control._formState.errors,
-                });
-              }
             }
-          });
-        }
+          }
+        });
       }
     }
 

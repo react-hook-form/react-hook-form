@@ -6,7 +6,16 @@ import type {
   InternalFieldName,
 } from '../types';
 import get from '../utils/get';
+import isObject from '../utils/isObject';
 import set from '../utils/set';
+
+// A resolver replaces previous row errors. Built-in rules update only the root.
+export const getFieldArrayResolverError = (error: FieldError) =>
+  isObject(error) && Object.keys(error).every((key) => Number.isNaN(+key))
+    ? Object.assign([], {
+        [ROOT_ERROR_TYPE]: get(error, ROOT_ERROR_TYPE, error),
+      })
+    : error;
 
 export default <T extends FieldValues = FieldValues>(
   errors: FieldErrors<T>,

@@ -117,7 +117,9 @@ import shouldRenderFormState from './shouldRenderFormState';
 import shouldSubscribeByName from './shouldSubscribeByName';
 import skipValidation from './skipValidation';
 import unsetEmptyArray from './unsetEmptyArray';
-import updateFieldArrayRootError from './updateFieldArrayRootError';
+import updateFieldArrayRootError, {
+  getFieldArrayResolverError,
+} from './updateFieldArrayRootError';
 import validateField from './validateField';
 
 export const defaultOptions = {
@@ -410,15 +412,6 @@ export function createFormControl<
     _formState.dirtyFields = _getNextDirtyFields();
   };
 
-  const _bumpFieldArrayVersion = (name: InternalFieldName) => {
-    for (const arrayName of _names.array) {
-      if (name.startsWith(`${arrayName}.`)) {
-        _state.fieldArrayVersion++;
-        return;
-      }
-    }
-  };
-
   const _isPendingRow = (name: InternalFieldName) =>
     [..._state.fieldArrayTriggers.keys()].some((arrayName) =>
       name.startsWith(`${arrayName}.`),
@@ -512,6 +505,7 @@ export function createFormControl<
         isValid: _formState.isValid,
       });
     } else {
+      _state.fieldArrayVersion++;
       set(_formValues, name, values);
     }
   };
@@ -931,28 +925,28 @@ export function createFormControl<
 
         const error: FieldError | undefined = get(errors, name);
         cancelDelayedErrorTree(name);
-        const isFieldArrayRootError =
-          _names.array.has(name) &&
-          isObject(error) &&
-          !Object.keys(error).some((key) => !Number.isNaN(Number(key)));
+        const isFieldArray = _names.array.has(name);
         const hasNestedFields =
           isObject(field) && Object.keys(field).some((key) => key !== '_f');
 
-        isFieldArrayRootError && set(_formState.errors, name, []);
-        isFieldArrayRootError
-          ? updateFieldArrayRootError(
-              _formState.errors,
-              { [name]: error } as Partial<Record<string, FieldError>>,
-              name,
-            )
-          : (error && (error.type || error.message)) ||
-              Array.isArray(error) ||
-              (isObject(error) &&
-                (hasNestedFields ||
-                  _names.array.has(name) ||
-                  isObject(get(_formValues, name))))
-            ? set(_formState.errors, name, error)
-            : unset(_formState.errors, name);
+        if (
+          error &&
+          (error.type ||
+            error.message ||
+            Array.isArray(error) ||
+            (isObject(error) &&
+              (hasNestedFields ||
+                isFieldArray ||
+                isObject(get(_formValues, name)))))
+        ) {
+          set(
+            _formState.errors,
+            name,
+            isFieldArray ? getFieldArrayResolverError(error) : error,
+          );
+        } else {
+          unset(_formState.errors, name);
+        }
       }
       _formState.errors = { ..._formState.errors };
     } else {
@@ -1467,7 +1461,7 @@ export function createFormControl<
     }
 
     if (!isValueUnchanged) {
-      _bumpFieldArrayVersion(name);
+      _state.fieldArrayVersion++;
       set(_formValues, name, cloneValue);
     }
 
@@ -1641,6 +1635,7 @@ export function createFormControl<
       options.shouldDirty ||
       options.shouldTouch
     ) {
+      _state.fieldArrayVersion++;
       const updatedFormValues = cloneObject(nextFormValues);
       const previousFormValues = _formValues;
 
@@ -1749,7 +1744,7 @@ export function createFormControl<
         );
       const watched = isWatched(name, _names, isBlurEvent);
 
-      !isBlurEvent && _bumpFieldArrayVersion(name);
+      !isBlurEvent && _state.fieldArrayVersion++;
       set(_formValues, name, cloneObject(fieldValue));
 
       shouldSkipValidation && !isBlurEvent && clearStaleValidity(name);
