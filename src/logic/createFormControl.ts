@@ -1308,7 +1308,11 @@ export function createFormControl<
         } else if (isFileInput(fieldReference.ref)) {
           fieldReference.ref.value = '';
         } else {
-          if (fieldReference.ref.value !== fieldValue) {
+          if (
+            fieldReference.ref.value !== fieldValue ||
+            ('validity' in fieldReference.ref &&
+              fieldReference.ref.validity.badInput)
+          ) {
             fieldReference.ref.value = fieldValue;
           }
 
