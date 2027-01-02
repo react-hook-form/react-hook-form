@@ -161,9 +161,10 @@ export function Form<
 
   const submit = React.useCallback(
     async (event?: React.BaseSyntheticEvent) => {
+      const submitEpoch = control._submitEpoch;
       const err = await handleSubmit(event);
 
-      if (err && control) {
+      if (err && submitEpoch === control._submitEpoch) {
         control._subjects.state.next({ isSubmitSuccessful: false });
         control.setError('root.server', err);
       }
