@@ -1650,6 +1650,71 @@ describe('formState', () => {
     expect(touchedFieldsState).toEqual({ hasOwnProperty: true });
   });
 
+  describe('when shouldUnregister is true', () => {
+    it('keep default values without an input out of dirtyFields', () => {
+      function App() {
+        const {
+          register,
+          formState: { dirtyFields },
+        } = useForm({
+          defaultValues: { id: 1, name: 'bill', address: { country: 'au' } },
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input {...register('name')} />
+            <p>{JSON.stringify(dirtyFields)}</p>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'luo' },
+      });
+      expect(screen.getByRole('paragraph')).toHaveTextContent('{"name":true}');
+
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'bill' },
+      });
+      expect(screen.getByRole('paragraph')).toHaveTextContent('{}');
+    });
+
+    it('keep dirtyFields empty when a section is hidden and shown again', async () => {
+      function App() {
+        const {
+          register,
+          watch,
+          formState: { isDirty, dirtyFields },
+        } = useForm({
+          defaultValues: { hasCompany: true, company: 'acme' },
+          shouldUnregister: true,
+        });
+
+        return (
+          <form>
+            <input type="checkbox" {...register('hasCompany')} />
+            {watch('hasCompany') && <input {...register('company')} />}
+            <p>{`${isDirty} ${JSON.stringify(dirtyFields)}`}</p>
+          </form>
+        );
+      }
+
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('paragraph')).toHaveTextContent(
+        'true {"hasCompany":true}',
+      );
+
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(await screen.findByText('false {}')).toBeVisible();
+      expect(screen.getByRole('textbox')).toHaveValue('acme');
+    });
+  });
+
   it('mark an array-valued registered field dirty as a boolean rather than diffing its elements (#13584)', async () => {
     function App() {
       const {
@@ -2444,6 +2509,125 @@ describe('formState', () => {
 
         expect(getFieldState('company').error).toBeUndefined();
         expect(getFieldState('email').error?.type).toBe('required');
+      });
+
+      it('does not re-emit a delayed trigger error on blur after it has already fired', async () => {
+        jest.useFakeTimers();
+
+        try {
+          const onErrors = jest.fn();
+          const App = () => {
+            const { register, trigger, subscribe } = useForm({
+              mode: 'onSubmit',
+              delayError: 500,
+            });
+
+            React.useEffect(
+              () =>
+                subscribe({
+                  formState: { errors: true },
+                  callback: ({ errors }) => onErrors(errors.email?.message),
+                }),
+              [subscribe],
+            );
+
+            return (
+              <>
+                <input
+                  {...register('email', { required: 'Required' })}
+                  aria-label="email"
+                />
+                <button
+                  type="button"
+                  onClick={() => trigger('email', { delayError: true })}
+                >
+                  Trigger
+                </button>
+              </>
+            );
+          };
+
+          render(<App />);
+
+          await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+          });
+
+          act(() => {
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenLastCalledWith('Required');
+          const callsAfterFire = onErrors.mock.calls.length;
+
+          await act(async () => {
+            fireEvent.blur(screen.getByRole('textbox', { name: 'email' }));
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenCalledTimes(callsAfterFire);
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('does not re-emit a delayed onChange error on blur after it has already fired', async () => {
+        jest.useFakeTimers();
+
+        try {
+          const onErrors = jest.fn();
+          const App = () => {
+            const { register, subscribe } = useForm({
+              mode: 'onChange',
+              delayError: 500,
+            });
+
+            React.useEffect(
+              () =>
+                subscribe({
+                  formState: { errors: true },
+                  callback: ({ errors }) => onErrors(errors.email?.message),
+                }),
+              [subscribe],
+            );
+
+            return (
+              <input
+                {...register('email', { required: 'Required' })}
+                aria-label="email"
+              />
+            );
+          };
+
+          render(<App />);
+
+          await act(async () => {
+            fireEvent.change(screen.getByRole('textbox', { name: 'email' }), {
+              target: { value: 'a' },
+            });
+          });
+          await act(async () => {
+            fireEvent.change(screen.getByRole('textbox', { name: 'email' }), {
+              target: { value: '' },
+            });
+          });
+
+          act(() => {
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenLastCalledWith('Required');
+          const callsAfterFire = onErrors.mock.calls.length;
+
+          await act(async () => {
+            fireEvent.blur(screen.getByRole('textbox', { name: 'email' }));
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenCalledTimes(callsAfterFire);
+        } finally {
+          jest.useRealTimers();
+        }
       });
 
       it('delay, show immediately, or cancel error via setValue depending on delayError option', async () => {
