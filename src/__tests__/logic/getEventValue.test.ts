@@ -15,6 +15,12 @@ test('getEventValue return correct value', () => {
     'test',
   );
   expect(getEventValue({ data: 'test' })).toEqual({ data: 'test' });
+  expect(getEventValue({ href: '/', target: '_blank' })).toEqual({
+    href: '/',
+    target: '_blank',
+  });
+  expect(getEventValue({ target: 10 })).toEqual({ target: 10 });
+  expect(getEventValue({ target: ['a'] })).toEqual({ target: ['a'] });
   expect(getEventValue('test')).toEqual('test');
   expect(getEventValue(undefined)).toEqual(undefined);
   expect(getEventValue(null)).toEqual(null);

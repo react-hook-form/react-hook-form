@@ -53,6 +53,7 @@ export default async <T extends FieldValues>(
     validate,
     name,
     valueAsNumber,
+    setValueAs,
     mount,
     _c,
   } = field._f;
@@ -155,7 +156,7 @@ export default async <T extends FieldValues>(
       !isNaN(inputValue as number)
     ) {
       const valueNumber =
-        (!_c && (ref as HTMLInputElement).valueAsNumber) ||
+        (!_c && !setValueAs && (ref as HTMLInputElement).valueAsNumber) ||
         (inputValue ? +inputValue : inputValue);
       if (!isNullOrUndefined(maxOutput.value)) {
         exceedMax = valueNumber > maxOutput.value;
