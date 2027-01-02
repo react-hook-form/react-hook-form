@@ -77,6 +77,7 @@ import isDateObject from '../utils/isDateObject';
 import isEdited from '../utils/isEdited';
 import isEmptyObject from '../utils/isEmptyObject';
 import isFileInput from '../utils/isFileInput';
+import isFileValue from '../utils/isFileValue';
 import isFocusable from '../utils/isFocusable';
 import isFunction from '../utils/isFunction';
 import isHTMLElement from '../utils/isHTMLElement';
@@ -1726,7 +1727,8 @@ export function createFormControl<
           !setValueAs &&
           !isString(currentValue) &&
           !isMultipleSelect(ref) &&
-          ref.value === String(currentValue ?? '')
+          (ref.value === String(currentValue ?? '') ||
+            (isFileInput(ref) && !ref.value && isFileValue(currentValue)))
         ) {
           fieldValue = currentValue;
         }
