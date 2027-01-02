@@ -670,7 +670,15 @@ export function createFormControl<
           }
         }
       } else {
-        setFieldValue(name, defaultValue, {}, false, false, defaultValue);
+        setFieldValue(
+          name,
+          defaultValue,
+          {},
+          false,
+          false,
+          false,
+          defaultValue,
+        );
       }
 
       if (_state.mount && !_state.action) {
@@ -1241,75 +1249,83 @@ export function createFormControl<
   const setFieldValue = (
     name: InternalFieldName,
     value: SetFieldValue<TFieldValues>,
-    options: SetValueConfig,
-    skipRender: boolean,
-    skipValueRender: boolean,
+    options: SetValueConfig = {},
+    skipClone = false,
+    skipRender = false,
+    skipValueRender = false,
     previousValue?: unknown,
     resolverNames?: Set<InternalFieldName>,
   ) => {
-    const field: Field | undefined = get(_fields, name);
-    const fieldReference = field && field._f;
+    const field: Field = get(_fields, name);
+    let fieldValue: unknown = value;
     let storedValue: unknown = value;
 
-    if (fieldReference) {
-      if (!fieldReference.disabled) {
-        storedValue = getFieldValueAs(value, fieldReference);
-        set(_formValues, name, storedValue);
-      }
+    if (field) {
+      const fieldReference = field._f;
 
-      _options.shouldUseNativeValidation &&
-        !options.shouldValidate &&
-        !deepEqual(previousValue, get(_formValues, name)) &&
-        clearStaleValidity(name);
-
-      const { ref, refs } = fieldReference;
-      const fieldValue: unknown =
-        isHTMLElement(ref) && isNullOrUndefined(value) ? '' : value;
-
-      if (isMultipleSelect(ref)) {
-        const selectedValues = new Set<unknown>(
-          isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
-        );
-
-        for (const optionRef of ref.options) {
-          optionRef.selected = selectedValues.has(optionRef.value);
+      if (fieldReference) {
+        if (!fieldReference.disabled) {
+          storedValue = getFieldValueAs(value, fieldReference);
+          set(_formValues, name, storedValue);
         }
-      } else if (refs) {
-        if (isCheckBoxInput(ref)) {
-          const selectedValues = Array.isArray(fieldValue)
-            ? new Set(fieldValue)
-            : undefined;
 
-          refs.forEach((checkboxRef) => {
-            if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
-              if (selectedValues) {
-                checkboxRef.checked =
-                  !isUndefined(checkboxRef.value) &&
-                  selectedValues.has(checkboxRef.value);
-              } else {
-                checkboxRef.checked =
-                  fieldValue === checkboxRef.value || !!fieldValue;
-              }
-            }
-          });
-        } else {
-          refs.forEach(
-            (radioRef: HTMLInputElement) =>
-              (radioRef.checked = radioRef.value === fieldValue),
+        _options.shouldUseNativeValidation &&
+          !options.shouldValidate &&
+          !deepEqual(previousValue, get(_formValues, name)) &&
+          clearStaleValidity(name);
+
+        fieldValue =
+          isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
+            ? ''
+            : value;
+
+        if (isMultipleSelect(fieldReference.ref)) {
+          const selectedValues = new Set<unknown>(
+            isNullOrUndefined(value) ? [] : convertToArrayPayload(value),
           );
-        }
-      } else if (isFileInput(ref)) {
-        ref.value = '';
-      } else {
-        ref.value = fieldValue;
 
-        if (!ref.type && !skipRender && !skipValueRender) {
-          _subjects.state.next({
-            name,
-            values: _hasValuesSubscriber(name)
-              ? cloneObject(_formValues)
-              : undefined,
-          });
+          for (const optionRef of fieldReference.ref.options) {
+            optionRef.selected = selectedValues.has(optionRef.value);
+          }
+        } else if (fieldReference.refs) {
+          if (isCheckBoxInput(fieldReference.ref)) {
+            const selectedValues = Array.isArray(fieldValue)
+              ? new Set(fieldValue)
+              : undefined;
+
+            fieldReference.refs.forEach((checkboxRef) => {
+              if (!checkboxRef.defaultChecked || !checkboxRef.disabled) {
+                if (selectedValues) {
+                  checkboxRef.checked =
+                    !isUndefined(checkboxRef.value) &&
+                    selectedValues.has(checkboxRef.value);
+                } else {
+                  checkboxRef.checked =
+                    fieldValue === checkboxRef.value || !!fieldValue;
+                }
+              }
+            });
+          } else {
+            fieldReference.refs.forEach(
+              (radioRef: HTMLInputElement) =>
+                (radioRef.checked = radioRef.value === fieldValue),
+            );
+          }
+        } else if (isFileInput(fieldReference.ref)) {
+          fieldReference.ref.value = '';
+        } else {
+          fieldReference.ref.value = fieldValue;
+
+          if (!fieldReference.ref.type && !skipRender && !skipValueRender) {
+            _subjects.state.next({
+              name,
+              values: skipClone
+                ? _formValues
+                : _hasValuesSubscriber(name)
+                  ? cloneObject(_formValues)
+                  : undefined,
+            });
+          }
         }
       }
     }
@@ -1323,13 +1339,9 @@ export function createFormControl<
         !skipRender,
       );
 
-    if (!options.shouldValidate) {
-      return;
-    }
-
-    const deps = fieldReference && fieldReference.deps;
-    if (resolverNames) {
+    if (resolverNames && options.shouldValidate) {
       resolverNames.add(name);
+      const deps = field?._f?.deps;
       if (deps) {
         for (const dep of convertToArrayPayload(deps)) {
           resolverNames.add(dep);
@@ -1338,15 +1350,106 @@ export function createFormControl<
       return;
     }
 
-    trigger(
-      name as Path<TFieldValues>,
-      {
-        delayError: options.delayError,
-      } as TriggerConfig & { delayError?: boolean },
-    );
+    options.shouldValidate &&
+      trigger(
+        name as Path<TFieldValues>,
+        {
+          delayError: options.delayError,
+        } as TriggerConfig & { delayError?: boolean },
+      );
 
-    if (deps && deps.length) {
-      trigger(deps as FieldPath<TFieldValues> | FieldPath<TFieldValues>[]);
+    if (
+      options.shouldValidate &&
+      field &&
+      field._f &&
+      field._f.deps &&
+      (!Array.isArray(field._f.deps) || field._f.deps.length > 0)
+    ) {
+      trigger(
+        field._f.deps as FieldPath<TFieldValues> | FieldPath<TFieldValues>[],
+      );
+    }
+  };
+
+  const setFieldValues = <
+    T extends InternalFieldName,
+    K extends SetFieldValue<TFieldValues>,
+    U extends SetValueConfig,
+  >(
+    name: T,
+    value: K,
+    options: U,
+    skipClone = false,
+    skipRender = false,
+    skipValueRender = false,
+    previousValue?: unknown,
+    resolverNames?: Set<InternalFieldName>,
+  ) => {
+    for (const fieldKey in value) {
+      if (!Object.prototype.hasOwnProperty.call(value, fieldKey)) {
+        continue;
+      }
+      const fieldValue = value[fieldKey];
+      const fieldName = name + '.' + fieldKey;
+      const previousFieldValue = (previousValue as FieldValues | undefined)?.[
+        fieldKey
+      ];
+      const field: FieldRefs | undefined = get(_fields, fieldName);
+
+      if (_names.array.has(fieldName) && Array.isArray(fieldValue)) {
+        _subjects.array.next({
+          name: fieldName,
+          values: skipClone ? _formValues : cloneObject(_formValues),
+        });
+      }
+
+      if (field && field._f && isObject(fieldValue)) {
+        setFieldValues(
+          fieldName,
+          fieldValue,
+          {},
+          skipClone,
+          skipRender,
+          skipValueRender,
+          previousFieldValue,
+        );
+        setFieldValue(
+          fieldName,
+          fieldValue,
+          options,
+          skipClone,
+          skipRender,
+          skipValueRender,
+          previousFieldValue,
+          resolverNames,
+        );
+        continue;
+      }
+
+      (_names.array.has(name) ||
+        isObject(fieldValue) ||
+        (field && !field._f)) &&
+      !isDateObject(fieldValue)
+        ? setFieldValues(
+            fieldName,
+            fieldValue,
+            options,
+            skipClone,
+            skipRender,
+            skipValueRender,
+            previousFieldValue,
+            resolverNames,
+          )
+        : setFieldValue(
+            fieldName,
+            fieldValue,
+            options,
+            skipClone,
+            skipRender,
+            skipValueRender,
+            previousFieldValue,
+            resolverNames,
+          );
     }
   };
 
@@ -1364,14 +1467,15 @@ export function createFormControl<
     name: TFieldName,
     value: FieldPathValue<TFieldValues, TFieldName>,
     options: SetValueConfig,
+    skipClone: boolean,
+    skipStateEmit = false,
     previousFormValues?: TFieldValues,
   ) => {
     const field: FieldRefs | undefined = get(_fields, name);
     const isFieldArray = _names.array.has(name);
-    const cloneValue = previousFormValues ? value : cloneObject(value);
+    const cloneValue = skipClone ? value : cloneObject(value);
     const previousValue = get(_formValues, name);
     const isValueUnchanged = deepEqual(previousValue, cloneValue);
-    const shouldEmit = !isValueUnchanged && !previousFormValues;
     let dirtyState: ReturnType<typeof updateTouchAndDirty> | undefined;
 
     if (!isFieldArray && !previousFormValues) {
@@ -1444,7 +1548,7 @@ export function createFormControl<
       if (shouldRenderRows) {
         _subjects.array.next({
           name,
-          values: previousFormValues ? _formValues : cloneObject(_formValues),
+          values: skipClone ? _formValues : cloneObject(_formValues),
         });
       }
 
@@ -1452,7 +1556,7 @@ export function createFormControl<
         _updateDirtyFields();
         _formState.isDirty = _getDirty(name, cloneValue);
 
-        if (!previousFormValues) {
+        if (!skipStateEmit) {
           _subjects.state.next({
             name,
             dirtyFields: _formState.dirtyFields,
@@ -1469,13 +1573,15 @@ export function createFormControl<
         (Array.isArray(cloneValue) && !cloneValue.length) ||
         isEmptyObject(cloneValue);
 
+      const skipValueRender = !isValueUnchanged && !skipStateEmit;
       if (!field || field._f || isNullOrUndefined(cloneValue) || isEmpty) {
         setFieldValue(
           name,
           cloneValue,
           options,
-          !!previousFormValues,
-          shouldEmit,
+          skipClone,
+          skipStateEmit,
+          skipValueRender,
           previous,
         );
       } else {
@@ -1488,53 +1594,16 @@ export function createFormControl<
             ? new Set<InternalFieldName>()
             : undefined;
 
-        const setNestedValues = (
-          parent: string,
-          values: FieldValues,
-          previousValues: unknown,
-          config: SetValueConfig,
-        ) => {
-          for (const [key, value] of Object.entries(values || {})) {
-            const fieldName = parent + '.' + key;
-            const previousValue = (previousValues as FieldValues | undefined)?.[
-              key
-            ];
-            const field: FieldRefs | undefined = get(_fields, fieldName);
-
-            if (_names.array.has(fieldName) && Array.isArray(value)) {
-              _subjects.array.next({
-                name: fieldName,
-                values: previousFormValues
-                  ? _formValues
-                  : cloneObject(_formValues),
-              });
-            }
-
-            if (field && field._f && isObject(value)) {
-              setNestedValues(fieldName, value, previousValue, {});
-            } else if (
-              (_names.array.has(parent) ||
-                isObject(value) ||
-                (field && !field._f)) &&
-              !isDateObject(value)
-            ) {
-              setNestedValues(fieldName, value, previousValue, config);
-              continue;
-            }
-
-            setFieldValue(
-              fieldName,
-              value,
-              config,
-              !!previousFormValues,
-              shouldEmit,
-              previousValue,
-              resolverNames,
-            );
-          }
-        };
-
-        setNestedValues(name, cloneValue, previous, options);
+        setFieldValues(
+          name,
+          cloneValue,
+          options,
+          skipClone,
+          skipStateEmit,
+          skipValueRender,
+          previous,
+          resolverNames,
+        );
 
         if (resolverNames && resolverNames.size) {
           trigger(
@@ -1560,15 +1629,16 @@ export function createFormControl<
       }
     }
 
-    if (shouldEmit) {
+    if (!isValueUnchanged && !skipStateEmit) {
       const watched = isWatched(name, _names);
       const emittedName = _state.mount || watched ? name : undefined;
       const fieldArrayItemNames = isFieldArray
         ? []
         : getFieldArrayItemNames(_names.array, name);
-      const values =
-        _hasValuesSubscriber(emittedName) ||
-        fieldArrayItemNames.some(_hasValuesSubscriber)
+      const values = skipClone
+        ? _formValues
+        : _hasValuesSubscriber(emittedName) ||
+            fieldArrayItemNames.some(_hasValuesSubscriber)
           ? cloneObject(_formValues)
           : undefined;
 
@@ -1589,7 +1659,7 @@ export function createFormControl<
   };
 
   const setValue: UseFormSetValue<TFieldValues> = (name, value, options = {}) =>
-    _setValue(name, value, options);
+    _setValue(name, value, options, false);
 
   const setValues: UseFormSetValues<TFieldValues> = (
     formValues,
@@ -1619,6 +1689,8 @@ export function createFormControl<
             fieldName as FieldPath<TFieldValues>,
             get(updatedFormValues, fieldName),
             options,
+            true,
+            true,
             previousFormValues,
           );
         } else if (_names.array.has(fieldName)) {
@@ -1867,10 +1939,13 @@ export function createFormControl<
       }
 
       if (isFieldValueUpdated) {
-        const deps = field._f.deps;
-        if (deps && deps.length) {
-          trigger(deps as FieldPath<TFieldValues> | FieldPath<TFieldValues>[]);
-        }
+        field._f.deps &&
+          (!Array.isArray(field._f.deps) || field._f.deps.length > 0) &&
+          trigger(
+            field._f.deps as
+              | FieldPath<TFieldValues>
+              | FieldPath<TFieldValues>[],
+          );
 
         if (!isUndefined(fieldState.isDirty)) {
           fieldState.isDirty = _formState.isDirty;
