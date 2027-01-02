@@ -245,6 +245,9 @@ export function useController<
             return isFocusable(elm as Ref) ? focus : undefined;
           },
           select: () => isFunction(elm.select) && elm.select(),
+          get validationMessage() {
+            return elm.validationMessage;
+          },
           setCustomValidity: (message: string) =>
             isFunction(elm.setCustomValidity) && elm.setCustomValidity(message),
           reportValidity: () =>

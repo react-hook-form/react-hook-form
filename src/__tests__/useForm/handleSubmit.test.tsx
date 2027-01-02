@@ -1510,6 +1510,165 @@ describe('handleSubmit', () => {
     jest.useRealTimers();
   });
 
+  it.each([
+    ['change', 'change', 'ready', 'Taken', ''],
+    ['change', 'change', 'taken', true, 'Taken'],
+    ['change', 'change', 'slow', 'Taken', ''],
+    ['change', 'trigger', 'slow', 'Taken', ''],
+    ['trigger', 'change', 'ready', 'Taken', ''],
+    ['trigger', 'change', 'taken', true, 'Taken'],
+    ['trigger', 'trigger', 'slow', 'Taken', ''],
+    ['form', 'change', 'ready', 'Taken', ''],
+    ['form', 'change', 'taken', true, 'Taken'],
+    ['change', 'setValue', 'ready', 'Taken', ''],
+    ['trigger', 'setValue', 'ready', 'Taken', ''],
+    ['change', 'setValue', 'slow', 'Taken', ''],
+  ] as const)(
+    'ignores a stale %s after a later %s with value %s',
+    async (start, action, value, delayed, expected) => {
+      let finish!: (result: string | boolean) => void;
+      const pending = new Promise<string | boolean>((resolve) => {
+        finish = resolve;
+      });
+      const { result } = renderHook(() =>
+        useForm<{ title: string }>({ shouldUseNativeValidation: true }),
+      );
+      const input = document.createElement('input');
+      const field = result.current.register('title', {
+        validate: jest
+          .fn()
+          .mockReturnValueOnce('Required')
+          .mockReturnValueOnce(pending)
+          .mockReturnValue(expected || true),
+      });
+      input.name = field.name;
+      field.ref(input);
+      const change = (text: string) => {
+        input.value = text;
+        return field.onChange({ target: input, type: 'change' });
+      };
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+        if (start === 'form') {
+          void result.current.formState.isValid;
+        }
+        if (start !== 'change') {
+          result.current.setValue('title', 'slow');
+        }
+        const first =
+          start === 'change'
+            ? change('slow')
+            : result.current.trigger(start === 'form' ? undefined : 'title');
+        if (action === 'trigger') {
+          await result.current.trigger('title');
+        } else if (action === 'setValue') {
+          if (value === 'slow') {
+            result.current.setValue('title', 'ready');
+          }
+          result.current.setValue('title', value);
+        } else {
+          if (value === 'slow') {
+            await change('ready');
+          }
+          await change(value);
+        }
+        const report = jest.spyOn(input, 'reportValidity');
+        finish(delayed);
+        await first;
+        expect(report).not.toHaveBeenCalled();
+      });
+
+      expect(input.validationMessage).toBe(expected);
+      if (start === 'form') {
+        expect(result.current.formState.isValid).toBe(!expected);
+      }
+      expect(result.current.getFieldState('title').error?.message || '').toBe(
+        action === 'setValue' ? 'Required' : expected,
+      );
+    },
+  );
+
+  it.each(['', 'Manual', 'Locked'])(
+    'keeps the correct native message "%s" when setValue cancels a pending check on a controlled input',
+    async (message) => {
+      let finish!: (error: string) => void;
+      const pending = new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+      const { result } = renderHook(() =>
+        useForm<{ title: string }>({
+          defaultValues: { title: '' },
+          shouldUseNativeValidation: true,
+        }),
+      );
+      render(
+        <Controller
+          control={result.current.control}
+          name="title"
+          rules={{ required: 'Required', validate: () => pending }}
+          render={({ field }) => <input {...field} />}
+        />,
+      );
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      await act(async () => {
+        await result.current.handleSubmit(noop)();
+      });
+      expect(input.validationMessage).toBe('Required');
+
+      await act(async () => {
+        fireEvent.change(input, { target: { value: ' draft ' } });
+        if (message === 'Locked') {
+          result.current.setError('title', { type: 'server', message });
+        }
+        if (message) {
+          input.setCustomValidity(message);
+        }
+        result.current.setValue('title', 'draft');
+        expect(input.validationMessage).toBe(message);
+        finish('Taken');
+        await pending;
+      });
+
+      expect(input.value).toBe('draft');
+      expect(input.validationMessage).toBe(message);
+    },
+  );
+
+  it('keeps native validation when setValue updates a field during form validation', async () => {
+    const { result } = renderHook(() =>
+      useForm<{ title: string }>({
+        shouldUseNativeValidation: true,
+        validate: () => true,
+      }),
+    );
+    const input = document.createElement('input');
+    const field = result.current.register('title', {
+      validate: (value) => value === 'ready' || 'Taken',
+    });
+    input.name = field.name;
+    field.ref(input);
+
+    await act(async () => {
+      await result.current.handleSubmit(noop)();
+    });
+    expect(input.validationMessage).toBe('Taken');
+
+    await act(async () => {
+      input.value = 'draft';
+      const change = field.onChange({ target: input, type: 'change' });
+      result.current.setValue('title', 'ready');
+      result.current.setError('title', { type: 'server', message: 'Reserved' });
+      await change;
+    });
+
+    expect(input.validationMessage).toBe('');
+    expect(result.current.getFieldState('title').error?.message).toBe(
+      'Reserved',
+    );
+  });
+
   it('stop at the first invalid field with native validation', async () => {
     const { result } = renderHook(() =>
       useForm<{ firstName: string; lastName: string }>({
