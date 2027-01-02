@@ -243,7 +243,7 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    if (disabled) {
+    if (disabled || (Array.isArray(value) && !value.length)) {
       return;
     }
     value = mapItems(scope, value, true);
@@ -272,7 +272,7 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    if (disabled) {
+    if (disabled || (Array.isArray(value) && !value.length)) {
       return;
     }
     value = mapItems(scope, value, true);
@@ -320,7 +320,7 @@ export function useFieldArray<
       | Partial<FieldArray<TFieldValues, TFieldArrayName>>[],
     options?: FieldArrayMethodProps,
   ) => {
-    if (disabled) {
+    if (disabled || (Array.isArray(value) && !value.length)) {
       return;
     }
     value = mapItems(scope, value, true);
