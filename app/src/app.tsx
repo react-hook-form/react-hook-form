@@ -8,6 +8,7 @@ import CrossFrameForm from './crossFrameForm';
 import SetError from './setError';
 import SetFocus from './setFocus';
 import SetValue from './setValue';
+import SetValueBadInput from './setValueBadInput';
 import FormState from './formState';
 import ManualRegisterForm from './manualRegisterForm';
 import DefaultValues from './defaultValues';
@@ -81,6 +82,7 @@ const App = () => {
         <Route path="/reset" element={<Reset />} />
         <Route path="/resetKeepDirty" element={<ResetKeepDirty />} />
         <Route path="/setValue" element={<SetValue />} />
+        <Route path="/setValueBadInput" element={<SetValueBadInput />} />
         <Route
           path="/setValueAsyncStrictMode"
           element={<SetValueAsyncStrictMode />}

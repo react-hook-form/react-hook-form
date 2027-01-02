@@ -3553,6 +3553,36 @@ describe('register', () => {
     });
   });
 
+  it('not write the value when registering an input that already holds it', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!;
+    const writtenValues: unknown[] = [];
+
+    Object.defineProperty(HTMLInputElement.prototype, 'value', {
+      configurable: true,
+      get: descriptor.get,
+      set(this: HTMLInputElement, value: string) {
+        writtenValues.push(value);
+        descriptor.set!.call(this, value);
+      },
+    });
+
+    try {
+      const Component = () => {
+        const { register } = useForm({ defaultValues: { username: '' } });
+        return <input {...register('username')} />;
+      };
+
+      render(<Component />);
+    } finally {
+      Object.defineProperty(HTMLInputElement.prototype, 'value', descriptor);
+    }
+
+    expect(writtenValues).toEqual([]);
+  });
+
   describe('when registering past the end of an array', () => {
     it('should not add a row to a plain array when registered without a value', () => {
       const { result } = renderHook(() =>
