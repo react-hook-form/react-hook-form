@@ -2511,6 +2511,125 @@ describe('formState', () => {
         expect(getFieldState('email').error?.type).toBe('required');
       });
 
+      it('does not re-emit a delayed trigger error on blur after it has already fired', async () => {
+        jest.useFakeTimers();
+
+        try {
+          const onErrors = jest.fn();
+          const App = () => {
+            const { register, trigger, subscribe } = useForm({
+              mode: 'onSubmit',
+              delayError: 500,
+            });
+
+            React.useEffect(
+              () =>
+                subscribe({
+                  formState: { errors: true },
+                  callback: ({ errors }) => onErrors(errors.email?.message),
+                }),
+              [subscribe],
+            );
+
+            return (
+              <>
+                <input
+                  {...register('email', { required: 'Required' })}
+                  aria-label="email"
+                />
+                <button
+                  type="button"
+                  onClick={() => trigger('email', { delayError: true })}
+                >
+                  Trigger
+                </button>
+              </>
+            );
+          };
+
+          render(<App />);
+
+          await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+          });
+
+          act(() => {
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenLastCalledWith('Required');
+          const callsAfterFire = onErrors.mock.calls.length;
+
+          await act(async () => {
+            fireEvent.blur(screen.getByRole('textbox', { name: 'email' }));
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenCalledTimes(callsAfterFire);
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('does not re-emit a delayed onChange error on blur after it has already fired', async () => {
+        jest.useFakeTimers();
+
+        try {
+          const onErrors = jest.fn();
+          const App = () => {
+            const { register, subscribe } = useForm({
+              mode: 'onChange',
+              delayError: 500,
+            });
+
+            React.useEffect(
+              () =>
+                subscribe({
+                  formState: { errors: true },
+                  callback: ({ errors }) => onErrors(errors.email?.message),
+                }),
+              [subscribe],
+            );
+
+            return (
+              <input
+                {...register('email', { required: 'Required' })}
+                aria-label="email"
+              />
+            );
+          };
+
+          render(<App />);
+
+          await act(async () => {
+            fireEvent.change(screen.getByRole('textbox', { name: 'email' }), {
+              target: { value: 'a' },
+            });
+          });
+          await act(async () => {
+            fireEvent.change(screen.getByRole('textbox', { name: 'email' }), {
+              target: { value: '' },
+            });
+          });
+
+          act(() => {
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenLastCalledWith('Required');
+          const callsAfterFire = onErrors.mock.calls.length;
+
+          await act(async () => {
+            fireEvent.blur(screen.getByRole('textbox', { name: 'email' }));
+            jest.advanceTimersByTime(500);
+          });
+
+          expect(onErrors).toHaveBeenCalledTimes(callsAfterFire);
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
       it('delay, show immediately, or cancel error via setValue depending on delayError option', async () => {
         jest.useFakeTimers();
 
