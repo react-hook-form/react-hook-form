@@ -392,13 +392,15 @@ export type GetErrorsResult<
   TName extends FormErrorPath<TFieldValues>,
 > = TName extends 'root'
   ? (Record<string, GlobalError> & GlobalError) | undefined
-  : TName extends ErrorNamespacePath
-    ? GlobalError | undefined
-    : TName extends FieldPath<TFieldValues>
-      ? FieldPathError<TFieldValues, TName> | undefined
-      : TName extends FieldArrayRootErrorPath<TFieldValues>
-        ? FieldError | undefined
-        : never;
+  : TName extends Exclude<'form', keyof TFieldValues>
+    ? FieldErrors<Omit<TFieldValues, keyof GlobalError>>['form']
+    : TName extends ErrorNamespacePath
+      ? GlobalError | undefined
+      : TName extends FieldPath<TFieldValues>
+        ? FieldPathError<TFieldValues, TName> | undefined
+        : TName extends FieldArrayRootErrorPath<TFieldValues>
+          ? FieldError | undefined
+          : never;
 
 /** Gets currently stored form errors without subscribing or running validation. */
 export type UseFormGetErrors<TFieldValues extends FieldValues> = {

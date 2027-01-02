@@ -40,14 +40,23 @@ import { _ } from './__fixtures__';
     actual?.server;
   }
 
-  /** it should type `root.${string}`, `form`, `form.${string}` as GlobalError */
+  /** it should type children of `root` and `form` as GlobalError */
   {
     const rootChild = getErrors('root.server');
-    const form = getErrors('form');
     const formChild = getErrors('form.custom');
     type _t1 = Expect<Equal<typeof rootChild, GlobalError | undefined>>;
-    type _t2 = Expect<Equal<typeof form, GlobalError | undefined>>;
-    type _t3 = Expect<Equal<typeof formChild, GlobalError | undefined>>;
+    type _t2 = Expect<Equal<typeof formChild, GlobalError | undefined>>;
+  }
+
+  /** it should expose field errors returned by form-level validation */
+  {
+    const form = getErrors('form');
+    const message = form?.email?.message;
+    void message;
+    void (_ as Expect<Equal<typeof form, FieldErrors<FormValues>['form']>>);
+    void (_ as Expect<Equal<typeof message, string | undefined>>);
+    // @ts-expect-error unknown form field
+    form?.unknownField;
   }
 
   /** it should prioritize error namespaces over matching field paths */
@@ -139,7 +148,7 @@ import { _ } from './__fixtures__';
           FieldError | undefined,
           NonNullable<FieldErrors<FormValues>['items']> | undefined,
           (Record<string, GlobalError> & GlobalError) | undefined,
-          GlobalError | undefined,
+          FieldErrors<FormValues>['form'],
         ]
       >
     >;
@@ -190,6 +199,17 @@ import { _ } from './__fixtures__';
     void fieldValues;
     void (_ as Expect<Equal<typeof loose, GlobalError | undefined>>);
     void (_ as Expect<Equal<typeof fieldValues, GlobalError | undefined>>);
+  }
+
+  /** it should keep global error properties when field names overlap */
+  {
+    const form = useForm<{ type: string; message: string }>().getErrors('form');
+    const message = form?.message;
+    const type = form?.type;
+    void message;
+    void type;
+    void (_ as Expect<Equal<typeof message, string | undefined>>);
+    void (_ as Expect<Equal<typeof type, string | number | undefined>>);
   }
 
   /** it should reject an unknown field path */
