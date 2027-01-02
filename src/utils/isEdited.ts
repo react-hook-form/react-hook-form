@@ -28,4 +28,7 @@ export default (ref: Ref): boolean =>
         ref.type !== 'range' &&
         ref.type !== 'color' &&
         'defaultValue' in ref &&
-        ref.value !== ref.defaultValue;
+        ref.value !== ref.defaultValue &&
+        (ref.type !== 'textarea' ||
+          typeof ref.defaultValue !== 'string' ||
+          ref.value !== ref.defaultValue.replace(/\r\n?/g, '\n'));

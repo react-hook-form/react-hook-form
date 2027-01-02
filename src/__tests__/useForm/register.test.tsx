@@ -3164,6 +3164,53 @@ describe('register', () => {
     expect(screen.queryByText('required')).not.toBeInTheDocument();
   });
 
+  it.each(['first\r\nsecond', 'first\rsecond'])(
+    'set the form default on a textarea with normalized line endings %j',
+    (defaultValue) => {
+      let methods: UseFormReturn<{ test: string }>;
+
+      function App() {
+        methods = useForm({ defaultValues: { test: 'from form' } });
+        return (
+          <textarea {...methods.register('test')} defaultValue={defaultValue} />
+        );
+      }
+
+      render(<App />);
+
+      expect(screen.getByRole('textbox')).toHaveValue('from form');
+      expect(methods!.getValues('test')).toBe('from form');
+      expect(methods!.getFieldState('test').isDirty).toBe(false);
+    },
+  );
+
+  it('keep a textarea edited before registration despite normalized line endings', () => {
+    let methods: UseFormReturn<{ test: string }>;
+
+    function App() {
+      methods = useForm({ defaultValues: { test: 'from form' } });
+      const { ref, ...field } = methods.register('test');
+      return (
+        <textarea
+          {...field}
+          defaultValue={'first\r\nsecond'}
+          ref={(element) => {
+            if (element) {
+              element.value = 'edited';
+            }
+            ref(element);
+          }}
+        />
+      );
+    }
+
+    render(<App />);
+
+    expect(screen.getByRole('textbox')).toHaveValue('edited');
+    expect(methods!.getValues('test')).toBe('edited');
+    expect(methods!.getFieldState('test').isDirty).toBe(true);
+  });
+
   describe('when a server-rendered input is edited before hydration', () => {
     it('keep the typed text as the field value', async () => {
       let methods: UseFormReturn<{ test: string }>;
