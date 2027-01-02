@@ -1274,7 +1274,9 @@ export function createFormControl<
           clearStaleValidity(name);
 
         fieldValue =
-          isHTMLElement(fieldReference.ref) && isNullOrUndefined(value)
+          isHTMLElement(fieldReference.ref) &&
+          (isNullOrUndefined(value) ||
+            (fieldReference.valueAsNumber && Number.isNaN(value)))
             ? ''
             : value;
 

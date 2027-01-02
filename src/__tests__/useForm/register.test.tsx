@@ -1759,6 +1759,107 @@ describe('register', () => {
       await waitFor(() => expect(output).toEqual({ test: NaN }));
     });
 
+    it.each(['remount', 'reset'])(
+      'should leave empty valueAsNumber fields empty after %s',
+      async (action) => {
+        const onSubmit = jest.fn();
+        const Component = () => {
+          const [show, setShow] = React.useState(true);
+          const { register, handleSubmit, reset, getValues } = useForm<{
+            guests: number;
+            table: number;
+          }>();
+
+          return (
+            <form onSubmit={handleSubmit((data) => onSubmit(data))}>
+              {show && (
+                <>
+                  <input
+                    inputMode="numeric"
+                    {...register('guests', { valueAsNumber: true })}
+                  />
+                  <select {...register('table', { valueAsNumber: true })}>
+                    <option value="">Choose a table</option>
+                    <option value="1">1</option>
+                  </select>
+                </>
+              )}
+              <button type="button" onClick={() => setShow(!show)}>
+                toggle
+              </button>
+              <button type="button" onClick={() => reset(getValues())}>
+                reset
+              </button>
+              <button>submit</button>
+            </form>
+          );
+        };
+
+        render(<Component />);
+
+        const click = (name: string) =>
+          fireEvent.click(screen.getByRole('button', { name }));
+
+        if (action === 'remount') {
+          click('toggle');
+          click('toggle');
+        } else {
+          click('reset');
+        }
+
+        expect(screen.getByRole('textbox')).toHaveValue('');
+        expect(screen.getByRole('combobox')).toHaveDisplayValue(
+          'Choose a table',
+        );
+
+        fireEvent.blur(screen.getByRole('textbox'));
+        await act(async () => click('submit'));
+
+        expect(onSubmit).toHaveBeenLastCalledWith({ guests: NaN, table: NaN });
+      },
+    );
+
+    it('should still require an empty valueAsNumber input shown again', async () => {
+      const Component = () => {
+        const [show, setShow] = React.useState(true);
+        const {
+          register,
+          handleSubmit,
+          formState: { errors },
+        } = useForm<{ guests: number }>();
+
+        return (
+          <form onSubmit={handleSubmit(noop)}>
+            {show && (
+              <input
+                inputMode="numeric"
+                {...register('guests', {
+                  required: true,
+                  valueAsNumber: true,
+                })}
+              />
+            )}
+            <span role="alert">{errors.guests?.type}</span>
+            <button type="button" onClick={() => setShow(!show)}>
+              toggle
+            </button>
+            <button>submit</button>
+          </form>
+        );
+      };
+
+      render(<Component />);
+
+      const click = (name: string) =>
+        fireEvent.click(screen.getByRole('button', { name }));
+
+      click('toggle');
+      click('toggle');
+      await act(async () => click('submit'));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('required');
+    });
+
     it('validate input before the valueAs', async () => {
       const Component = () => {
         const {
